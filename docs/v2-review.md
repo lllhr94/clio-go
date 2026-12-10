@@ -1,8 +1,10 @@
 # Clio v2 施工手册评估与修订执行计划
 
+> 说明：v2 已改为独立仓库 clio-go，文中「把 v2 切到老仓库新分支」的几条不再适用。
+
 ## 目标与背景
 
-针对工作区里的新增草案 [clio-v2-handbook.md](v2-handbook.md)（38.7 KB）及试验小样 [v2/main.go](../main.go)，基于当前仓库 `batch-0.38`（`b1c8648`，含 432 个 Swift 文件 / 约 19.8 万行代码，云端 CI Run `48056865712` 已全绿）和本地缓存的 `mygo@v1.0.0-beta.9` 源码进行实证核查，给出：
+针对工作区里的新增草案 [clio-v2-handbook.md](v2-handbook.md)（38.7 KB）及试验小样 [main.go](../main.go)，基于当前仓库 `batch-0.38`（`b1c8648`，含 432 个 Swift 文件 / 约 19.8 万行代码，云端 CI Run `48056865712` 已全绿）和本地缓存的 `mygo@v1.0.0-beta.9` 源码进行实证核查，给出：
 
 1. 对原施工手册的客观评分与实证拆解（哪些写得好、哪些会真踩坑）。
 2. 开工前必须先拍板的 4 个关键决策。
@@ -14,7 +16,7 @@
 
 ### 做得非常好的地方（值得原样保留）
 
-1. **先探路、不盲赌框架**：第 0 步明确要求用同一份 5,000 字 / 90 段样本过中文输入、选字、帧率和内存门槛，不行就换备选（如 Flutter），且已经写出了可运行的 [v2/main.go](../main.go) 和 [v2/main_test.go](../main_test.go) 并实测了 Windows 出包与 macOS 交叉编译。
+1. **先探路、不盲赌框架**：第 0 步明确要求用同一份 5,000 字 / 90 段样本过中文输入、选字、帧率和内存门槛，不行就换备选（如 Flutter），且已经写出了可运行的 [main.go](../main.go) 和 [main_test.go](../main_test.go) 并实测了 Windows 出包与 macOS 交叉编译。
 2. **对旧版代码的锚点全真**：手册引用的 10 处旧版 Swift 源码行号（`Team.swift:517/1376/1465`、`Agent.swift:360`、`SQLiteEngine.swift:40`、`PermissionGate.swift:612`、`FileImportPipelineTests.swift:138`、`DocumentExtractor.swift:3`、`ArtifactIndex.swift:21`、`Snapshots.swift:103`）经逐行核对 **10/10 全部精准匹配** `b1c8648`。
 3. **核心状态与文件一致性设计达到生产水准**：
    - 会话单活跃回合 + 请求 ID 幂等 + 状态与事件同事务 + 序号补齐/断档回退快照。
@@ -30,14 +32,14 @@
 > [!WARNING]
 > **硬伤 1：iOS / macOS 工具链与当前 Windows 开发环境不匹配，第 0 步会立刻卡住**
 > - 查看 `mygo@v1.0.0-beta.9/cmd/mygo/ios.go`（第 45–48 行）：`if runtime.GOOS != "darwin" { return nil, errors.New("iOS apps build on a Mac with Xcode") }`。MyGo 编 iOS 必须用真 Mac + Xcode（CGO + `swiftc`），**无法直接复用**你现在 Windows 上给 Swift 版 Clio 搭好的 `clio-local.ps1` + WSL2 Darwin SDK 流水线。
-> - 手册第 8 节把 `clio-local.ps1 device-shot` 混写进 v2 发布门禁里——该脚本只针对旧版 Swift Clio 生效，对 `v2/` 的 MyGo 包无效。
+> - 手册第 8 节把 `clio-local.ps1 device-shot` 混写进 v2 发布门禁里——该脚本只针对旧版 Swift Clio 生效，对仓库根目录的 MyGo 包无效。
 > - 目前本机 Go `1.27.5` 只是临时解压在 `%TEMP%\clio-v2-mygo-beta9\go`（易被系统清理），Android SDK/NDK/JDK 尚未安装。如果手头没有常驻 Apple Silicon Mac，要求「第 0 步四端全跑通再进第 1 步」会导致开工即阻塞。
 
 > [!WARNING]
 > **硬伤 2：手册一句话带过、实操却能卡住数周的 4 个技术深水区**
 > 1. **跨网穿透与节点互通没定方案（第 2 步最大空白）**：手册写了「私有网络和加密通道配对」「两台节点互通时手机断网也能接着复制」，但完全没写 4G/5G 手机如何连上家里路由器后面的电脑（Tailscale/`tsnet`？自建中继？还是只做局域网/用户自备公网域名？）。
 > 2. **MyGo 手机文件选择器默认「拷贝到临时缓存」，不持久授权（直接冲突第 3 步契约）**：查看 `mygo` 源码 `HostImpl.kt:559-564` 与 `Host.swift:292-302`，Android 端 `Dialog.Open` 选完文件会直接复制到 app cache 目录，没有持久化 SAF URI 权限；iOS 端文件模式 `asCopy: true`，目录模式也没有生成可重启复用的 Security-Scoped Bookmark。要兑现手册里「下次按授权重开原文件」，必须用 MyGo Native Module 自己写 Swift + Kotlin 原生桥接。
-> 3. **PDF 原生预览与书卷中文排版需要二次开发**：MyGo 原生 UI 是纯 GPU 自绘（非嵌套系统 `PDFView`），接 `Windows.Data.Pdf` / `PdfRenderer` / `PDFKit` 意味着三端各写一套原生模块将 PDF 页光栅化为位图/GPU 纹理（`native.Texture`），并自建分页缓存和文字层坐标映射；此外当前 [v2/main.go](../main.go) 将 90 段长文整体塞入 `ui.ScrollView()`（未虚拟化），且 `ui/markdown` 未内置中文书卷模式的两字首行缩进与严格 CLREQ 禁则。
+> 3. **PDF 原生预览与书卷中文排版需要二次开发**：MyGo 原生 UI 是纯 GPU 自绘（非嵌套系统 `PDFView`），接 `Windows.Data.Pdf` / `PdfRenderer` / `PDFKit` 意味着三端各写一套原生模块将 PDF 页光栅化为位图/GPU 纹理（`native.Texture`），并自建分页缓存和文字层坐标映射；此外当前 [main.go](../main.go) 将 90 段长文整体塞入 `ui.ScrollView()`（未虚拟化），且 `ui/markdown` 未内置中文书卷模式的两字首行缩进与严格 CLREQ 禁则。
 > 4. **无界面节点 `clio-node` 的 SQLite 分发问题**：`mygo/plugins/sqlite` 桌面端依赖外部预编译 Zig 动态库（开发时甚至联网下载）。面向 Linux/Windows/macOS 服务器的独立命令行 `clio-node` 应明确单文件静态/零外链策略（例如纯 Go SQLite 或随包内嵌库），避免线上节点启动失败。
 
 > [!IMPORTANT]
@@ -104,7 +106,7 @@ flowchart LR
 ## 四、验证计划
 
 ### 自动化验证
-- 在 `v2/` 目录运行：
+- 在仓库根目录运行：
   - `go test -v ./...`
   - `go tool mygo vet`
   - `go tool mygo build -platform windows/amd64`
