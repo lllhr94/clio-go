@@ -3,7 +3,9 @@
 `CLAUDE.md` 指向本文件。
 
 - 用中文简明回复；不确定产品或命名决定先问主人。
-- 仅当主人明确说「发」才发版；不 force push。
+- 日常改动一律在分支上做，开 PR，不直接推 main。
+- 合并到 main 要主人同意。
+- 打版本号、发 Release 只在主人明确说「发」时做；不 force push。
 - 不提交密钥、公司信息（含 logo）、用户照片或个人信息（署名写 `lllhr94`）。
 - GitHub Issues 是公开的，issue 里不写真名、公司信息、密钥或未脱敏日志。
 - GPL-3.0：DSH Go（AGPL）、Open Minis（GPL）只学思路，不抄代码和素材；MIT 或 Apache-2.0 的代码可以改编，但要在 README 致谢。改编时保留原版权声明。
