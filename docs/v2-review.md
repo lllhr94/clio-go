@@ -111,9 +111,6 @@ flowchart LR
   - `go tool mygo vet`
   - `go tool mygo build -platform windows/amd64`
   - （若配置好 Android 工具链）`go tool mygo build -platform android`
-- 在仓库根目录确认旧版 Clio 门禁零退化：
-  - `python tools/lint.py`
-  - `python -m unittest discover -s tools/tests -p "test_*.py" -v`
 
 ### 手动实机验收
 - 在 Windows 直接运行构建出的 `Clio Reading Probe.exe`，手工验收：中文输入法组合、90 段长文滚动与跨段选字复制、文件卡/差异/画布往返后的阅读位置保持。
