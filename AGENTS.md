@@ -21,3 +21,19 @@ Issues 和 spec 记在 GitHub Issues（`lllhr94/clio-go`），用 `gh` CLI。See
 ### Domain docs
 
 单上下文：根目录 `GLOSSARY.md` + `docs/adr/`。See `docs/agents/domain.md`.
+
+## 团队分工
+
+| 角色 | Agent | 负责 | 不碰 |
+|---|---|---|---|
+| 总指挥 | Claude | 拆任务、写验收标准、派活、审所有 PR、写安全相关的核心代码 | — |
+| 核心开发 | Codex | Go 底座、会话、存储等业务代码 | — |
+| UI 设计 | Antigravity | 界面原型、纸墨排版、交互细节；对照截图提修改意见 | 不直接改正式业务代码 |
+| 技术调研 | Grok Build | 查资料、比方案、追踪依赖版本；结论写进 `docs/research/` | 不写正式代码 |
+| 测试与辅助 | Pi | 补测试、做移植翻译、写文档、批量杂活 | 安全相关代码 |
+
+- 安全相关代码（审批、污点追踪、密钥与钥匙串、节点配对与授权）只由总指挥或 Codex 编写，必须经总指挥审查。
+- 每个任务对应一个 issue，用 `agent:claude` / `agent:codex` / `agent:antigravity` / `agent:grok` / `agent:pi` 标签标明负责方。领任务前先确认标签是自己的。
+- 每个任务在独立 worktree 和分支上完成，开 PR，不直接推 main。
+- 所有 PR 先由总指挥审查：跑四项检查、核对是否符合 ADR，给出「建议合并」或「要改」；最终由主人合并。
+- 上下文快满或要换人接手时，用 `/handoff` 写交接说明。
