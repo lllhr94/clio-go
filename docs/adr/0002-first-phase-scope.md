@@ -50,7 +50,7 @@
 
 第一期只做三样：
 
-- **iOS 客户端**：主人日常用 iPhone，第一期要在 iPhone 上能用。构建沿用老版做法，在 GitHub Actions 的 macOS 机器上打未签名 IPA，再自行签名安装。MyGo 编 iOS 必须用 Mac 和 Xcode，本地 Windows 做不了。
+- **iOS 客户端**：主人日常用 iPhone，第一期要在 iPhone 上能用。用主人本机免 Mac 的 iOS 链路编译并装到真机上验收（WSL2 里的 Darwin SDK 加签名证书和真机自动化）。MyGo 目前只允许在 macOS 上编 iOS，让它支持 Linux 的做法见 ADR-0007。
 - **Windows 客户端**：开发机，自带本机节点，电脑上单独可用。
 - **Linux 远端节点**：部署到自有的香港 VPS，验证客户端关掉后节点继续工作。
 
@@ -59,4 +59,4 @@
 ## Consequences
 
 - 施工手册第 0 步要求「四端都跑通才进第 1 步」，第一期改为只要求 iOS 和 Windows 两端跑通。
-- iOS 的体验验收依赖 CI 出包、真机安装，反馈周期比 Windows 长，所以 iOS 的问题要尽早暴露，不要等到第 1 步做完才第一次装到手机上。
+- 让 MyGo 能在 WSL2 上编 iOS 是第 0 步的第一件事。不打通这一步，iOS 的问题就只能等到很晚才暴露。

@@ -2,7 +2,9 @@
 
 界面框架用 MyGo。它还在 beta 阶段，更新很快（2026 年 12 月 7 日到 9 日连发 9 个版本），主要由一个人维护。我们不把 MyGo 锁在某个旧版上，而是跟着它一起升级，享受新版本带来的改进。
 
-`go.mod` 里必须写具体版本号，所以「跟进」的做法是：GitHub Actions 每天检查 MyGo 有没有新的正式发版。有新版就自动升级 `go.mod`，运行 `gofmt -l .`、`go vet ./...`、`go test ./...`、`go tool mygo vet`，并打 Windows 和 iOS 包。无论通过与否都自动开 PR：通过的经总指挥审查后由主人合并；没通过的在 PR 里标出坏在哪里，派给 Codex 修。
+`go.mod` 里必须写具体版本号，所以「跟进」的做法是：GitHub Actions 每天检查 MyGo 有没有新的正式发版。有新版就自动升级 `go.mod`，运行 `gofmt -l .`、`go vet ./...`、`go test ./...`、`go tool mygo vet`，并打 Windows 包。无论通过与否都自动开 PR：通过的由总指挥在本机打 iOS 包、装到真机上验过，审查后由主人合并；没通过的在 PR 里标出坏在哪里，派给 Codex 修。
+
+iOS 包在本机编译，不在 GitHub Actions 上编。主人已有一条免 Mac 的本机链路：WSL2 里的 Darwin SDK、签名证书和 iPhone 真机自动化（编译、签名、安装、截图约半分钟），并且定了「开发期不用 GitHub Actions 试编译」。
 
 ## 达不到体验要求时
 
@@ -14,7 +16,11 @@
 2. 再找上游：在 MyGo 提 issue 并附上最小复现样本，有能力就直接给 MyGo 提 PR。
 3. 前两步都试过、一个月内仍然没有可行办法，才启动替换评估。
 
-红线：不 fork MyGo，仓库里不放改过的 MyGo。改动要么进上游，要么不改。fork 之后每次升级都要手动合并，就享受不到跟进新版的好处了。
+原则上不 fork MyGo，改动要么进上游，要么不改。长期 fork 之后每次升级都要手动合并，改动越积越多，最终和官方越走越远，就享受不到跟进新版的好处了。
+
+唯一的例外是临时 fork：某个改动已经向上游提了 PR，但还没合并，而我们等不了。这时可以在 fork 里只放这一个补丁，`go.mod` 用 `replace` 指向它；上游一合并，立刻删掉 `replace` 换回官方版本。fork 里同时只能有已提交上游的补丁，不能有只属于我们的改动。
+
+第一个用到这条例外的，是让 `mygo build -platform ios` 能在 Linux（WSL2）上用现成的 Darwin SDK 运行。MyGo beta.10 的 `cmd/mygo/ios.go` 写死了「不是 macOS 就报错」，并直接调用 `xcrun`、`swiftc`、`actool`、`plutil`、`ditto`、`security`、`xcodebuild` 这些 Mac 工具。
 
 ## MyGo 自身出问题时
 
@@ -34,6 +40,8 @@
 
 - **锁定版本，需要时手动升**：最稳，但 MyGo 发版这么快，手动一定会落后，也就享受不到它的改进。
 - **直接跟 MyGo 的 main 分支**：更新最快，但会带进作者还没写完的改动，没法保证升级无损。
+- **等上游合并前，iOS 包先在 GitHub Actions 的 Mac 机器上打**：不用 fork，但违反「开发期不用 CI 试编译」，iPhone 上的反馈也要等云端。
+- **自己写脚本在 WSL2 里复刻 MyGo 的 iOS 构建步骤**：相当于维护一份约 1000 行构建代码的副本，MyGo 一升级就可能对不上。
 
 ## Consequences
 
