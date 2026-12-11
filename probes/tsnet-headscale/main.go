@@ -152,7 +152,10 @@ func fetch(ctx context.Context, s *tsnet.Server, peer string) error {
 	if err != nil {
 		return err
 	}
-	resp, err := s.HTTPClient().Do(req)
+	// Do not follow redirects: only the peer's own answer counts.
+	hc := *s.HTTPClient()
+	hc.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := hc.Do(req)
 	if err != nil {
 		return fmt.Errorf("fetch %s: %w", url, err)
 	}
@@ -166,20 +169,24 @@ func fetch(ctx context.Context, s *tsnet.Server, peer string) error {
 		return errors.New("unexpected status")
 	}
 
-	// A disco ping reports the path actually used right now.
+	// A disco ping probes the candidate paths at once and reports the first
+	// one that answers.
 	pr, err := lc.Ping(ctx, ip, tailcfg.PingDisco)
 	if err != nil {
 		return fmt.Errorf("ping %s: %w", ip, err)
 	}
+	ms := pr.LatencySeconds * 1000
 	switch {
 	case pr.Err != "":
-		log.Printf("path to %s: ping failed: %s", peer, pr.Err)
+		return fmt.Errorf("ping %s: %s", ip, pr.Err)
 	case pr.Endpoint != "":
-		log.Printf("path to %s: direct %s, %.1f ms", peer, pr.Endpoint, pr.LatencySeconds*1000)
+		log.Printf("path to %s: direct %s, %.1f ms", peer, pr.Endpoint, ms)
 	case pr.PeerRelay != "":
-		log.Printf("path to %s: peer relay %s, %.1f ms", peer, pr.PeerRelay, pr.LatencySeconds*1000)
+		log.Printf("path to %s: peer relay %s, %.1f ms", peer, pr.PeerRelay, ms)
+	case pr.DERPRegionID != 0:
+		log.Printf("path to %s: DERP region %d, %.1f ms", peer, pr.DERPRegionID, ms)
 	default:
-		log.Printf("path to %s: DERP region %d, %.1f ms", peer, pr.DERPRegionID, pr.LatencySeconds*1000)
+		return fmt.Errorf("ping %s: reply did not say which path it took", ip)
 	}
 	return nil
 }
