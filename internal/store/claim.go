@@ -2,20 +2,22 @@ package store
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
 	"errors"
-	"fmt"
-	"time"
 
-	"github.com/gofrs/flock"
 	"github.com/lllhr94/clio-go/internal/session"
 )
 
-// Only this kernel lock spans model execution. Process exit releases ownership
-// even on a hard kill. Leave the lock file in place so contenders use one inode.
-func (s *Store) lock(id string) *flock.Flock {
-	return flock.New(fmt.Sprintf("%s.%x.lock", s.path, sha256.Sum256([]byte(id))))
+// Kernel ownership spans model execution and drops even on a hard kill.
+func (s *Store) tryLock(ctx context.Context, id string) (func() error, error) {
+	release, err := trySessionLock(ctx, s.binding.lockDir, id)
+	if err != nil || release == nil {
+		return nil, err
+	}
+	if err := s.binding.check(); err != nil {
+		return nil, errors.Join(err, release())
+	}
+	return release, nil
 }
 
 func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
@@ -39,14 +41,13 @@ func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
 		return err
 	}
 	for _, c := range active {
-		lock := s.lock(c.SessionID)
-		owned, err := lock.TryLock()
+		release, err := s.tryLock(ctx, c.SessionID)
 		if err != nil {
 			return err
 		}
-		if owned {
+		if release != nil {
 			_, err = finish(ctx, tx, c, session.Interrupted, "")
-			if err := errors.Join(err, lock.Close()); err != nil {
+			if err := errors.Join(err, release()); err != nil {
 				return err
 			}
 		}
@@ -57,34 +58,38 @@ func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
 var errWait = errors.New("waiting for the original command")
 
 func (s *Store) Claim(ctx context.Context, c session.Command) (session.Turn, func() error, error) {
-	lock := s.lock(c.SessionID)
 	for {
 		var turn session.Turn
+		var release func() error
 		err := s.write(ctx, func(tx *sql.Tx) error {
 			var err error
-			turn, err = claim(ctx, tx, c, lock)
+			turn, err = claim(ctx, tx, c, func() (bool, error) {
+				var err error
+				release, err = s.tryLock(ctx, c.SessionID)
+				return release != nil, err
+			})
 			return err
 		})
 		if err == nil && turn.Status == session.Active {
-			return turn, lock.Close, nil
+			return turn, release, nil
 		}
-		if closeErr := lock.Close(); closeErr != nil {
-			return session.Turn{}, nil, errors.Join(err, closeErr)
+		if release != nil {
+			if closeErr := release(); closeErr != nil {
+				return session.Turn{}, nil, errors.Join(err, closeErr)
+			}
 		}
 		if !errors.Is(err, errWait) {
 			return turn, nil, err
 		}
 		// Recheck the request, not just the lock: a later turn may already own
 		// this session when the original one finishes. Never sleep in a transaction.
-		select {
-		case <-ctx.Done():
-			return session.Turn{}, nil, ctx.Err()
-		case <-time.After(50 * time.Millisecond):
+		if err := waitForLock(ctx); err != nil {
+			return session.Turn{}, nil, err
 		}
 	}
 }
 
-func claim(ctx context.Context, tx *sql.Tx, c session.Command, lock *flock.Flock) (session.Turn, error) {
+func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (bool, error)) (session.Turn, error) {
 	t, err := result(ctx, tx, c.SessionID, c.RequestID)
 	if err == nil {
 		if t.Prompt != c.Prompt {
@@ -102,7 +107,7 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, lock *flock.Flock
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return t, err
 	}
-	owned, err := lock.TryLock()
+	owned, err := tryLock()
 	if err != nil {
 		return t, err
 	}
