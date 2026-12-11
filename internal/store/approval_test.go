@@ -296,6 +296,31 @@ func TestToolTimeoutContinuesTurn(t *testing.T) {
 	}
 }
 
+func TestToolSuccessAtDeadlineKeepsOutput(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		ctx := t.Context()
+		db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
+		op := sampleOperation
+		op.Specialty = session.Allow
+		tool := toolWithOperation(op, func(toolCtx context.Context) (string, error) {
+			<-toolCtx.Done()
+			return "已写入", nil
+		})
+		engine := fixtureBatch(t, func(step agent.ToolStep) {
+			for i, id := range []string{"one", "two"} {
+				want := agent.ToolResult{CallID: id, Text: "已写入"}
+				if step.Results[i] != want {
+					t.Errorf("model received %+v, want %+v", step.Results[i], want)
+				}
+			}
+		})
+		turn, err := session.Send(ctx, db, engine, approvalCommand, tool)
+		if err != nil || turn.Status != session.Completed || turn.Detail != "" {
+			t.Fatalf("turn after a tool finished at its deadline: %+v, %v", turn, err)
+		}
+	})
+}
+
 func TestUncertainEffectStopsTheTurn(t *testing.T) {
 	for _, level := range []session.Level{session.Allow, session.Ask} {
 		t.Run(string(level), func(t *testing.T) {

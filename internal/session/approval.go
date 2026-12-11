@@ -266,7 +266,8 @@ func (r turnRunner) execute(ctx context.Context, p *ToolProgress, call agent.Too
 		switch {
 		case errors.Is(err, ErrUncertainToolEffect):
 			detail, uncertain = ErrUncertainToolEffect.Error(), true
-		case cause == agent.ErrToolTimeout:
+		// A tool that reports success did finish, even at the deadline.
+		case err != nil && cause == agent.ErrToolTimeout:
 			detail = agent.PublicToolDetail(cause)
 		case err != nil:
 			detail = agent.PublicToolDetail(err)
