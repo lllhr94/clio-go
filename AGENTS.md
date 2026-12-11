@@ -26,12 +26,14 @@ Issues 和 spec 记在 GitHub Issues（`lllhr94/clio-go`），用 `gh` CLI。See
 
 | 角色 | Agent | 负责 | 不碰 |
 |---|---|---|---|
-| 总指挥 | Claude | 拆任务、写验收标准、派活、审所有 PR、写安全相关的核心代码 | — |
+| 总指挥 | Claude（只限和主人直接对话的主线程） | 拆任务、写验收标准、派活、审所有 PR、写安全相关的核心代码 | — |
 | 核心开发 | Codex | Go 底座、会话、存储等业务代码 | — |
-| UI 设计 | Antigravity | 界面原型、纸墨排版、交互细节；对照截图提修改意见 | 不直接改正式业务代码 |
-| 技术调研 | Grok Build | 查资料、比方案、追踪依赖版本；结论写进 `docs/research/` | 不写正式代码 |
+| 设计与调研 | Antigravity | 界面原型、纸墨排版、交互细节；查资料、比方案，结论写进 `docs/research/` | 不直接改正式业务代码 |
 | 测试与辅助 | Pi | 补测试、做移植翻译、写文档、批量杂活 | 安全相关代码 |
+| 反方审查 | Grok Build | 只在重大决定（L3）时挑毛病；额度到 2026-12-15，之后只作备用 | 不写正式代码 |
 
+- 你被派来做子任务时，只做分到的那一件，不当总指挥，不再往下派活。
+- 派活、分级和审查的规矩见 `docs/agents/orchestration.md`、`docs/agents/routing.md`；各家现在能不能用见 `docs/agents/capabilities.md`。
 - 安全相关代码（审批、污点追踪、密钥与钥匙串、节点配对与授权）只由总指挥或 Codex 编写，必须经总指挥审查。
 - 每个任务对应一个 issue，用 `agent:claude` / `agent:codex` / `agent:antigravity` / `agent:grok` / `agent:pi` 标签标明负责方。领任务前先确认标签是自己的。
 - 每个任务在独立 worktree 和分支上完成，开 PR，不直接推 main。
