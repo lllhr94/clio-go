@@ -78,7 +78,7 @@ func (a *probe) view() {
 				a.box = ui.Box().
 					Style(s.Of(s.Width(a.size), s.Height(a.size))).
 					Draw(a.draw).
-					Label("墨点球")
+					Label("粒子球")
 				ui.Text("正在想").Style(s.FontSize(13), s.TextColor(s.Palette.TextMuted))
 			})
 		})

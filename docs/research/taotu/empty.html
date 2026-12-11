@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 空会话页</title>
+<style>
+  :root {
+    /* 陶土（Taotu）· 浅色用途变量 */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    --bg-canvas: #F9F7F1;
+    --surface-glass: rgba(255, 254, 251, 0.72);
+    --surface-sunk: #F1EEE5;
+
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    --accent-mark: #DE7040;
+
+    --action-disabled-bg: #E8E4D8;
+    --action-disabled-fg: #676158;
+
+    /* 字体栈（助手与欢迎语用宋体，界面一律系统黑体，零网络请求） */
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+
+    --r-pill: 9999px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 高度由内容决定，不使用 vh/vw；在 728px 宽画框内居中 */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 16px;
+    background:
+      radial-gradient(ellipse 72% 46% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  .device-shell {
+    padding: 6px;
+    border-radius: 58px;
+    background: linear-gradient(180deg, #DBD5C9 0%, #C7C0B2 100%);
+    box-shadow:
+      0 26px 60px rgba(28, 26, 23, 0.13),
+      0 6px 18px rgba(28, 26, 23, 0.06),
+      inset 0 1px 0 rgba(255, 254, 251, 0.82);
+    flex: none;
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    background: var(--bg-canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
+  }
+
+  /* 状态栏与灵动岛 */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 16px 26px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-prose);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 20px;
+    background: #121110;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  }
+
+  .dynamic-island::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 35%, #2B3345 0%, #13161E 65%, #07080B 100%);
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.06);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-prose);
+  }
+
+  /* Liquid Glass 悬浮材质模拟 */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  /* 空会话顶栏：仅左菜单圆钮与右设置圆钮，中间留空 */
+  .top-bar {
+    position: absolute;
+    top: 58px;
+    left: 16px;
+    right: 16px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .nav-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-ui);
+    flex: none;
+  }
+
+  /* 正中两行问候（无任何标记图形、无 Emoji，其余全空） */
+  .empty-hero {
+    position: absolute;
+    top: 382px;
+    left: 24px;
+    right: 24px;
+    transform: translateY(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 10px;
+    text-align: center;
+  }
+
+  .hero-greeting {
+    font-family: var(--font-serif);
+    font-size: 23px;
+    font-weight: 400;
+    line-height: 1.35;
+    letter-spacing: 0.015em;
+    color: var(--text-prose);
+  }
+
+  .hero-sub {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  /* 底部单行磨砂玻璃输入胶囊（底边 = 安全区 34px + 9px = 43px，无麦克风） */
+  .composer-pill {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 43px;
+    height: 52px;
+    border-radius: var(--r-pill);
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 25;
+  }
+
+  .composer-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .composer-placeholder {
+    flex: 1;
+    font-size: 16.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+  }
+
+  .composer-send-disabled {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--action-disabled-bg);
+    color: var(--action-disabled-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  /* 底部横条 */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: var(--r-pill);
+    background: rgba(28, 26, 23, 0.22);
+    z-index: 30;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="device-shell">
+    <main class="screen" aria-label="Clio 陶土主题 空会话欢迎页">
+
+      <!-- 状态栏与灵动岛 -->
+      <header class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9"/>
+            <rect x="4.8" y="5.2" width="2.8" height="6.3" rx="0.9"/>
+            <rect x="9.1" y="2.8" width="2.8" height="8.7" rx="0.9"/>
+            <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+            <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.36" stroke-width="1.1"/>
+            <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+            <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+          </svg>
+        </div>
+      </header>
+
+      <!-- 顶部悬浮玻璃圆钮：左菜单 + 右设置（中间留空） -->
+      <nav class="top-bar" aria-label="顶栏">
+        <div class="glass nav-circle" aria-label="菜单">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="14" y2="17"/>
+          </svg>
+        </div>
+
+        <div class="glass nav-circle" aria-label="设置">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </div>
+      </nav>
+
+      <!-- 正中两行问候：上午示例（宋体主问候 + 灰色系统黑体引导，无标记） -->
+      <section class="empty-hero" aria-label="欢迎问候">
+        <h1 class="hero-greeting">早上好，lllhr94</h1>
+        <p class="hero-sub">今天想先做哪件事？</p>
+      </section>
+
+      <!-- 底部单行磨砂玻璃输入胶囊（空态无麦克风） -->
+      <footer class="glass composer-pill" aria-label="输入栏">
+        <div class="composer-plus" aria-label="添加">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </div>
+        <span class="composer-placeholder">说点什么…</span>
+        <div class="composer-send-disabled" aria-label="发送（不可用）">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="19" x2="12" y2="5"/>
+            <polyline points="6 11 12 5 18 11"/>
+          </svg>
+        </div>
+      </footer>
+
+      <div class="home-indicator"></div>
+    </main>
+  </div>
+</body>
+</html>

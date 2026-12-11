@@ -1,0 +1,1055 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 深色会话页</title>
+<style>
+  :root {
+    /* 陶土（Taotu）· 深色独立色阶（暖窑炭石，非浅色反相） */
+    --stage-bg: #151311;
+    --stage-glow: rgba(240, 135, 82, 0.055);
+
+    /* 背景与抬升层次 */
+    --bg-canvas: #1F1D1A;
+    --surface-elevated: #2A2723;
+    --surface-glass: rgba(42, 39, 35, 0.74);
+    --surface-bubble-user: #2F2C27;
+    --surface-chip: #292621;
+    --surface-code-bg: #171513;
+    --surface-code-head: #211E1B;
+    --surface-approval-foot: #23201D;
+    --surface-btn-sec: #322E29;
+
+    /* 边框与光学顶棱 */
+    --border-hairline: #36322C;
+    --border-subtle: rgba(242, 237, 228, 0.06);
+    --border-strong: #4A443C;
+    --top-specular: rgba(255, 248, 236, 0.085);
+
+    /* 文字与墨阶（深色衬线比界面黑体亮半档，补偿宋体暗底细笔画） */
+    --text-prose: #F2EDE4;
+    --text-ui: #E3DDD2;
+    --text-secondary: #B5ADA1;
+    --text-muted: #9D9589;
+
+    /* 暖窑陶土强调色（暗底提亮至温润杏陶） */
+    --accent-mark: #F08752;
+    --accent-text: #F69A6A;
+
+    /* 主操作与柔和暗环停止态 */
+    --action-primary-bg: #EFEAE0;
+    --action-primary-fg: #1C1A17;
+    --action-stop-bg: #35312B;
+    --action-stop-border: #504A41;
+    --action-stop-fg: #F2EDE4;
+
+    /* 代码语义色 */
+    --code-key: #AEA69A;
+    --code-val: #F69A6A;
+
+    /* 字体栈（助手宋体、界面系统黑体、代码 Maple Mono，零网络请求） */
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+    /* 圆角阶梯 */
+    --r-btn: 9px;
+    --r-code: 12px;
+    --r-card: 16px;
+    --r-bubble: 18px;
+    --r-pill: 9999px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 高度完全由内容决定，绝不使用 vh/vw；在 728px 宽画框内居中 */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 16px;
+    background:
+      radial-gradient(ellipse 68% 42% at 50% 4%, var(--stage-glow), transparent 68%),
+      var(--stage-bg);
+  }
+
+  /* 深暖钛灰机身边框 */
+  .device-shell {
+    padding: 6px;
+    border-radius: 58px;
+    background: linear-gradient(180deg, #3A3631 0%, #262320 55%, #312D28 100%);
+    box-shadow:
+      0 30px 68px rgba(0, 0, 0, 0.54),
+      0 6px 18px rgba(0, 0, 0, 0.30),
+      inset 0 1px 0 rgba(255, 248, 236, 0.14);
+    flex: none;
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    background:
+      radial-gradient(ellipse 88% 24% at 50% 0%, rgba(255, 245, 232, 0.024), transparent 70%),
+      var(--bg-canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(255, 248, 236, 0.065);
+  }
+
+  /* 状态栏与灵动岛 */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 16px 26px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-prose);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 20px;
+    background: #090807;
+    box-shadow:
+      0 0 0 0.5px rgba(255, 248, 236, 0.09),
+      inset 0 1px 1px rgba(255, 255, 255, 0.04);
+  }
+
+  .dynamic-island::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 35%, #2B3345 0%, #11141C 65%, #050608 100%);
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.06);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-prose);
+  }
+
+  /* 顶部两段式渐隐滚动缘（只淡出，不模糊） */
+  .top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 118px;
+    background: linear-gradient(
+      to bottom,
+      rgba(31, 29, 26, 0.94) 0px,
+      rgba(31, 29, 26, 0.86) 56px,
+      rgba(31, 29, 26, 0.52) 82px,
+      rgba(31, 29, 26, 0.14) 104px,
+      rgba(31, 29, 26, 0) 118px
+    );
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  /* 深色 Liquid Glass 悬浮材质模拟 */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.2);
+    backdrop-filter: blur(20px) saturate(1.2);
+    border: 0.5px solid rgba(255, 248, 236, 0.10);
+    box-shadow:
+      0 10px 26px rgba(0, 0, 0, 0.40),
+      0 2px 6px rgba(0, 0, 0, 0.24),
+      inset 0 1px 0 rgba(255, 248, 236, 0.13),
+      inset 0 -0.5px 0 rgba(0, 0, 0, 0.28);
+  }
+
+  /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（高 46px） */
+  .top-bar {
+    position: absolute;
+    top: 56px;
+    left: 16px;
+    right: 16px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .nav-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-ui);
+    flex: none;
+  }
+
+  .assistant-capsule {
+    height: 46px;
+    padding: 0 16px 0 3px;
+    border-radius: var(--r-pill);
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .capsule-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .assistant-name {
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--text-prose);
+    letter-spacing: 0.02em;
+    line-height: 1;
+  }
+
+  /* 会话纸面流（正文栏左右各 20px，共 362px 宽；内容直通底缘） */
+  .thread {
+    position: absolute;
+    inset: 0;
+    padding: 108px 20px 108px;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end; /* 贴住落笔处，内容多时向上滚到顶栏下面 */
+    overflow: hidden;
+    /* 顶部滚动边缘：只淡出不模糊，作用区 = 顶栏下沿 + 10px（DESIGN 6.3） */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 64px, #000 124px);
+    mask-image: linear-gradient(to bottom, transparent 64px, #000 124px);
+  }
+
+  .thread > * {
+    flex-shrink: 0;
+  }
+
+  .nw {
+    white-space: nowrap;
+  }
+
+  /* 用户提问：右侧温炭抬升气泡 + 用户头像（在正文栏右线以内，顶部对齐） */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .user-row.second {
+    margin-bottom: 9px;
+  }
+
+  .user-bubble {
+    max-width: 210px;
+    background: var(--surface-bubble-user);
+    color: var(--text-ui);
+    border-radius: var(--r-bubble);
+    padding: 8px 13px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.44;
+    text-align: left;
+    border: 0.5px solid rgba(255, 248, 236, 0.07);
+    box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.05);
+  }
+
+  .user-row.second .user-bubble {
+    max-width: 266px;
+  }
+
+  .user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  /* 助手署名行（头像 + 名字，单起一行，下文铺满正文栏） */
+  .assistant-byline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    margin-bottom: 4px;
+  }
+
+  .byline-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .byline-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-prose);
+    line-height: 1.2;
+  }
+
+  /* 过程摘要（足迹行） */
+  .trace-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-bottom: 5px;
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    line-height: 1.35;
+  }
+
+  .trace-icon {
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .trace-chevron {
+    color: var(--text-muted);
+    margin-left: -2px;
+  }
+
+  /* 助手回答正文：Source Serif 4 + 思源宋体，铺满正文栏，左对齐 */
+  .prose {
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.60;
+    color: var(--text-prose);
+    text-align: left;
+    margin-bottom: 8px;
+    letter-spacing: 0.006em;
+  }
+
+  /* 刊物级三线对照表 */
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 8px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.32;
+    border-top: 0.75px solid var(--border-strong);
+    border-bottom: 0.75px solid var(--border-strong);
+  }
+
+  .spec-table th {
+    font-size: 11.4px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 4.5px 0;
+    border-bottom: 0.5px solid var(--border-hairline);
+  }
+
+  .spec-table td {
+    padding: 5px 0;
+    border-bottom: 0.5px solid var(--border-subtle);
+    color: var(--text-secondary);
+  }
+
+  .spec-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .spec-table th.num,
+  .spec-table td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    width: 64px;
+  }
+
+  .spec-table th.new-col,
+  .spec-table td.new-val {
+    width: 58px;
+  }
+
+  .spec-table th.arrow-col,
+  .spec-table td.arrow-col {
+    width: 30px;
+    padding-left: 6px;
+    text-align: center;
+    color: var(--border-strong);
+    font-size: 11px;
+  }
+
+  .spec-table td.param {
+    color: var(--text-ui);
+    font-weight: 500;
+  }
+
+  .spec-table td.old-val {
+    color: var(--text-muted);
+  }
+
+  .spec-table td.new-val {
+    color: var(--text-prose);
+    font-weight: 600;
+  }
+
+  /* 下沉暗窑代码块 */
+  .code-frame {
+    background: var(--surface-code-bg);
+    border-radius: var(--r-code);
+    border: 0.5px solid var(--border-hairline);
+    overflow: hidden;
+    margin-bottom: 7px;
+  }
+
+  .code-head {
+    height: 23px;
+    padding: 0 12px;
+    background: var(--surface-code-head);
+    border-bottom: 0.5px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .code-file {
+    font-family: var(--font-mono);
+    font-size: 10.8px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .code-body {
+    padding: 6.5px 12px;
+    font-family: var(--font-mono);
+    font-size: 11.5px;
+    line-height: 1.46;
+    color: var(--text-ui);
+  }
+
+  .code-line {
+    display: flex;
+    gap: 10px;
+    white-space: pre;
+  }
+
+  .ln {
+    width: 24px;
+    padding-right: 8px;
+    text-align: right;
+    color: var(--text-muted);
+    border-right: 0.5px solid var(--border-hairline);
+    user-select: none;
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .ck { color: var(--code-key); }
+  .cv { color: var(--code-val); font-weight: 500; }
+
+  /* 出处引用芯片 */
+  .citations {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 7px;
+  }
+
+  .cite-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 22px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    background: var(--surface-chip);
+    border: 0.5px solid var(--border-hairline);
+    font-size: 11.4px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cite-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: var(--r-pill);
+    background: var(--accent-mark);
+    flex: none;
+  }
+
+  /* 回答末尾操作行 */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-left: 2px;
+    margin-bottom: 13px;
+    color: var(--text-muted);
+  }
+
+  /* 粒子球「等你批准」状态行（暂停双竖条 + 状态文，紧接下方审批卡） */
+  .working-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .particle-orb {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--accent-mark);
+    display: block;
+  }
+
+  .working-label {
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1.35;
+  }
+
+  .inline-file {
+    font-family: var(--font-mono);
+    font-size: 11.8px;
+    color: var(--text-prose);
+    font-weight: 500;
+  }
+
+  .working-time {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 上下双区暖炭审批卡（光学顶棱 + 全屏唯一暖象牙实心「批准」主按钮） */
+  .approval-card {
+    background: var(--surface-elevated);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--border-strong);
+    box-shadow:
+      0 14px 32px rgba(0, 0, 0, 0.36),
+      0 2px 6px rgba(0, 0, 0, 0.22),
+      inset 0 1px 0 var(--top-specular);
+    overflow: hidden;
+  }
+
+  .approval-top {
+    padding: 9.5px 13px 8.5px;
+  }
+
+  .approval-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 3.5px;
+  }
+
+  .approval-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .approval-icon {
+    color: var(--accent-text);
+    display: flex;
+    flex: none;
+  }
+
+  .approval-title {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--text-prose);
+    white-space: nowrap;
+  }
+
+  .approval-title code {
+    font-family: var(--font-mono);
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--accent-text);
+  }
+
+  .approval-meta {
+    font-size: 11.4px;
+    color: var(--text-muted);
+    white-space: nowrap;
+  }
+
+  .approval-desc {
+    font-size: 12.2px;
+    line-height: 1.42;
+    color: var(--text-secondary);
+    padding-left: 22px;
+    text-align: left;
+  }
+
+  .approval-foot {
+    padding: 7.5px 12px 8px 13px;
+    border-top: 0.5px solid var(--border-hairline);
+    background: var(--surface-approval-foot);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .approval-scope {
+    font-size: 11.4px;
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    white-space: nowrap;
+  }
+
+  .approval-btns {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .btn {
+    height: 30px;
+    padding: 0 14px;
+    border-radius: var(--r-btn);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn-secondary {
+    background: var(--surface-btn-sec);
+    color: var(--text-ui);
+    border: 0.5px solid var(--border-strong);
+    box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.06);
+  }
+
+  .btn-primary {
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+    font-weight: 600;
+    padding: 0 16px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.30);
+  }
+
+  /* 底部单行磨砂玻璃输入胶囊（底边 = 安全区 34px + 9px = 43px，无麦克风） */
+  .composer-pill {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 43px;
+    height: 52px;
+    border-radius: var(--r-pill);
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 25;
+  }
+
+  .composer-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--surface-btn-sec);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.05);
+  }
+
+  .composer-placeholder {
+    flex: 1;
+    font-size: 16px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+  }
+
+  /* 柔和暗环停止钮（同屏有审批卡时让出唯一实心主钮给「批准」） */
+  .composer-stop {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--action-stop-bg);
+    border: 0.75px solid var(--action-stop-border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.06);
+  }
+
+  .stop-glyph {
+    width: 11px;
+    height: 11px;
+    border-radius: 2.5px;
+    background: var(--action-stop-fg);
+  }
+
+  /* 底部横条 */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: var(--r-pill);
+    background: rgba(242, 237, 228, 0.28);
+    z-index: 30;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="device-shell">
+    <main class="screen" aria-label="Clio 陶土主题 深色会话页">
+
+      <!-- 状态栏与灵动岛 -->
+      <header class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9"/>
+            <rect x="4.8" y="5.2" width="2.8" height="6.3" rx="0.9"/>
+            <rect x="9.1" y="2.8" width="2.8" height="8.7" rx="0.9"/>
+            <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+            <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.1"/>
+            <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+            <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+          </svg>
+        </div>
+      </header>
+
+      <div class="top-fade"></div>
+
+      <!-- 悬浮玻璃顶栏：左菜单圆钮、中助手玻璃胶囊、右设置圆钮 -->
+      <nav class="top-bar" aria-label="顶栏">
+        <div class="glass nav-circle" aria-label="菜单">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="14" y2="17"/>
+          </svg>
+        </div>
+
+        <div class="glass assistant-capsule" aria-label="当前助手：知白">
+          <span class="capsule-avatar" aria-hidden="true">
+            <!-- 深色助手几何占位头像 -->
+            <svg width="40" height="40" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="16" fill="#3B342D"/>
+              <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#EFEAE0"/>
+              <circle cx="20.4" cy="16" r="4.1" fill="#F08752"/>
+              <circle cx="16" cy="16" r="15.5" stroke="#FFF8EC" stroke-opacity="0.10"/>
+            </svg>
+          </span>
+          <span class="assistant-name">知白</span>
+        </div>
+
+        <div class="glass nav-circle" aria-label="设置">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </div>
+      </nav>
+
+      <!-- 主会话流 -->
+      <section class="thread">
+        <!-- 第一问（右侧气泡 + 顶部对齐的用户头像） -->
+        <div class="user-row">
+          <div class="user-bubble">帮我核对近三版配置，<span class="nw">这次默认参数改了哪几项？</span></div>
+          <span class="user-avatar" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="14" fill="#36322C"/>
+              <circle cx="14" cy="10.8" r="4.0" fill="#B5ADA1"/>
+              <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#B5ADA1"/>
+              <circle cx="14" cy="14" r="13.5" stroke="#FFF8EC" stroke-opacity="0.08"/>
+            </svg>
+          </span>
+        </div>
+
+        <!-- 助手署名行 -->
+        <div class="assistant-byline">
+          <span class="byline-avatar" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="16" fill="#3B342D"/>
+              <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#EFEAE0"/>
+              <circle cx="20.4" cy="16" r="4.1" fill="#F08752"/>
+              <circle cx="16" cy="16" r="15.5" stroke="#FFF8EC" stroke-opacity="0.10"/>
+            </svg>
+          </span>
+          <span class="byline-name">知白</span>
+        </div>
+
+        <!-- 过程摘要 -->
+        <div class="trace-row">
+          <span class="trace-icon" aria-hidden="true">
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+              <path d="M12 10v4"/>
+              <path d="M10 12h4"/>
+              <path d="M10 17h4"/>
+            </svg>
+          </span>
+          <span>读了 3 个文件、比对 2 处变更</span>
+          <svg class="trace-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </div>
+
+        <!-- 助手回答正文（衬线暖羊皮亮墨左对齐直落暗石画布） -->
+        <p class="prose">共调整 3 项默认参数：正文栏宽增至 <span class="nw">680 pt</span>，<span class="nw">段落行高</span>调至 <span class="nw">1.65</span>，超时重试延长到 <span class="nw">30 秒</span>。</p>
+
+        <!-- 三行对照表 -->
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>参数项</th>
+              <th class="num">旧版</th>
+              <th class="arrow-col" aria-hidden="true"></th>
+              <th class="num new-col">新版</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="param">正文栏宽</td>
+              <td class="num old-val">640 pt</td>
+              <td class="arrow-col" aria-hidden="true">→</td>
+              <td class="num new-val">680 pt</td>
+            </tr>
+            <tr>
+              <td class="param">段落行高</td>
+              <td class="num old-val">1.50</td>
+              <td class="arrow-col" aria-hidden="true">→</td>
+              <td class="num new-val">1.65</td>
+            </tr>
+            <tr>
+              <td class="param">超时重试</td>
+              <td class="num old-val">15 秒</td>
+              <td class="arrow-col" aria-hidden="true">→</td>
+              <td class="num new-val">30 秒</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- 带文件眉条与行号的 YAML 代码块 -->
+        <div class="code-frame">
+          <div class="code-head">
+            <span class="code-file">defaults.yaml</span>
+            <span>yaml</span>
+          </div>
+          <div class="code-body">
+            <div class="code-line"><span class="ln">12</span><span><span class="ck">layout:</span></span></div>
+            <div class="code-line"><span class="ln">13</span><span>  <span class="ck">column_width:</span> <span class="cv">680</span></span></div>
+            <div class="code-line"><span class="ln">14</span><span>  <span class="ck">line_height:</span>  <span class="cv">1.65</span></span></div>
+            <div class="code-line"><span class="ln">15</span><span><span class="ck">retry_timeout:</span> <span class="cv">30s</span></span></div>
+          </div>
+        </div>
+
+        <!-- 出处引用 -->
+        <div class="citations">
+          <span class="cite-chip"><span class="cite-dot"></span>defaults.yaml 第 12 行</span>
+          <span class="cite-chip"><span class="cite-dot"></span>v0.4 变更记录</span>
+        </div>
+
+        <!-- 操作图标行 -->
+        <div class="actions" aria-label="回答操作">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="19" cy="12" r="1"/>
+            <circle cx="5" cy="12" r="1"/>
+          </svg>
+        </div>
+
+        <!-- 第二问 -->
+        <div class="user-row second">
+          <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
+          <span class="user-avatar" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
+              <circle cx="14" cy="14" r="14" fill="#36322C"/>
+              <circle cx="14" cy="10.8" r="4.0" fill="#B5ADA1"/>
+              <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#B5ADA1"/>
+              <circle cx="14" cy="14" r="13.5" stroke="#FFF8EC" stroke-opacity="0.08"/>
+            </svg>
+          </span>
+        </div>
+
+        <!-- 助手署名行（第二轮） -->
+        <div class="assistant-byline">
+          <span class="byline-avatar" aria-hidden="true">
+            <svg width="28" height="28" viewBox="0 0 32 32" fill="none">
+              <circle cx="16" cy="16" r="16" fill="#3B342D"/>
+              <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#EFEAE0"/>
+              <circle cx="20.4" cy="16" r="4.1" fill="#F08752"/>
+              <circle cx="16" cy="16" r="15.5" stroke="#FFF8EC" stroke-opacity="0.10"/>
+            </svg>
+          </span>
+          <span class="byline-name">知白</span>
+        </div>
+
+        <!-- 粒子球「等你批准」暂停态（杏陶橘 #F08752 粒子收敛为双竖条暂停形状 + 状态行，审批卡紧跟下方） -->
+        <div class="working-row">
+          <svg class="particle-orb" viewBox="0 0 24 24" aria-hidden="true">
+            <!-- 外围静止淡粒子环（延续 120 点粒子球同源语言） -->
+            <g fill="currentColor" opacity="0.30">
+              <circle cx="12.0" cy="2.3" r="0.46"/><circle cx="15.7" cy="3.0" r="0.44"/>
+              <circle cx="18.9" cy="5.1" r="0.46"/><circle cx="21.0" cy="8.3" r="0.44"/>
+              <circle cx="21.7" cy="12.0" r="0.46"/><circle cx="21.0" cy="15.7" r="0.44"/>
+              <circle cx="18.9" cy="18.9" r="0.46"/><circle cx="15.7" cy="21.0" r="0.44"/>
+              <circle cx="12.0" cy="21.7" r="0.46"/><circle cx="8.3" cy="21.0" r="0.44"/>
+              <circle cx="5.1" cy="18.9" r="0.46"/><circle cx="3.0" cy="15.7" r="0.44"/>
+              <circle cx="2.3" cy="12.0" r="0.46"/><circle cx="3.0" cy="8.3" r="0.44"/>
+              <circle cx="5.1" cy="5.1" r="0.46"/><circle cx="8.3" cy="3.0" r="0.44"/>
+            </g>
+            <!-- 内部收敛的暂停双竖条（粒子聚拢为清晰实心双竖条） -->
+            <g fill="currentColor" opacity="1">
+              <rect x="7.4" y="6.4" width="3.1" height="11.2" rx="1.45"/>
+              <rect x="13.5" y="6.4" width="3.1" height="11.2" rx="1.45"/>
+            </g>
+          </svg>
+          <span class="working-label">
+            等你批准 <span class="working-time">·</span> 写入 <span class="inline-file">contrast-audit.md</span>
+          </span>
+        </div>
+
+        <!-- 上下双区待审批卡 -->
+        <article class="approval-card" aria-label="待审批写入文件">
+          <div class="approval-top">
+            <div class="approval-head">
+              <div class="approval-title-wrap">
+                <span class="approval-icon" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2"/>
+                    <path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>
+                  </svg>
+                </span>
+                <span class="approval-title">写入 <code>contrast-audit.md</code></span>
+              </div>
+              <span class="approval-meta">待你批准</span>
+            </div>
+            <p class="approval-desc">保存深色模式三档字阶的对比度核对结果</p>
+          </div>
+          <div class="approval-foot">
+            <span class="approval-scope">
+              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+              </svg>
+              本机文件写入
+            </span>
+            <div class="approval-btns">
+              <button type="button" class="btn btn-secondary">拒绝</button>
+              <button type="button" class="btn btn-primary">批准</button>
+            </div>
+          </div>
+        </article>
+      </section>
+
+      <!-- 底部单行磨砂玻璃输入胶囊（无麦克风，无底条渐隐） -->
+      <footer class="glass composer-pill" aria-label="输入栏">
+        <div class="composer-plus" aria-label="添加">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </div>
+        <span class="composer-placeholder">插话，或继续问…</span>
+        <div class="composer-stop" aria-label="停止">
+          <div class="stop-glyph"></div>
+        </div>
+      </footer>
+
+      <div class="home-indicator"></div>
+    </main>
+  </div>
+</body>
+</html>

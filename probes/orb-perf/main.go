@@ -41,7 +41,7 @@ func main() {
 	p := newProbe(m, float32(*size), float32(*fps))
 	mygo.App.WhenReady(func() {
 		w := mygo.NewWindow(mygo.WindowOptions{
-			Title:   "Clio 墨点球探针",
+			Title:   "Clio 粒子球探针",
 			Width:   windowW,
 			Height:  windowH,
 			Content: ui.View(p.view),
