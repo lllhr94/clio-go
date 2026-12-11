@@ -20,8 +20,8 @@ import (
 
 type engineFunc func(context.Context, []agent.Exchange, string, func(string) error) error
 
-func (f engineFunc) Run(ctx context.Context, h []agent.Exchange, p string, emit func(string) error) error {
-	return f(ctx, h, p, emit)
+func (f engineFunc) Run(ctx context.Context, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
+	return agent.RunResult{}, f(ctx, input.History, input.Prompt, emit)
 }
 
 func waitForReply(t *testing.T, ctx context.Context, db *Store, want string) session.Snapshot {

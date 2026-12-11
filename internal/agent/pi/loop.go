@@ -3,18 +3,26 @@ package pi
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strings"
 
 	"github.com/lllhr94/clio-go/internal/agent"
 	upstream "github.com/sky-valley/pi/agent"
 	"github.com/sky-valley/pi/ai"
 )
 
-func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, history []agent.Exchange, prompt string, emit func(string) error) error {
+func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
+	var result agent.RunResult
 	var messages []upstream.AgentMessage
-	for _, exchange := range history {
+	for _, exchange := range input.History {
 		if !exchange.Incomplete || exchange.Prompt != "" {
 			messages = append(messages, ai.NewUserText(exchange.Prompt, 0))
+		}
+		var err error
+		messages, err = appendSteps(messages, model, exchange.Steps)
+		if err != nil {
+			return result, err
 		}
 		if !exchange.Incomplete {
 			messages = append(messages, reply(model, exchange.Reply))
@@ -22,8 +30,33 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, his
 			messages = append(messages, reply(model, "[Incomplete assistant reply]\n"+exchange.Reply))
 		}
 	}
+	if len(input.Steps) > 0 {
+		var err error
+		messages, err = appendSteps(append(messages, ai.NewUserText(input.Prompt, 0)), model, input.Steps)
+		if err != nil {
+			return result, err
+		}
+	}
+	var definitions []upstream.AgentTool
+	for _, spec := range input.Tools {
+		var schema ai.Schema
+		if err := json.Unmarshal(spec.Parameters, &schema); err != nil {
+			return result, err
+		}
+		definitions = append(definitions, upstream.AgentTool{Name: spec.Name, Description: spec.Description, Parameters: &schema})
+	}
+	var checkpointErr error
 	a := upstream.NewAgent(upstream.AgentOptions{
-		InitialState: &upstream.AgentState{Model: model, Messages: messages}, StreamFn: stream,
+		InitialState: &upstream.AgentState{Model: model, Messages: messages, Tools: definitions}, StreamFn: stream,
+		// Pi receives declarations only. Its temporary blocked results are
+		// discarded and the node supplies the durable results on Continue.
+		BeforeToolCall: func(context.Context, upstream.BeforeToolCallContext) *upstream.BeforeToolCallResult {
+			return &upstream.BeforeToolCallResult{Block: true, Terminate: true}
+		},
+		FinishTurn: func(_ context.Context, turn upstream.AgentTurnContext) upstream.AgentTurnDecision {
+			result.Paused, checkpointErr = toolBatch(turn.Message)
+			return upstream.TurnEnd
+		},
 	})
 	var emitErr error
 	a.Subscribe(func(_ context.Context, event upstream.AgentEvent) error {
@@ -32,21 +65,90 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, his
 		}
 		return emitErr
 	})
-	err := a.Prompt(ctx, prompt)
+	var err error
+	if len(input.Steps) == 0 {
+		err = a.Prompt(ctx, input.Prompt)
+	} else {
+		err = a.Continue(ctx)
+	}
 	if emitErr != nil {
-		return emitErr
+		return agent.RunResult{}, emitErr
 	}
 	if err != nil {
-		return err
+		return agent.RunResult{}, err
 	}
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return agent.RunResult{}, ctx.Err()
 	}
 	state := a.State()
 	if state.ErrorMessage != "" {
-		return errors.New(state.ErrorMessage)
+		return agent.RunResult{}, errors.New(state.ErrorMessage)
 	}
-	return nil
+	return result, checkpointErr
+}
+
+func toolBatch(message *ai.AssistantMessage) (*agent.ToolBatch, error) {
+	var batch agent.ToolBatch
+	var content strings.Builder
+	for _, block := range message.Content {
+		switch b := block.(type) {
+		case ai.TextContent:
+			content.WriteString(b.Text)
+		case ai.ToolCall:
+			if b.ArgumentsError != "" || message.StopReason != ai.StopToolUse {
+				return nil, agent.ErrModel
+			}
+			args, err := json.Marshal(b.Arguments)
+			if err != nil {
+				return nil, err
+			}
+			batch.Calls = append(batch.Calls, agent.ToolCall{ID: b.ID, Name: b.Name, Arguments: args})
+		}
+	}
+	if len(batch.Calls) == 0 {
+		return nil, nil
+	}
+	batch.Text = content.String()
+	var err error
+	batch.Message, err = json.Marshal(message)
+	return &batch, err
+}
+
+func appendSteps(messages []upstream.AgentMessage, model *ai.Model, steps []agent.ToolStep) ([]upstream.AgentMessage, error) {
+	for _, step := range steps {
+		if len(step.Results) != len(step.Batch.Calls) {
+			return nil, agent.ErrSave
+		}
+		var message upstream.AgentMessage
+		if len(step.Batch.Message) > 0 {
+			var err error
+			message, err = ai.UnmarshalMessage(step.Batch.Message)
+			if err != nil {
+				return nil, err
+			}
+		} else {
+			assistant := reply(model, step.Batch.Text)
+			assistant.StopReason = ai.StopToolUse
+			for _, call := range step.Batch.Calls {
+				var args map[string]any
+				if err := json.Unmarshal(call.Arguments, &args); err != nil {
+					return nil, err
+				}
+				assistant.Content = append(assistant.Content, ai.ToolCall{ID: call.ID, Name: call.Name, Arguments: args})
+			}
+			message = assistant
+		}
+		messages = append(messages, message)
+		for i, r := range step.Results {
+			call := step.Batch.Calls[i]
+			if call.ID != r.CallID {
+				return nil, agent.ErrSave
+			}
+			messages = append(messages, ai.ToolResultMessage{ToolCallID: r.CallID, ToolName: call.Name,
+				Content: ai.ContentList{ai.TextContent{Text: r.Text}}, IsError: r.IsError})
+		}
+	}
+	return messages, nil
 }
 
 func reply(model *ai.Model, text string) *ai.AssistantMessage {

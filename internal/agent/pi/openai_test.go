@@ -90,7 +90,7 @@ func TestOpenAIStreamHistory(t *testing.T) {
 		{Prompt: "没回完的问题", Reply: "半截", Incomplete: true},
 		{Prompt: "未收到回复的问题", Incomplete: true},
 	}
-	err := engine.Run(ctx, history, "三", func(s string) error {
+	_, err := engine.Run(ctx, agent.RunInput{History: history, Prompt: "三"}, func(s string) error {
 		if len(deltas) == 0 {
 			close(release)
 		}

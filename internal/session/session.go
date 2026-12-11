@@ -2,7 +2,9 @@ package session
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"strconv"
 	"strings"
 	"time"
 
@@ -14,19 +16,23 @@ type Command struct{ SessionID, RequestID, Prompt string }
 type Status string
 
 const (
-	Active      Status = "active"
-	Completed   Status = "completed"
-	Interrupted Status = "interrupted"
-	Failed      Status = "failed"
-	Busy        Status = "busy"
+	Active           Status = "active"
+	WaitingApproval  Status = "waiting_approval"
+	ApprovalAnswered Status = "approval_answered"
+	Completed        Status = "completed"
+	Interrupted      Status = "interrupted"
+	Failed           Status = "failed"
+	Busy             Status = "busy"
 )
 
 type Turn struct {
-	RequestID string
-	Prompt    string
-	Reply     string
-	Status    Status
-	Detail    string `json:",omitempty"`
+	RequestID     string
+	Prompt        string
+	Reply         string
+	Status        Status
+	Detail        string    `json:",omitempty"`
+	Approval      *Approval `json:",omitempty"`
+	CrashRestarts int       `json:",omitempty"`
 }
 
 type Event struct {
@@ -56,25 +62,86 @@ func (s *Snapshot) Apply(e Event) error {
 		return ErrGap
 	}
 	if e.Kind == "started" {
+		if len(s.Turns) != 0 {
+			switch s.Turns[len(s.Turns)-1].Status {
+			case Active, WaitingApproval, ApprovalAnswered:
+				return ErrGap
+			}
+		}
 		s.Turns = append(s.Turns, Turn{RequestID: e.RequestID, Prompt: e.Text, Status: Active})
 	} else {
 		if len(s.Turns) == 0 {
 			return ErrGap
 		}
 		t := &s.Turns[len(s.Turns)-1]
-		if t.RequestID != e.RequestID || t.Status != Active {
+		if t.RequestID != e.RequestID {
 			return ErrGap
 		}
 		switch e.Kind {
 		case "delta":
+			if t.Status != Active {
+				return ErrGap
+			}
 			t.Reply += e.Text
 		case string(Completed), string(Interrupted), string(Failed):
+			if t.Status != Active {
+				return ErrGap
+			}
 			t.Status, t.Detail = Status(e.Kind), e.Text
 		default:
-			return ErrGap
+			if err := t.applyApproval(e); err != nil {
+				return err
+			}
 		}
 	}
 	s.LastSeq = e.Seq
+	return nil
+}
+
+const (
+	ApprovalVoidedEvent    = "approval_voided"
+	ApprovalResumedEvent   = "approval_resumed"
+	ApprovalRecoveredEvent = "approval_recovered"
+)
+
+func (t *Turn) applyApproval(e Event) error {
+	switch e.Kind {
+	case string(WaitingApproval), string(ApprovalAnswered), ApprovalVoidedEvent:
+		var a Approval
+		if err := json.Unmarshal([]byte(e.Text), &a); err != nil || a.ID == "" {
+			return ErrGap
+		}
+		switch e.Kind {
+		case string(WaitingApproval):
+			if a.State != Pending || (t.Status != Active && (t.Status != ApprovalAnswered || t.Approval == nil || t.Approval.State != Voided)) {
+				return ErrGap
+			}
+			t.Status = WaitingApproval
+		case string(ApprovalAnswered):
+			if t.Status != WaitingApproval || t.Approval == nil || t.Approval.ID != a.ID || (a.State != Approved && a.State != Denied) {
+				return ErrGap
+			}
+			t.Status = ApprovalAnswered
+		case ApprovalVoidedEvent:
+			if t.Status != ApprovalAnswered || t.Approval == nil || t.Approval.ID != a.ID || t.Approval.State != Approved || a.State != Voided {
+				return ErrGap
+			}
+		}
+		t.Approval = &a
+	case ApprovalResumedEvent:
+		if t.Status != ApprovalAnswered || t.Approval == nil || t.Approval.ID != e.Text {
+			return ErrGap
+		}
+		t.Status, t.Approval = Active, nil
+	case ApprovalRecoveredEvent:
+		count, err := strconv.Atoi(e.Text)
+		if err != nil || count != t.CrashRestarts+1 || count > MaxCrashRestarts || (t.Status != WaitingApproval && t.Status != ApprovalAnswered) {
+			return ErrGap
+		}
+		t.CrashRestarts = count
+	default:
+		return ErrGap
+	}
 	return nil
 }
 
@@ -83,6 +150,15 @@ type Repository interface {
 	Claim(context.Context, Command) (turn Turn, release func() error, err error)
 	Delta(context.Context, Command, string) error
 	Finish(context.Context, Command, Status, string) (Turn, error)
+	History(context.Context, Command) ([]agent.Exchange, error)
+	// A new checkpoint also records the boundary in the accumulated reply.
+	SaveTools(ctx context.Context, command Command, progress ToolProgress, checkpoint bool) error
+	ReadTools(context.Context, Command) (ToolProgress, error)
+	Pause(context.Context, Command, Approval) (Turn, error)
+	// ClaimDecision saves the first answer and owns continuation until release.
+	// An undelivered answer can be claimed again with the same approval ID.
+	ClaimDecision(context.Context, Decision) (turn Turn, release func() error, err error)
+	AdvanceApproval(context.Context, Command, ApprovalAdvance) (Turn, error)
 	Snapshot(context.Context, string) (Snapshot, error)
 	EventsAfter(context.Context, string, int64) ([]Event, error)
 }
@@ -107,7 +183,7 @@ func CatchUp(ctx context.Context, repo Repository, s *Snapshot) error {
 	return err
 }
 
-func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command) (turn Turn, err error) {
+func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command, tools ...Tool) (turn Turn, err error) {
 	if strings.TrimSpace(cmd.SessionID) == "" || strings.TrimSpace(cmd.RequestID) == "" || strings.TrimSpace(cmd.Prompt) == "" {
 		return Turn{}, errors.New("session, request ID and prompt are required")
 	}
@@ -116,25 +192,10 @@ func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command
 		return turn, err
 	}
 	defer func() { err = errors.Join(err, release()) }()
-	snapshot, err := repo.Snapshot(ctx, cmd.SessionID)
-	if err == nil {
-		var history []agent.Exchange
-		for _, prev := range snapshot.Turns {
-			switch prev.Status {
-			case Completed:
-				history = append(history, agent.Exchange{Prompt: prev.Prompt, Reply: prev.Reply})
-			case Interrupted, Failed:
-				if prev.Prompt != "" || prev.Reply != "" {
-					history = append(history, agent.Exchange{Prompt: prev.Prompt, Reply: prev.Reply, Incomplete: true})
-				}
-			}
-		}
-		err = runBatched(ctx, engine, history, cmd.Prompt, func(text string) error {
-			return repo.Delta(context.WithoutCancel(ctx), cmd, text)
-		})
-	} else {
-		err = agent.ErrSave
-	}
+	return (turnRunner{repo: repo, engine: engine, cmd: cmd, tools: tools}).run(ctx, ToolProgress{})
+}
+
+func (r turnRunner) finish(ctx context.Context, err error) (Turn, error) {
 	status, detail := Completed, ""
 	if err != nil {
 		status, detail = Failed, agent.PublicDetail(err)
@@ -144,18 +205,22 @@ func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command
 	}
 	// Even a canceled caller leaves a durable terminal outcome. If storage is
 	// unavailable, release ownership; recovery preserves the last committed text.
-	return repo.Finish(context.WithoutCancel(ctx), cmd, status, detail)
+	return r.repo.Finish(context.WithoutCancel(ctx), r.cmd, status, detail)
 }
 
 // One writer owns the pending batch. A slow commit backpressures the
 // producer. Even if the model pauses, the next tick publishes its text.
-func runBatched(ctx context.Context, engine agent.Engine, history []agent.Exchange, prompt string, save func(string) error) error {
+func runBatched(ctx context.Context, engine agent.Engine, input agent.RunInput, save func(string) error) (agent.RunResult, error) {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	deltas := make(chan string)
-	done := make(chan error, 1)
+	type outcome struct {
+		result agent.RunResult
+		err    error
+	}
+	done := make(chan outcome, 1)
 	go func() {
-		done <- engine.Run(runCtx, history, prompt, func(text string) error {
+		result, err := engine.Run(runCtx, input, func(text string) error {
 			select {
 			case deltas <- text:
 				return nil
@@ -163,6 +228,7 @@ func runBatched(ctx context.Context, engine agent.Engine, history []agent.Exchan
 				return runCtx.Err()
 			}
 		})
+		done <- outcome{result, err}
 	}()
 	ticks := time.NewTicker(100 * time.Millisecond)
 	defer ticks.Stop()
@@ -185,13 +251,13 @@ func runBatched(ctx context.Context, engine agent.Engine, history []agent.Exchan
 			if err := flush(); err != nil {
 				cancel()
 				<-done
-				return err
+				return agent.RunResult{}, err
 			}
-		case err := <-done:
+		case out := <-done:
 			if writeErr := flush(); writeErr != nil {
-				return writeErr
+				return agent.RunResult{}, writeErr
 			}
-			return err
+			return out.result, out.err
 		}
 	}
 }
