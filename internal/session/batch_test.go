@@ -39,7 +39,7 @@ func TestBatchesFlushOnTimerAndReturn(t *testing.T) {
 			batches = append(batches, s)
 			times = append(times, time.Since(start))
 			return nil
-		})
+		}, nil)
 		if !errors.Is(err, agent.ErrStream) || !reflect.DeepEqual(batches, []string{"甲乙丙", "丁"}) ||
 			!reflect.DeepEqual(times, []time.Duration{100 * time.Millisecond, 153 * time.Millisecond}) {
 			t.Fatalf("flush: %q at %v, %v", batches, times, err)
@@ -56,7 +56,7 @@ func TestBatchWriteErrorCancelsProducer(t *testing.T) {
 			<-ctx.Done()
 			return ctx.Err()
 		})
-		_, err := runBatched(t.Context(), engine, agent.RunInput{}, func(string) error { return errors.New("disk full") })
+		_, err := runBatched(t.Context(), engine, agent.RunInput{}, func(string) error { return errors.New("disk full") }, nil)
 		if !errors.Is(err, agent.ErrSave) {
 			t.Fatalf("save error: %v", err)
 		}

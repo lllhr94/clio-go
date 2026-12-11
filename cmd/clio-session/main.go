@@ -36,7 +36,7 @@ func run(ctx context.Context, args []string, out io.Writer) error {
 }
 
 func runNode(ctx context.Context, args []string, out io.Writer, vault func(dataDir, nodeID, instance string) credentials.Store, input func() ([]byte, error)) error {
-	usage := errors.New("usage: clio-session providers [TYPE] | key-set [--no-key] DB SERVICE TYPE [BASE_URL] | send [--service SERVICE --model MODEL | --mock] [--timezone IANA] DB SESSION REQUEST TEXT | result DB SESSION REQUEST | show DB SESSION [SNAPSHOT.json] | events DB SESSION AFTER")
+	usage := errors.New("usage: clio-session providers [TYPE] | key-set [--no-key] DB SERVICE TYPE [BASE_URL] | send [--service SERVICE --model MODEL | --mock] [--timezone IANA] DB SESSION REQUEST TEXT | result DB SESSION REQUEST | stop DB SESSION REQUEST | show DB SESSION [SNAPSHOT.json] | events DB SESSION AFTER")
 	if len(args) == 0 {
 		return usage
 	}
@@ -113,7 +113,7 @@ func runNode(ctx context.Context, args []string, out io.Writer, vault func(dataD
 		if len(args) != 2 && len(args) != 3 {
 			return usage
 		}
-	case "result":
+	case "result", "stop":
 		if len(args) != 3 {
 			return usage
 		}
@@ -178,6 +178,12 @@ func runNode(ctx context.Context, args []string, out io.Writer, vault func(dataD
 		return enc.Encode(snap)
 	case "result":
 		t, err := db.Result(ctx, args[1], args[2])
+		if err != nil {
+			return err
+		}
+		return enc.Encode(t)
+	case "stop":
+		t, err := session.Stop(ctx, db, args[1], args[2])
 		if err != nil {
 			return err
 		}

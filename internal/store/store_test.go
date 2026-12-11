@@ -206,7 +206,7 @@ func TestVersionTwoApprovalMigration(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		db := openDB(t, path)
 		var version int
-		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 5 || db.NodeID() != "fixture-node" {
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 6 || db.NodeID() != "fixture-node" {
 			t.Fatalf("database version %d, node ID %q, error %v", version, db.NodeID(), err)
 		}
 		snap, err := db.Snapshot(ctx, "one")
@@ -281,7 +281,7 @@ func TestVersionFourTimelineMigration(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		db := openDB(t, path)
 		var version int
-		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 5 {
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 6 {
 			t.Fatalf("open %d: version=%d, err=%v", i, version, err)
 		}
 		snap, err := db.Snapshot(ctx, "one")
