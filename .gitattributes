@@ -1,0 +1,2 @@
+# Go source must use LF so gofmt passes on Windows checkouts with core.autocrlf.
+*.go text eol=lf
