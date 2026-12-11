@@ -164,9 +164,9 @@
     box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
   }
 
-  .row1 { height: 214px; }
-  .row2 { height: 266px; }
-  .row3 { height: 432px; }
+  .row1 { height: 238px; }
+  .row2 { height: 290px; }
+  .row3 { height: 444px; }
 
   /* 背后流过的会话正文（直观呈现磨砂玻璃透出与模糊效果） */
   .bg-thread {
@@ -382,12 +382,12 @@
       0 0 0 0.5px rgba(208, 201, 188, 0.56);
   }
 
-  /* 形态 A：单行全圆角玻璃胶囊（空态 / 1 行大字 / 干活空态） */
+  /* 形态 A：单行全圆角玻璃胶囊（静息底边 = 安全区 34px + 9px = 43px） */
   .composer-pill {
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: 20px;
+    bottom: 43px;
     height: 52px;
     border-radius: var(--r-pill);
     padding: 0 8px;
@@ -397,12 +397,12 @@
     z-index: 20;
   }
 
-  /* 形态 B：多行大圆角玻璃卡片（圆角 28px，向上长高） */
+  /* 形态 B：多行大圆角玻璃卡片（圆角 28px，向上长高，静息底边 43px） */
   .composer-card {
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: 20px;
+    bottom: 43px;
     border-radius: var(--r-card-input);
     display: flex;
     flex-direction: column;
@@ -416,7 +416,7 @@
     bottom: 238px;
   }
 
-  /* 卡片上区：文字区（15px 小字号） */
+  /* 卡片上区：整宽文字区（15px 小字号） */
   .card-text-area {
     padding: 13px 16px 8px;
     font-size: 15px;
@@ -425,9 +425,9 @@
     text-align: left;
   }
 
-  /* 超过 5 行时：右上角避让展开按钮 + 顶部柔和透明渐隐 */
+  /* 超过 5 行且顶部有滚走内容时：仅做顶部柔和透明渐隐，文字区保持整宽 */
   .card-text-area.capped {
-    padding: 12px 42px 8px 16px;
+    padding: 12px 16px 8px;
     -webkit-mask-image: linear-gradient(
       to bottom,
       rgba(0, 0, 0, 0.08) 0px,
@@ -444,29 +444,30 @@
     );
   }
 
-  /* 卡片右上角「展开」小按钮（Lucide maximize-2，超过 5 行时出现） */
-  .expand-btn {
-    position: absolute;
-    top: 10px;
-    right: 10px;
-    width: 28px;
-    height: 28px;
-    border-radius: var(--r-pill);
-    background: rgba(241, 238, 229, 0.88);
-    border: 0.5px solid rgba(208, 201, 188, 0.65);
-    color: var(--text-secondary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    z-index: 25;
-  }
-
-  /* 卡片下区：控件行（锚定底部，无麦克风） */
+  /* 卡片下区：控件行（锚定底部，无麦克风；超过 5 行时展开键紧挨发送键左侧） */
   .card-controls {
     padding: 0 10px 10px;
     display: flex;
     align-items: center;
     justify-content: space-between;
+  }
+
+  .card-controls-right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn-expand {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
   }
 
   /* 内部圆形按钮 */
@@ -814,11 +815,11 @@
         </div>
       </article>
 
-      <!-- 04 五行到顶（最小字号 · 顶部渐隐 · 右上角展开按钮） -->
+      <!-- 04 五行到顶（最小字号 · 整宽文字区 · 顶部渐隐 · 展开键紧挨发送键左） -->
       <article class="cell">
         <div class="cell-meta">
           <span class="cell-label"><span class="cell-num">04</span>五行到顶</span>
-          <span class="cell-tag">5 行锁高 · 顶隐 · 展开键</span>
+          <span class="cell-tag">5 行锁高 · 顶隐 · 底部展开键</span>
         </div>
         <div class="slice-shell">
           <div class="slice-screen row2">
@@ -841,21 +842,12 @@
             </div>
 
             <div class="glass-composer composer-card">
-              <!-- 超过 5 行时右上角出现展开按钮（Lucide maximize-2） -->
-              <div class="expand-btn" aria-label="全屏展开编辑">
-                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="15 3 21 3 21 9"/>
-                  <polyline points="9 21 3 21 3 15"/>
-                  <line x1="21" y1="3" x2="14" y2="10"/>
-                  <line x1="3" y1="21" x2="10" y2="14"/>
-                </svg>
-              </div>
               <div class="card-text-area capped">
-                对比浅色和深色两套变量在画布<br>
-                和抬升浮面上的实际对比度，确<br>
-                认所有正文、次要字与代码行号<br>
-                都不低于 4.5:1，再把纯黑模式<br>
-                粒子球透明度候选写进核对表<span class="caret"></span>
+                对比浅色和深色两套变量在画布与抬<br>
+                升浮面上的实际对比度，确认所有正<br>
+                文、次要字、占位符和代码行号都不<br>
+                低于 4.5:1，再把纯黑模式下粒子球<br>
+                的中远景透明度候选一并写进核对表<span class="caret"></span>
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
@@ -864,11 +856,22 @@
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
                 </div>
-                <div class="btn-send-primary" aria-label="发送">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="19" x2="12" y2="5"/>
-                    <polyline points="6 11 12 5 18 11"/>
-                  </svg>
+                <div class="card-controls-right">
+                  <!-- 超过 5 行时出现：紧挨发送键左侧 -->
+                  <div class="btn-expand" aria-label="全屏展开编辑">
+                    <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="15 3 21 3 21 9"/>
+                      <polyline points="9 21 3 21 3 15"/>
+                      <line x1="21" y1="3" x2="14" y2="10"/>
+                      <line x1="3" y1="21" x2="10" y2="14"/>
+                    </svg>
+                  </div>
+                  <div class="btn-send-primary" aria-label="发送">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="19" x2="12" y2="5"/>
+                      <polyline points="6 11 12 5 18 11"/>
+                    </svg>
+                  </div>
                 </div>
               </div>
             </div>
@@ -877,7 +880,7 @@
         </div>
       </article>
 
-      <!-- 05 键盘弹出（卡片变宽 · 紧贴键盘上方） -->
+      <!-- 05 键盘弹出（卡片变宽 · 紧贴键盘上方 · 整宽文字区 · 展开键紧挨发送键左） -->
       <article class="cell">
         <div class="cell-meta">
           <span class="cell-label"><span class="cell-num">05</span>键盘弹出</span>
@@ -912,19 +915,11 @@
 
             <!-- 变宽的磨砂玻璃输入卡片（left/right: 8px，紧贴键盘上方 8px） -->
             <div class="glass-composer composer-card wide">
-              <div class="expand-btn" aria-label="全屏展开编辑">
-                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
-                  <polyline points="15 3 21 3 21 9"/>
-                  <polyline points="9 21 3 21 3 15"/>
-                  <line x1="21" y1="3" x2="14" y2="10"/>
-                  <line x1="3" y1="21" x2="10" y2="14"/>
-                </svg>
-              </div>
               <div class="card-text-area capped">
-                对比浅色和深色两套变量在画布和<br>
-                抬升浮面上的实际对比度，再把纯<br>
-                黑模式下的粒子球透明度候选与<br>
-                输入框高度上限一起列进核对表<span class="caret"></span>
+                对比浅色和深色两套变量在画布和抬升<br>
+                浮面上的实际对比度，再把纯黑模式下<br>
+                粒子球中远景透明度候选与输入框高度<br>
+                上限一起列进核对表，发我确认<span class="caret"></span>
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
@@ -933,11 +928,21 @@
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
                 </div>
-                <div class="btn-send-primary" aria-label="发送">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
-                    <line x1="12" y1="19" x2="12" y2="5"/>
-                    <polyline points="6 11 12 5 18 11"/>
-                  </svg>
+                <div class="card-controls-right">
+                  <div class="btn-expand" aria-label="全屏展开编辑">
+                    <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                      <polyline points="15 3 21 3 21 9"/>
+                      <polyline points="9 21 3 21 3 15"/>
+                      <line x1="21" y1="3" x2="14" y2="10"/>
+                      <line x1="3" y1="21" x2="10" y2="14"/>
+                    </svg>
+                  </div>
+                  <div class="btn-send-primary" aria-label="发送">
+                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                      <line x1="12" y1="19" x2="12" y2="5"/>
+                      <polyline points="6 11 12 5 18 11"/>
+                    </svg>
+                  </div>
                 </div>
               </div>
             </div>
@@ -1112,9 +1117,9 @@
 
     <footer class="sheet-foot">
       <div><strong>字号判定：</strong>按大字号（17 pt）能放进一行则用大字号；放不进即切小字号（15 pt）并保持不变，确定无临界抖动。</div>
-      <div><strong>滚动与展开：</strong>手机 5 行 / 电脑 8 行封顶后跟随光标滚动；仅顶部有滚走内容时渐隐，超上限在右上角显展开键。</div>
-      <div><strong>一屏一实心：</strong>无审批卡时停止键为墨色实心；同屏有审批卡时退为柔和环框态（见 light / dark 会话页）。</div>
-      <div><strong>干活插话：</strong>助手干活中输入文字即切回墨色实心发送键，点一下默认插话，长按可选「插话」或「排队」。</div>
+      <div><strong>滚动与展开：</strong>手机 5 行 / 电脑 8 行封顶后跟随光标滚动；仅顶部有滚走内容时渐隐，超上限在发送键左侧显展开键，文字区整宽。</div>
+      <div><strong>底部避让：</strong>手机静息底边 = 安全区 34 pt + 8–10 pt（约 43 pt）；键盘弹出时卡片变宽并紧贴键盘上方 8 pt。</div>
+      <div><strong>一屏一实心与插话：</strong>无审批卡时停止键为墨色实心，有审批卡时退为柔和环框态（见 dark.html）；干活中打字即切发送键默认插话。</div>
     </footer>
 
   </main>

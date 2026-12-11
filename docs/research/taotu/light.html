@@ -247,7 +247,7 @@
   .thread {
     position: absolute;
     inset: 0;
-    padding: 112px 20px 88px;
+    padding: 112px 20px 108px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -676,12 +676,12 @@
     box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
   }
 
-  /* 底部单行磨砂玻璃输入胶囊（空输入态，无麦克风，无底条渐隐） */
+  /* 底部单行磨砂玻璃输入胶囊（底边 = 安全区 34px + 9px = 43px，无麦克风） */
   .composer-pill {
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: 22px;
+    bottom: 43px;
     height: 52px;
     border-radius: var(--r-pill);
     padding: 0 8px;
@@ -713,13 +713,13 @@
     text-align: left;
   }
 
-  /* 柔和环框停止钮（同屏有审批卡时让出唯一实心主钮给「批准」） */
+  /* 陶土墨色实心停止钮（同屏无审批卡，全屏唯一实心主钮归停止键） */
   .composer-stop {
     width: 36px;
     height: 36px;
     border-radius: var(--r-pill);
-    background: var(--action-stop-bg);
-    border: 0.75px solid var(--action-stop-border);
+    background: var(--action-primary-bg);
+    box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -730,7 +730,7 @@
     width: 11px;
     height: 11px;
     border-radius: 2.5px;
-    background: var(--action-stop-fg);
+    background: var(--action-primary-fg);
   }
 
   /* 底部横条 */
@@ -956,7 +956,7 @@
           <span class="byline-name">知白</span>
         </div>
 
-        <!-- 粒子球工作状态（120 点 · 陶土橘 #DE7040 · 查东西扫描波） -->
+        <!-- 粒子球工作状态（永远在落笔处最底下：120 点 · 陶土橘 #DE7040 · 查东西扫描波） -->
         <div class="working-row">
           <svg class="particle-orb" viewBox="0 0 24 24" aria-hidden="true">
             <g fill="currentColor" opacity="0.26">
@@ -1034,38 +1034,6 @@
             <span class="working-time">· 4 秒</span>
           </span>
         </div>
-
-        <!-- 上下双区待审批卡 -->
-        <article class="approval-card" aria-label="待审批写入文件">
-          <div class="approval-top">
-            <div class="approval-head">
-              <div class="approval-title-wrap">
-                <span class="approval-icon" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2"/>
-                    <path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>
-                  </svg>
-                </span>
-                <span class="approval-title">写入 <code>contrast-audit.md</code></span>
-              </div>
-              <span class="approval-meta">待你批准</span>
-            </div>
-            <p class="approval-desc">保存深色模式三档字阶的对比度核对结果</p>
-          </div>
-          <div class="approval-foot">
-            <span class="approval-scope">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
-                <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-              </svg>
-              本机文件写入
-            </span>
-            <div class="approval-btns">
-              <button type="button" class="btn btn-secondary">拒绝</button>
-              <button type="button" class="btn btn-primary">批准</button>
-            </div>
-          </div>
-        </article>
       </section>
 
       <!-- 底部单行磨砂玻璃输入胶囊（无麦克风，无底条渐隐） -->

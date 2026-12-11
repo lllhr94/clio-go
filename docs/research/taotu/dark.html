@@ -203,7 +203,7 @@
   /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（高 46px） */
   .top-bar {
     position: absolute;
-    top: 58px;
+    top: 56px;
     left: 16px;
     right: 16px;
     height: 46px;
@@ -254,7 +254,7 @@
   .thread {
     position: absolute;
     inset: 0;
-    padding: 112px 20px 88px;
+    padding: 108px 20px 108px;
     display: flex;
     flex-direction: column;
     overflow: hidden;
@@ -270,11 +270,11 @@
     justify-content: flex-end;
     align-items: flex-start;
     gap: 8px;
-    margin-bottom: 12px;
+    margin-bottom: 10px;
   }
 
   .user-row.second {
-    margin-bottom: 11px;
+    margin-bottom: 9px;
   }
 
   .user-bubble {
@@ -310,7 +310,7 @@
     align-items: center;
     gap: 7px;
     align-self: flex-start;
-    margin-bottom: 5px;
+    margin-bottom: 4px;
   }
 
   .byline-avatar {
@@ -335,7 +335,7 @@
     align-items: center;
     gap: 6px;
     align-self: flex-start;
-    margin-bottom: 6px;
+    margin-bottom: 5px;
     font-size: 12.2px;
     font-weight: 500;
     color: var(--text-secondary);
@@ -358,10 +358,10 @@
     font-family: var(--font-serif);
     font-size: 15.5px;
     font-weight: 400;
-    line-height: 1.62;
+    line-height: 1.60;
     color: var(--text-prose);
     text-align: left;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     letter-spacing: 0.006em;
   }
 
@@ -369,7 +369,7 @@
   .spec-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 10px;
+    margin-bottom: 8px;
     font-family: var(--font-sans);
     font-size: 12.5px;
     line-height: 1.32;
@@ -382,12 +382,12 @@
     font-weight: 500;
     color: var(--text-muted);
     text-align: left;
-    padding: 5px 0;
+    padding: 4.5px 0;
     border-bottom: 0.5px solid var(--border-hairline);
   }
 
   .spec-table td {
-    padding: 5.5px 0;
+    padding: 5px 0;
     border-bottom: 0.5px solid var(--border-subtle);
     color: var(--text-secondary);
   }
@@ -437,7 +437,7 @@
     border-radius: var(--r-code);
     border: 0.5px solid var(--border-hairline);
     overflow: hidden;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
   }
 
   .code-head {
@@ -493,7 +493,7 @@
     align-items: center;
     gap: 7px;
     flex-wrap: wrap;
-    margin-bottom: 8px;
+    margin-bottom: 7px;
   }
 
   .cite-chip {
@@ -525,16 +525,16 @@
     align-items: center;
     gap: 18px;
     padding-left: 2px;
-    margin-bottom: 15px;
+    margin-bottom: 13px;
     color: var(--text-muted);
   }
 
-  /* 粒子球工作状态行（120 点 · 杏陶橘 #F08752 · 查东西扫描波） */
+  /* 粒子球「等你批准」状态行（暂停双竖条 + 状态文，紧接下方审批卡） */
   .working-row {
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 9px;
+    margin-bottom: 8px;
   }
 
   .particle-orb {
@@ -686,12 +686,12 @@
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.30);
   }
 
-  /* 底部单行磨砂玻璃输入胶囊（空输入态，无麦克风，无底条渐隐） */
+  /* 底部单行磨砂玻璃输入胶囊（底边 = 安全区 34px + 9px = 43px，无麦克风） */
   .composer-pill {
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: 22px;
+    bottom: 43px;
     height: 52px;
     border-radius: var(--r-pill);
     padding: 0 8px;
@@ -968,82 +968,28 @@
           <span class="byline-name">知白</span>
         </div>
 
-        <!-- 粒子球工作状态（120 点 · 杏陶橘 #F08752 · 查东西扫描波） -->
+        <!-- 粒子球「等你批准」暂停态（杏陶橘 #F08752 粒子收敛为双竖条暂停形状 + 状态行，审批卡紧跟下方） -->
         <div class="working-row">
           <svg class="particle-orb" viewBox="0 0 24 24" aria-hidden="true">
-            <g fill="currentColor" opacity="0.26">
-              <circle cx="12.1" cy="21.52" r="0.34"/><circle cx="8.61" cy="20.79" r="0.34"/>
-              <circle cx="14.53" cy="20.67" r="0.34"/><circle cx="10.47" cy="20.25" r="0.34"/>
-              <circle cx="17.33" cy="19.27" r="0.34"/><circle cx="6.24" cy="18.93" r="0.34"/>
-              <circle cx="13.3" cy="19.33" r="0.34"/><circle cx="19.76" cy="17.41" r="0.34"/>
-              <circle cx="8.37" cy="18.46" r="0.34"/><circle cx="16.42" cy="17.94" r="0.34"/>
-              <circle cx="4.26" cy="16.64" r="0.34"/><circle cx="11.39" cy="17.64" r="0.34"/>
-              <circle cx="19.21" cy="16.1" r="0.34"/><circle cx="6.31" cy="16.29" r="0.34"/>
-              <circle cx="14.74" cy="16.36" r="0.34"/><circle cx="2.91" cy="14.07" r="0.34"/>
-              <circle cx="21.11" cy="13.9" r="0.34"/><circle cx="9.28" cy="15.61" r="0.34"/>
-              <circle cx="17.82" cy="14.63" r="0.34"/><circle cx="4.66" cy="13.83" r="0.34"/>
-              <circle cx="12.67" cy="14.49" r="0.34"/><circle cx="20.08" cy="12.52" r="0.34"/>
-              <circle cx="7.39" cy="13.28" r="0.34"/><circle cx="15.88" cy="12.9" r="0.34"/>
-              <circle cx="3.73" cy="11.18" r="0.34"/><circle cx="21.16" cy="10.2" r="0.34"/>
-              <circle cx="10.63" cy="12.3" r="0.34"/><circle cx="18.36" cy="10.92" r="0.34"/>
-              <circle cx="6.1" cy="10.7" r="0.34"/><circle cx="13.76" cy="10.85" r="0.34"/>
-              <circle cx="3.76" cy="8.43" r="0.34"/><circle cx="19.66" cy="8.71" r="0.34"/>
-              <circle cx="9.04" cy="9.79" r="0.34"/><circle cx="16.19" cy="8.99" r="0.34"/>
-              <circle cx="5.79" cy="7.94" r="0.34"/><circle cx="19.57" cy="6.46" r="0.34"/>
-              <circle cx="11.9" cy="8.4" r="0.34"/><circle cx="5.0" cy="5.76" r="0.34"/>
-              <circle cx="17.38" cy="6.88" r="0.34"/><circle cx="8.43" cy="6.98" r="0.34"/>
-              <circle cx="13.95" cy="6.56" r="0.34"/><circle cx="7.04" cy="5.11" r="0.34"/>
-              <circle cx="16.92" cy="4.74" r="0.34"/><circle cx="10.95" cy="5.42" r="0.34"/>
-              <circle cx="8.11" cy="3.38" r="0.34"/><circle cx="14.24" cy="4.35" r="0.34"/>
-              <circle cx="10.2" cy="3.71" r="0.34"/><circle cx="13.79" cy="2.93" r="0.34"/>
-              <circle cx="12.0" cy="2.79" r="0.34"/>
+            <!-- 外围静止淡粒子环（延续 120 点粒子球同源语言） -->
+            <g fill="currentColor" opacity="0.30">
+              <circle cx="12.0" cy="2.3" r="0.46"/><circle cx="15.7" cy="3.0" r="0.44"/>
+              <circle cx="18.9" cy="5.1" r="0.46"/><circle cx="21.0" cy="8.3" r="0.44"/>
+              <circle cx="21.7" cy="12.0" r="0.46"/><circle cx="21.0" cy="15.7" r="0.44"/>
+              <circle cx="18.9" cy="18.9" r="0.46"/><circle cx="15.7" cy="21.0" r="0.44"/>
+              <circle cx="12.0" cy="21.7" r="0.46"/><circle cx="8.3" cy="21.0" r="0.44"/>
+              <circle cx="5.1" cy="18.9" r="0.46"/><circle cx="3.0" cy="15.7" r="0.44"/>
+              <circle cx="2.3" cy="12.0" r="0.46"/><circle cx="3.0" cy="8.3" r="0.44"/>
+              <circle cx="5.1" cy="5.1" r="0.46"/><circle cx="8.3" cy="3.0" r="0.44"/>
             </g>
-            <g fill="currentColor" opacity="0.54">
-              <circle cx="11.18" cy="21.71" r="0.44"/><circle cx="14.17" cy="21.56" r="0.44"/>
-              <circle cx="8.39" cy="21.11" r="0.44"/><circle cx="16.9" cy="20.09" r="0.44"/>
-              <circle cx="6.13" cy="19.56" r="0.44"/><circle cx="16.92" cy="20.44" r="0.44"/>
-              <circle cx="5.42" cy="19.22" r="0.44"/><circle cx="4.06" cy="17.03" r="0.44"/>
-              <circle cx="3.47" cy="16.81" r="0.44"/><circle cx="21.26" cy="15.2" r="0.44"/>
-              <circle cx="2.46" cy="14.16" r="0.44"/><circle cx="21.49" cy="12.82" r="0.44"/>
-              <circle cx="2.38" cy="11.43" r="0.44"/><circle cx="21.78" cy="11.52" r="0.44"/>
-              <circle cx="2.4" cy="11.36" r="0.44"/><circle cx="21.09" cy="9.15" r="0.44"/>
-              <circle cx="3.21" cy="8.76" r="0.44"/><circle cx="2.82" cy="8.64" r="0.44"/>
-              <circle cx="20.87" cy="7.86" r="0.44"/><circle cx="19.34" cy="5.71" r="0.44"/>
-              <circle cx="16.92" cy="3.94" r="0.44"/><circle cx="18.12" cy="4.43" r="0.44"/>
-              <circle cx="14.24" cy="2.71" r="0.44"/><circle cx="9.6" cy="2.56" r="0.44"/>
-              <circle cx="15.54" cy="2.89" r="0.44"/><circle cx="12.17" cy="2.21" r="0.44"/>
-            </g>
-            <g fill="currentColor" opacity="0.92">
-              <circle cx="12.0" cy="21.21" r="0.56"/><circle cx="11.29" cy="20.49" r="0.56"/>
-              <circle cx="14.7" cy="20.24" r="0.56"/><circle cx="8.57" cy="20.29" r="0.56"/>
-              <circle cx="12.67" cy="18.83" r="0.56"/><circle cx="8.43" cy="18.52" r="0.56"/>
-              <circle cx="10.79" cy="16.91" r="0.56"/><circle cx="5.86" cy="17.53" r="0.56"/>
-              <circle cx="8.07" cy="15.57" r="0.56"/><circle cx="5.37" cy="14.73" r="0.56"/>
-              <circle cx="9.14" cy="12.89" r="0.56"/><circle cx="20.31" cy="14.23" r="0.56"/>
-              <circle cx="3.35" cy="14.32" r="0.56"/><circle cx="6.1" cy="12.04" r="0.56"/>
-              <circle cx="18.86" cy="11.99" r="0.56"/><circle cx="3.7" cy="11.59" r="0.56"/>
-              <circle cx="16.29" cy="10.01" r="0.56"/><circle cx="20.36" cy="10.48" r="0.56"/>
-              <circle cx="4.92" cy="8.99" r="0.56"/><circle cx="18.07" cy="8.38" r="0.56"/>
-              <circle cx="15.01" cy="6.67" r="0.56"/><circle cx="19.19" cy="6.98" r="0.56"/>
-              <circle cx="11.75" cy="5.41" r="0.56"/><circle cx="16.46" cy="5.19" r="0.56"/>
-              <circle cx="13.48" cy="3.86" r="0.56"/><circle cx="10.93" cy="3.01" r="0.56"/>
-            </g>
+            <!-- 内部收敛的暂停双竖条（粒子聚拢为清晰实心双竖条） -->
             <g fill="currentColor" opacity="1">
-              <circle cx="15.76" cy="18.05" r="0.74"/><circle cx="18.43" cy="18.1" r="0.74"/>
-              <circle cx="14.62" cy="15.97" r="0.74"/><circle cx="19.17" cy="18.68" r="0.64"/>
-              <circle cx="18.35" cy="15.9" r="0.74"/><circle cx="12.19" cy="14.21" r="0.74"/>
-              <circle cx="20.4" cy="16.53" r="0.74"/><circle cx="16.84" cy="13.78" r="0.74"/>
-              <circle cx="14.2" cy="11.93" r="0.74"/><circle cx="10.94" cy="10.5" r="0.74"/>
-              <circle cx="7.65" cy="9.54" r="0.74"/><circle cx="13.04" cy="8.43" r="0.74"/>
-              <circle cx="9.66" cy="7.31" r="0.74"/><circle cx="6.76" cy="6.63" r="0.74"/>
-              <circle cx="4.83" cy="6.27" r="0.74"/><circle cx="8.9" cy="4.6" r="0.74"/>
-              <circle cx="4.21" cy="6.06" r="0.64"/><circle cx="7.03" cy="4.13" r="0.74"/>
-              <circle cx="6.61" cy="3.81" r="0.64"/>
+              <rect x="7.4" y="6.4" width="3.1" height="11.2" rx="1.45"/>
+              <rect x="13.5" y="6.4" width="3.1" height="11.2" rx="1.45"/>
             </g>
           </svg>
           <span class="working-label">
-            正在读 <span class="inline-file">dark-tokens.json</span>
-            <span class="working-time">· 4 秒</span>
+            等你批准 <span class="working-time">·</span> 写入 <span class="inline-file">contrast-audit.md</span>
           </span>
         </div>
 

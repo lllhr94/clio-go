@@ -171,27 +171,18 @@
     flex: none;
   }
 
-  /* 正中欢迎区：陶土橘「陶卷印」 + 一句宋体问候，其余全空 */
+  /* 正中两行问候（无任何标记图形、无 Emoji，其余全空） */
   .empty-hero {
     position: absolute;
-    top: 392px;
+    top: 382px;
     left: 24px;
     right: 24px;
     transform: translateY(-50%);
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 16px;
+    gap: 10px;
     text-align: center;
-  }
-
-  .hero-mark {
-    width: 42px;
-    height: 42px;
-    color: var(--accent-mark);
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
   }
 
   .hero-greeting {
@@ -203,12 +194,20 @@
     color: var(--text-prose);
   }
 
-  /* 底部单行磨砂玻璃输入胶囊（无麦克风，空态禁用发送键） */
+  .hero-sub {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.45;
+    color: var(--text-secondary);
+  }
+
+  /* 底部单行磨砂玻璃输入胶囊（底边 = 安全区 34px + 9px = 43px，无麦克风） */
   .composer-pill {
     position: absolute;
     left: 16px;
     right: 16px;
-    bottom: 22px;
+    bottom: 43px;
     height: 52px;
     border-radius: var(--r-pill);
     padding: 0 8px;
@@ -313,15 +312,10 @@
         </div>
       </nav>
 
-      <!-- 正中品牌标记「陶卷印」 + 宋体问候 -->
+      <!-- 正中两行问候：上午示例（宋体主问候 + 灰色系统黑体引导，无标记） -->
       <section class="empty-hero" aria-label="欢迎问候">
-        <span class="hero-mark" aria-hidden="true">
-          <svg width="42" height="42" viewBox="0 0 20 20" fill="none">
-            <path d="M14.4 4.6H8.6C6.05 4.6 4.2 6.45 4.2 9V11C4.2 13.55 6.05 15.4 8.6 15.4H14.4" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"/>
-            <circle cx="13.8" cy="10" r="2.05" fill="currentColor"/>
-          </svg>
-        </span>
-        <h1 class="hero-greeting">又开工了，lllhr94</h1>
+        <h1 class="hero-greeting">早上好，lllhr94</h1>
+        <p class="hero-sub">今天想先做哪件事？</p>
       </section>
 
       <!-- 底部单行磨砂玻璃输入胶囊（空态无麦克风） -->
