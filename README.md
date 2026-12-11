@@ -2,7 +2,18 @@
 
 [Clio](https://github.com/lllhr94/Clio) 的 Go 全平台重写：用一套 Go 代码和 [MyGo](https://github.com/egoist/mygo) 原生 UI，面向 Windows、macOS、Android 和 iOS。
 
-项目刚起步，目前还没有可用的版本。
+## Windows 客户端
+
+在仓库根目录运行 `go run ./cmd/clio`，或构建并启动可执行文件：
+
+```powershell
+go build -o "$env:TEMP\clio.exe" ./cmd/clio
+& "$env:TEMP\clio.exe"
+```
+
+点击侧边栏左下角的头像，进入「设置 → 模型服务」。添加服务时选择服务类型和模型。OpenAI 兼容服务需要填写 API 基础地址和模型 ID，并可选择「无需密钥」。会话默认保存在 `%APPDATA%\clio-go\client\clio.db`，模型密钥由 Windows 凭据管理器保管。可用 `-data-dir` 指定资料目录。
+
+离线试用运行 `go run ./cmd/clio -demo`。发送一条消息即可查看流式回复和停止，输入 `/审批` 可试用批准和拒绝。演示会话保存在资料目录的 `demo` 子目录。
 
 ## 命令行会话
 

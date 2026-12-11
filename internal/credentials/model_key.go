@@ -26,6 +26,7 @@ type ModelKey struct {
 	Origin   string `json:"origin"`
 	Key      []byte `json:"key,omitempty"`
 	Keyless  bool   `json:"keyless,omitempty"`
+	Model    string `json:"model,omitempty"` // default chosen for this instance on the client
 }
 
 func ValidInstance(id string) bool {
