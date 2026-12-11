@@ -42,6 +42,36 @@ func (s *Store) Result(ctx context.Context, id, request string) (session.Turn, e
 	return result(ctx, s.db, id, request)
 }
 
+type SessionSummary struct {
+	ID, FirstPrompt string
+	LastStartedAtMS *int64
+}
+
+// Sessions lists conversations by their latest message and keeps legacy
+// messages without a timestamp at the end.
+func (s *Store) Sessions(ctx context.Context) ([]SessionSummary, error) {
+	rows, err := s.db.QueryContext(ctx, `
+		SELECT s.id,
+			(SELECT prompt FROM turns WHERE session=s.id AND start_seq IS NOT NULL ORDER BY start_seq LIMIT 1),
+			t.started_at_ms
+		FROM sessions s JOIN turns t ON t.session=s.id AND t.start_seq=(
+			SELECT MAX(start_seq) FROM turns WHERE session=s.id)
+		ORDER BY t.started_at_ms DESC, s.id`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var list []SessionSummary
+	for rows.Next() {
+		var item SessionSummary
+		if err := rows.Scan(&item.ID, &item.FirstPrompt, &item.LastStartedAtMS); err != nil {
+			return nil, err
+		}
+		list = append(list, item)
+	}
+	return list, rows.Err()
+}
+
 // A single SELECT sees one SQLite snapshot, including its cursor. Busy command
 // receipts never became turns and do not appear in conversation history.
 func (s *Store) Snapshot(ctx context.Context, id string) (session.Snapshot, error) {
