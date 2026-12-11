@@ -62,7 +62,10 @@ func TestOpenAIStreamHistory(t *testing.T) {
 			Role    string
 			Content any
 		}{
-			{"user", "一"}, {"assistant", "二"}, {"user", []any{map[string]any{"type": "text", "text": "三"}}},
+			{"user", "一"}, {"assistant", "二"},
+			{"user", "没回完的问题"}, {"assistant", "[Incomplete assistant reply]\n半截"},
+			{"user", "未收到回复的问题"},
+			{"user", []any{map[string]any{"type": "text", "text": "三"}}},
 		}
 		if !reflect.DeepEqual(payload.Messages, want) {
 			t.Errorf("history: %v", payload.Messages)
@@ -82,7 +85,12 @@ func TestOpenAIStreamHistory(t *testing.T) {
 	keys := new(fixtureKey)
 	engine := openAI{keys: keys, baseURL: server.URL + "/v1"}
 	var deltas []string
-	err := engine.Run(ctx, []agent.Exchange{{Prompt: "一", Reply: "二"}}, "三", func(s string) error {
+	history := []agent.Exchange{
+		{Prompt: "一", Reply: "二"},
+		{Prompt: "没回完的问题", Reply: "半截", Incomplete: true},
+		{Prompt: "未收到回复的问题", Incomplete: true},
+	}
+	err := engine.Run(ctx, history, "三", func(s string) error {
 		if len(deltas) == 0 {
 			close(release)
 		}

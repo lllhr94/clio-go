@@ -120,8 +120,13 @@ func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command
 	if err == nil {
 		var history []agent.Exchange
 		for _, prev := range snapshot.Turns {
-			if prev.Status == Completed {
+			switch prev.Status {
+			case Completed:
 				history = append(history, agent.Exchange{Prompt: prev.Prompt, Reply: prev.Reply})
+			case Interrupted, Failed:
+				if prev.Prompt != "" || prev.Reply != "" {
+					history = append(history, agent.Exchange{Prompt: prev.Prompt, Reply: prev.Reply, Incomplete: true})
+				}
 			}
 		}
 		err = runBatched(ctx, engine, history, cmd.Prompt, func(text string) error {
