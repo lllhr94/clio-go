@@ -1,9 +1,9 @@
-# 墨点球性能探针（Windows 半段）
+# 粒子球性能探针（Windows 半段）
 
-issue #16 的第 0 步：确认 MyGo 能高效地画出墨点球（ADR-0010），并且画它的时候只重画它自己，不让整个会话重新排版。本探针只测性能，不做六种形状的正式设计。
+issue #16 的第 0 步：确认 MyGo 能高效地画出粒子球（ADR-0010），并且画它的时候只重画它自己，不让整个会话重新排版。本探针只测性能，不做六种形状的正式设计。
 
 - 粒子计算是从老版 0.38 的 `ChatWorkOrbMotion` 直接移植的 Go 代码，120 个墨点、10 种形状、形状之间平滑变形。
-- 会话页是一个模拟页：几段静态中文正文，墨点球在正文末尾的落笔处，按 30 帧/秒转动。
+- 会话页是一个模拟页：几段静态中文正文，粒子球在正文末尾的落笔处，按 30 帧/秒转动。
 - Windows 半段已测（本文数据）；iPhone 半段未测，步骤见文末。
 
 ## 文件
@@ -25,7 +25,7 @@ issue #16 的第 0 步：确认 MyGo 能高效地画出墨点球（ADR-0010）�
 
 **有意不同的**：
 
-- 颜色。老版用 `Ink.orbDust` 到 `Ink.accent` 的 17 级色板，本探针按 ADR-0010「墨点球一律用墨色」，用主题 `Text` 到 `Background` 混合出的 17 级灰。形状、透明度、光晕的公式不变，只换色。
+- 颜色。老版用 `Ink.orbDust` 到 `Ink.accent` 的 17 级色板，本探针按 ADR-0010「粒子球一律用墨色」，用主题 `Text` 到 `Background` 混合出的 17 级灰。形状、透明度、光晕的公式不变，只换色。
 - 帧率与省电。老版看 `RuntimeBudgetGovernor` 分档（30/18/0 帧），本探针用 `-fps` 参数；`Painter.ReduceMotion()` 为真时只显示静止形状，等价于老版「减弱动态效果」。
 - 落墨与状态机。老版视图里的 `pendingTerminalReveal` 状态机没有移植；探针直接以某个终端形状启动时会补一次「登场」（`replayReveal`），然后停住。
 - `settle()`。老版在连线形状下第一次 `settle` 会先刷新连线再填粒子，移植版先把 120 个点放到位再连线，否则读空数组。行为只在「以连线形状直接构造」时不同。
@@ -40,7 +40,7 @@ issue #16 的第 0 步：确认 MyGo 能高效地画出墨点球（ADR-0010）�
 go run . -mode thinking -size 22 -fps 30
 ```
 
-参数：`-mode`（`waiting|thinking|searching|working|writing|connecting|approval|complete|stopped|error`）、`-size`（墨点球边长，DIP，默认 22，约一个正文字）、`-fps`（30 正常、18 省电、0 静止）、`-seconds`（到点自己关窗，便于复现测量）。窗口关闭后打印一行：
+参数：`-mode`（`waiting|thinking|searching|working|writing|connecting|approval|complete|stopped|error`）、`-size`（粒子球边长，DIP，默认 22，约一个正文字）、`-fps`（30 正常、18 省电、0 静止）、`-seconds`（到点自己关窗，便于复现测量）。窗口关闭后打印一行：
 
 ```
 orb thinking, 22 DIPs across, asked 30 frames a second: 809 frames, 40.5 a second; after the first second, 767 frames, 40.5 a second, 24.7 ms between (p50 24.6, p95 25.0, worst 25.7); 0 over the 33.3 ms asked, 0 over 66.7 ms; the longest frame of the run was a startup one, 34.8 ms
@@ -83,8 +83,8 @@ cd ../.. ; go tool mygo vet ./probes/orb-perf   # mygo 的检查在仓库根目�
 「只重画它自己」的判据是三条一起看：
 
 - `measured = arranged = shaped = 0`：没有重新测量、重新排版、重新塑字；
-- 每帧 `painted` 只有 5 个节点：墨点球自己的 Box，加上 op 区间要跟着它的 4 个祖先（root、两层 Column、状态 Row）；兄弟节点是 `reused`（每帧 8 个），整页一次全画是 33 个节点；
-- 窗口日志里这一帧的重画区域就是墨点球的包围盒（22 DIP 时 23×23 像素）。
+- 每帧 `painted` 只有 5 个节点：粒子球自己的 Box，加上 op 区间要跟着它的 4 个祖先（root、两层 Column、状态 Row）；兄弟节点是 `reused`（每帧 8 个），整页一次全画是 33 个节点；
+- 窗口日志里这一帧的重画区域就是粒子球的包围盒（22 DIP 时 23×23 像素）。
 
 ## Windows 实测数据
 
@@ -119,7 +119,7 @@ cd ../.. ; go tool mygo vet ./probes/orb-perf   # mygo 的检查在仓库根目�
 
 - 请求 30 帧/秒，实际画了 **40.5 帧/秒**：144 Hz 屏上 MyGo 把 30 帧折算成「每 4 个刷新一帧」，但定时器提前半个刷新（3.5 个刷新 ≈ 24.5 ms），所以画得比请求的更快，不会更慢。ADR-0010 的 30 帧在这套 pacing 下是下界。
 - 每轮 20 秒里超过 33.3 ms 的帧是 0；唯一超过的是启动那一帧（34.8 / 40.1 ms），已在打印里单独标出。
-- 240 DIP 的大球（像素面积是 22 DIP 的 100 倍）帧间隔与 22 DIP 完全一样，说明瓶颈不在墨点球的像素量。
+- 240 DIP 的大球（像素面积是 22 DIP 的 100 倍）帧间隔与 22 DIP 完全一样，说明瓶颈不在粒子球的像素量。
 
 ### 3. 每帧的工作量与重画范围（`MYGO_FRAME_STATS` + `cmd/frametimes`）
 
@@ -133,8 +133,8 @@ cd ../.. ; go tool mygo vet ./probes/orb-perf   # mygo 的检查在仓库根目�
 
 几点说明：
 
-- MyGo 的逐帧耗时精确到 0.1 ms，墨点球的 paint 低于 0.05 ms，所以表里显示 0.00。更细的算术成本看第 1 节和不等刷新的 0.07 ms/帧。
-- 每帧那 5 个 painted 节点是墨点球的 Box 加 4 个祖先（op 区间），兄弟节点全部 reused；整页一次全画是 33 个节点。窗口日志给出同一结论：部分重画 804/810 帧，中位区域 23×23 像素。
+- MyGo 的逐帧耗时精确到 0.1 ms，粒子球的 paint 低于 0.05 ms，所以表里显示 0.00。更细的算术成本看第 1 节和不等刷新的 0.07 ms/帧。
+- 每帧那 5 个 painted 节点是粒子球的 Box 加 4 个祖先（op 区间），兄弟节点全部 reused；整页一次全画是 33 个节点。窗口日志给出同一结论：部分重画 804/810 帧，中位区域 23×23 像素。
 - 首帧以后没有任何一帧重新测量、重新排版或重新塑字。
 
 ### 4. 排版计数（`ui.Tester`，可重复）
@@ -143,7 +143,7 @@ cd ../.. ; go tool mygo vet ./probes/orb-perf   # mygo 的检查在仓库根目�
 
 | 场景 | 帧 | measured | arranged | shaped | painted | reused | bindings |
 | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
-| 墨点球转 1 秒，22 DIP，30 帧/秒 | 30 | **0** | **0** | **0** | 150 | 240 | 0 |
+| 粒子球转 1 秒，22 DIP，30 帧/秒 | 30 | **0** | **0** | **0** | 150 | 240 | 0 |
 | 同上，18 帧/秒 | 18 | **0** | **0** | **0** | 90 | 144 | 0 |
 | 同上，240 DIP | 30 | **0** | **0** | **0** | 150 | 240 | 0 |
 | 形状变形 0.5 秒（waiting → connecting） | 16 | **0** | **0** | **0** | 80 | 128 | 0 |
@@ -155,7 +155,7 @@ cd ../.. ; go tool mygo vet ./probes/orb-perf   # mygo 的检查在仓库根目�
 ## 结论
 
 1. **能高效地画出 120 个点。** 一帧的粒子算术约 10 µs，整页一帧的排版加绘制（只搭场景，不含光栅化与 GPU）约 12 µs；真实窗口里整帧 p95 0.5 ms、重画 23×23 像素，不等刷新能跑到 1.4 万帧/秒。按 30 帧/秒算，画这颗球用掉的不到这台机器绘制能力的 0.3%。
-2. **画墨点球不会拖累整个会话。** 墨点球转动的每一帧：measured/arranged/shaped 都是 0，每帧只画墨点球本身（兄弟节点复用），重画区域就是墨点球自己的包围盒。三次 20 秒加一次 10 秒的 2400 多帧里，除首帧外没有一帧重新排版，也没有一帧迟到。
+2. **画粒子球不会拖累整个会话。** 粒子球转动的每一帧：measured/arranged/shaped 都是 0，每帧只画粒子球本身（兄弟节点复用），重画区域就是粒子球自己的包围盒。三次 20 秒加一次 10 秒的 2400 多帧里，除首帧外没有一帧重新排版，也没有一帧迟到。
 3. **30 帧稳定。** 22 DIP 和 240 DIP 的大球都一样：p95 25 ms、0 帧超过 33.3 ms。省电档请求 18 帧实测 19.2 帧/秒，同样 0 帧迟到。
 4. **两个 MyGo 行为要记下来：**
    - **30 帧实际画成 40.5 帧/秒。** `Painter.AnimationFrameRate(30)` 在 144 Hz 上取「4 个刷新一帧」，但定时器提前半个刷新（3.5 个刷新 = 24.5 ms），于是画得比请求的密。ADR 的 30 帧当下界没问题；要严格 30 帧/秒，得等 MyGo 的 pacing 精确到整数刷新，或由 Clio 自己按 `p.Now()` 控帧。转速本身按真实时间推进，不受影响。
@@ -166,26 +166,26 @@ cd ../.. ; go tool mygo vet ./probes/orb-perf   # mygo 的检查在仓库根目�
 
 这次直接读了 MyGo v1.0.0-beta.9 的源码与示例，按「能不能直接拿来用」排了一遍：
 
-- `plugins/loading`：29 个加载指示器，每个都是「一个 `ui.Box().Draw` + `Painter.AnimationFrame`」，画的时候只重画自己。墨点球照这个做法，换成 `Painter.AnimationFrameRate(fps)` 以按 ADR 的帧率跑。
-- `examples/confetti`：120 片到 1500 片粒子，一个 `Draw` 每帧画全部、`ui.OnFrame` 推进物理，同样不建节点、不排版。做法可抄，但墨点球的粒子位置是纯数学，不需要每帧跑绑定，因此本探针把推进放在 `Draw` 里。
+- `plugins/loading`：29 个加载指示器，每个都是「一个 `ui.Box().Draw` + `Painter.AnimationFrame`」，画的时候只重画自己。粒子球照这个做法，换成 `Painter.AnimationFrameRate(fps)` 以按 ADR 的帧率跑。
+- `examples/confetti`：120 片到 1500 片粒子，一个 `Draw` 每帧画全部、`ui.OnFrame` 推进物理，同样不建节点、不排版。做法可抄，但粒子球的粒子位置是纯数学，不需要每帧跑绑定，因此本探针把推进放在 `Draw` 里。
 - `examples/chat-glow` + `ui/shader`：助手头像的「球」是片元着色器画的（`shader.Options`），另有 `DrawInstances` 一次画很多四边形。这是「更省的一次 draw call」路线，但要写 Kage 着色器、且毛刺感与老版粒子球的手感不同，本阶段不用。
-- `plugins/glass`、`ui.Bar`、`markdown.Stream`：与墨点球无关，未用。
+- `plugins/glass`、`ui.Bar`、`markdown.Stream`：与粒子球无关，未用。
 
 ## iPhone 待测步骤
 
 Windows 半段证明的是「MyGo 的绘制与排版模型够用」；iPhone 半段要证明的是同一份数学 + 同一套绘制在真机上也能 30 帧，而且 iPhone 上文字排版（Core Text）与 Windows（DirectWrite）不影响「只重画自己」这个结论。
 
 1. **构建。** 复用 `probes/mygo-ios-linux` 的 Linux 构建链和 `probes/ios-deps` 的探针打包方式（`build-variants.sh` 里挑一个变体，把 `probes/orb-perf` 当成 app 模块编进去），或者在有 Xcode 的 Mac 上 `mygo build`。目标：iPhone 17 Pro 一档的真机 + 模拟器各一份。
-2. **跑起来。** 探针的窗口就是整个页面，墨点球在正文末尾；`-seconds 20` 会在 20 秒后自己关窗并打印那一行帧间隔。iOS 上没有关闭按钮也能靠这个参数结束。
+2. **跑起来。** 探针的窗口就是整个页面，粒子球在正文末尾；`-seconds 20` 会在 20 秒后自己关窗并打印那一行帧间隔。iOS 上没有关闭按钮也能靠这个参数结束。
 3. **帧间隔。** 两种取法，二选一或都做：
    - 在 Xcode 的 scheme 里加环境变量 `MYGO_FRAME_STATS=all`、`MYGO_UNCAPPED`（需要时），Console 里能看到 MyGo 的逐帧日志；`-seconds` 到点后看应用打印的那行汇总。真机上用 `idevicesyslog` 或 Console.app 抓。
    - 若真机拿不到环境变量，把 `summary()` 的打印改成写文件（App 沙盒 `Documents/orb-perf-summary.txt`），用 Xcode 的 Devices 窗口导出。
 4. **对照项（与 Windows 数据同表）：**
    - `thinking`、`connecting` 两个形状各 20 秒：帧/秒、p50/p95/最差间隔、超过 33.3 ms 的帧数；
    - `-fps 18` 一轮；
-   - `MYGO_FRAME_STATS=all` 下的 measured/arranged/shaped 是否为 0、重画区域是否为墨点球包围盒（Metal 一侧同样有部分重画，日志里的 `redrew W×H at x,y` 应同样只在墨点球附近）；
+   - `MYGO_FRAME_STATS=all` 下的 measured/arranged/shaped 是否为 0、重画区域是否为粒子球包围盒（Metal 一侧同样有部分重画，日志里的 `redrew W×H at x,y` 应同样只在粒子球附近）；
    - 系统开「减弱动态效果」时是否静止（`Painter.ReduceMotion()`）。
-5. **判据。** 与 Windows 相同：真机 20 秒内 0 帧超过 33.3 ms、p95 小于 33.3 ms；墨点球转动的帧 measured/arranged/shaped 全为 0；重画区域等于墨点球包围盒。`connecting` 若在 iOS 上也出现正文被连带重画，记录区域大小，作为同一个上游问题的第二份证据。
+5. **判据。** 与 Windows 相同：真机 20 秒内 0 帧超过 33.3 ms、p95 小于 33.3 ms；粒子球转动的帧 measured/arranged/shaped 全为 0；重画区域等于粒子球包围盒。`connecting` 若在 iOS 上也出现正文被连带重画，记录区域大小，作为同一个上游问题的第二份证据。
 6. **在 Mac 上先跑一遍单元测试**（`go test ./...`，与平台无关，排版计数在 `ui.Tester` 里出），确认移植代码在 darwin 上结果一致；真机只补「窗口、Metal、真实刷新率」这一段。
 
 ## 致谢
