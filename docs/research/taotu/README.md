@@ -10,11 +10,12 @@
 - [composer.html](./composer.html) · **陶土 · 输入框六态对照**（浅色 2 × 3 并排：空的单行胶囊、一行大字、两行小字、五行到顶含底部展开键、键盘弹出变宽、干活时停止键）
 - [reading.html](./reading.html) · **陶土 · 阅读设置页**（`402 × 874 pt`，浅色：上部实时预览示例对话，下部回答字号、回答字重、行距、头像大小四条可拖动滑块，底部「全部恢复默认」；规范见 DESIGN.md 第 3.4 节）
 - [reading-dark.html](./reading-dark.html) · **陶土 · 阅读设置页（深色）**（结构、滑块、推荐档位与 reading.html 相同，换成深色色值；静止圆钮为暖浅灰胶囊）
-- [conversations.html](./conversations.html) · **陶土 · 会话列表**（浅色：顶部助手头像筛选行，选中「知白」；「等你批准」置顶；远端会话标出节点名；正在干活的会话带小粒子球）
+- [sidebar.html](./sidebar.html) · **陶土 · 手机会话侧边栏**（`402 × 874 pt`，浅色，初始为已打开态方便静态截图：抽屉宽 `328 pt`、顶部全宽搜索胶囊 + 「全部助手 ⌄」筛选浮层、可折叠「进行中」组与时间分组、单行 `50 pt` 呼吸排版、左下角用户头像与称呼及设置齿轮、右下角深色实心「新对话」胶囊浮底；右侧会话正文缩为 `0.94` 同心大圆角卡片并叠 `32%` 压暗，抽屉带 `-30%` 视差与 `25% → 0` 反向压暗，支持点击、左缘 20 px 拉开、跟手拖拽、橡皮筋与减速收尾）
+- [sidebar-desktop.html](./sidebar-desktop.html) · **陶土 · 电脑会话侧边栏**（`1280 × 800 pt`，浅色：左侧 `292 pt` 固定可收起侧栏，内容与手机相同、不压暗；右侧限宽 `680 pt` 居中会话正文与居中玻璃输入框，侧栏收起后顶栏左侧出现展开按钮）
 - [settings.html](./settings.html) · **陶土 · 设置首页**（浅色：「我的资料」卡 + 外观与阅读、常规与连接、关于三组。这张图定的是版式；设置项里我的资料、主题、颜色模式、阅读、字体、打开 App 时、模型服务已定，节点与设备、动效、关于只是示意，正式清单另定）
 - [profile.html](./profile.html) · **陶土 · 我的资料**（浅色：头像、称呼、关于我与字数计数，页底注明在所有设备之间同步）
 
-全部文件均为严格离线自包含单文件 HTML（仅内联 CSS 与内联 SVG，`reading.html`、`reading-dark.html`、`conversations.html`、`profile.html` 另有少量内联脚本做演示交互，零外部字体与网络请求，不使用 `vh`/`vw` 单位与 `min-height: 100vh`，页面高度由内容自然决定，在 `728 px` 宽画框内水平居中完整呈现）。
+全部文件均为严格离线自包含单文件 HTML（仅内联 CSS 与内联 SVG，`reading.html`、`reading-dark.html`、`sidebar.html`、`sidebar-desktop.html`、`profile.html` 另有少量内联脚本做演示交互，零外部字体与网络请求，不使用 `vh`/`vw` 单位与 `min-height: 100vh`，页面高度由内容自然决定；手机屏按 `402 × 874 pt` 居中呈现，电脑窗口按 `1280 × 800 pt` 居中呈现）。
 
 ---
 
@@ -60,6 +61,8 @@
 | `action.stop.fg` | `--action-stop-fg` | `#1C1A17` | `#F2EDE4` | 停止方块图形色 |
 | `action.disabled.bg` | `--action-disabled-bg` | `#E8E4D8` | `#322E29` | 空闲无内容发送键底色 |
 | `action.disabled.fg` | `--action-disabled-fg` | `#676158` | `#9D9589` | 空闲无内容发送键图标 |
+| `scrim.drawer` | `--scrim-drawer` | `rgba(0, 0, 0, 0.32)` | `rgba(0, 0, 0, 0.44)` | 手机抽屉推开时正文卡片压暗遮罩（随进度线性变化，待校准） |
+| `scrim.drawerReveal` | `--scrim-drawer-reveal` | `rgba(0, 0, 0, 0.25)` | `rgba(0, 0, 0, 0.32)` | 手机抽屉层反向压暗遮罩（刚滑出时偏暗，随打开渐亮至 0，待校准） |
 
 > 注：呈现画框外景底色为浅色 `--stage-bg: #ECE7DD`、深色 `--stage-bg: #151311`，仅用于效果图展示舞台，不属于应用内主题变量。
 

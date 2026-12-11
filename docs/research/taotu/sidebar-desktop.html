@@ -1,0 +1,2036 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 电脑会话侧边栏</title>
+<style>
+  :root {
+    /* 展示舞台底色（非应用内主题变量） */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    /* 背景与表面（陶土 · 浅色） */
+    --bg-canvas: #F9F7F1;
+    --surface-elevated: #FFFEFB;
+    --surface-glass: rgba(255, 254, 251, 0.72);
+    --surface-sunk: #F1EEE5;
+    --surface-sunk-deep: #E8E4D8;
+    --surface-hover: rgba(28, 26, 23, 0.036);
+
+    /* 边框与发丝线 */
+    --border-hairline: #E4DFD4;
+    --border-subtle: rgba(28, 26, 23, 0.065);
+    --border-strong: #D0C9BC;
+
+    /* 文字与墨阶 */
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    /* 陶土强调色与符号色 */
+    --accent-mark: #DE7040;
+    --accent-text: #B44A22;
+    --orb-glyph: #1C1A17;
+    --focus-ring: #1C1A17;
+
+    /* 主操作与代码语义色 */
+    --action-primary-bg: #1C1A17;
+    --action-primary-fg: #FCFBF7;
+    --code-key: #5A544C;
+    --code-val: #B44A22;
+
+    /* 字体栈（零网络请求） */
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+    /* 圆角体系（DESIGN 5.1） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
+    --r-pill: 9999px;
+
+    /* 电脑侧栏与正文布局变量（DESIGN 0 / 4.1 / 4.5，待校准） */
+    --sidebar-width: 292px;
+    --sidebar-row-h: 50px;
+    --sidebar-group-gap: 24px;
+    --sidebar-toggle-ms: 260ms;
+    --prose-col-width: 680px;
+    --composer-width: 652px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 高度由内容自然决定；居中呈现 1280 × 800 桌面窗口 */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 24px;
+    background:
+      radial-gradient(ellipse 72% 46% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  /* 1280 × 800 桌面应用窗口 */
+  .desktop-window {
+    width: 1280px;
+    height: 800px;
+    flex: none;
+    border-radius: var(--r-inner);
+    background: var(--bg-canvas);
+    border: 0.5px solid var(--border-strong);
+    box-shadow:
+      0 28px 72px rgba(28, 26, 23, 0.14),
+      0 6px 18px rgba(28, 26, 23, 0.05),
+      inset 0 1px 0 rgba(255, 254, 251, 0.9);
+    display: flex;
+    overflow: hidden;
+    position: relative;
+  }
+
+  /* ==================== 左侧固定可收起侧栏（宽 292px） ==================== */
+  .sidebar-wrap {
+    width: var(--sidebar-width);
+    flex: none;
+    height: 800px;
+    overflow: hidden;
+    border-right: 0.5px solid var(--border-hairline);
+    background: var(--bg-canvas);
+    transition:
+      width var(--sidebar-toggle-ms) cubic-bezier(0.22, 1, 0.36, 1),
+      border-right-color var(--sidebar-toggle-ms) ease;
+  }
+
+  .desktop-window.is-collapsed .sidebar-wrap {
+    width: 0;
+    border-right-color: transparent;
+  }
+
+  .sidebar {
+    width: var(--sidebar-width);
+    height: 800px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-canvas);
+    transition: opacity 200ms ease, transform var(--sidebar-toggle-ms) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .desktop-window.is-collapsed .sidebar {
+    opacity: 0;
+    transform: translate3d(-24px, 0, 0);
+    pointer-events: none;
+  }
+
+  /* 侧栏顶行：与右侧会话标题栏等高（46px），左侧柔和品牌字 + 右侧收起按钮 */
+  .sidebar-topbar {
+    flex: none;
+    height: 46px;
+    padding: 0 12px 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .brand-word {
+    font-size: 14px;
+    font-weight: 500;
+    letter-spacing: 0.02em;
+    color: var(--text-secondary);
+    user-select: none;
+  }
+
+  .icon-btn {
+    width: 32px;
+    height: 32px;
+    border: none;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: none;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-sunk);
+    color: var(--text-prose);
+  }
+
+  .icon-btn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* 侧栏头部：顶部只留搜索胶囊 + 下一行「全部助手 ⌄」筛选胶囊 */
+  .sidebar-head {
+    flex: none;
+    padding: 4px 16px 12px;
+    position: relative;
+    z-index: 8;
+  }
+
+  .search-box {
+    width: 100%;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    padding: 0 10px 0 12px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    transition: box-shadow 140ms ease;
+  }
+
+  .search-box:focus-within {
+    box-shadow: inset 0 0 0 1px var(--border-strong);
+  }
+
+  .search-icon {
+    color: var(--text-muted);
+    flex: none;
+    display: inline-flex;
+  }
+
+  .search-input {
+    flex: 1;
+    min-width: 0;
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-ui);
+    outline: none;
+    text-align: left;
+  }
+
+  .search-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .search-clear {
+    width: 20px;
+    height: 20px;
+    border: none;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--text-muted);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: none;
+  }
+
+  .search-clear.is-visible {
+    display: inline-flex;
+  }
+
+  .search-clear:hover {
+    background: var(--surface-sunk-deep);
+    color: var(--text-ui);
+  }
+
+  .filter-row {
+    margin-top: 10px;
+    position: relative;
+    display: flex;
+    align-items: center;
+  }
+
+  .filter-pill {
+    height: 30px;
+    padding: 0 10px 0 12px;
+    border-radius: var(--r-pill);
+    border: 0.5px solid var(--border-hairline);
+    background: var(--surface-elevated);
+    color: var(--text-secondary);
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    cursor: pointer;
+    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+  }
+
+  .filter-pill:hover {
+    background: var(--surface-sunk);
+    color: var(--text-ui);
+  }
+
+  .filter-pill.is-filtered {
+    padding-left: 6px;
+    background: var(--surface-sunk);
+    border-color: var(--border-strong);
+    color: var(--text-prose);
+    font-weight: 500;
+  }
+
+  .filter-pill:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .filter-pill-avatar {
+    width: 18px;
+    height: 18px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    display: none;
+    flex: none;
+  }
+
+  .filter-pill.is-filtered .filter-pill-avatar {
+    display: inline-flex;
+  }
+
+  .filter-chevron {
+    color: var(--text-muted);
+    display: inline-flex;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .filter-pill[aria-expanded="true"] .filter-chevron {
+    transform: rotate(180deg);
+  }
+
+  /* 助手筛选浮层（外圆角 --r-bubble 20px，内边距 6px，内项 --r-inner 14px 同心） */
+  .filter-popover {
+    position: absolute;
+    top: 36px;
+    left: 0;
+    width: 204px;
+    padding: 6px;
+    border-radius: var(--r-bubble);
+    background: var(--surface-elevated);
+    border: 0.5px solid var(--border-hairline);
+    box-shadow:
+      0 14px 34px rgba(28, 26, 23, 0.11),
+      0 2px 6px rgba(28, 26, 23, 0.04);
+    z-index: 25;
+    display: none;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .filter-popover.is-open {
+    display: flex;
+  }
+
+  .filter-divider {
+    height: 0.5px;
+    background: var(--border-hairline);
+    margin: 4px 8px;
+  }
+
+  .filter-option {
+    height: 36px;
+    padding: 0 10px;
+    border: none;
+    border-radius: var(--r-inner);
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-ui);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 120ms ease;
+  }
+
+  .filter-option:hover {
+    background: var(--surface-hover);
+  }
+
+  .filter-option.is-active {
+    background: var(--surface-sunk);
+    color: var(--text-prose);
+    font-weight: 500;
+  }
+
+  .filter-opt-avatar {
+    width: 20px;
+    height: 20px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    flex: none;
+  }
+
+  .filter-opt-name {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .filter-count {
+    font-size: 13px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .filter-check {
+    color: var(--text-prose);
+    display: none;
+    flex: none;
+  }
+
+  .filter-option.is-active .filter-check {
+    display: inline-flex;
+  }
+
+  .filter-option.is-active .filter-count {
+    display: none;
+  }
+
+  /* 侧栏滚动列表（底部留出 80px 净空给悬浮底栏与「新对话」胶囊） */
+  .sidebar-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 8px 0 80px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .conv-group {
+    margin-bottom: var(--sidebar-group-gap);
+  }
+
+  .conv-group:last-of-type {
+    margin-bottom: 8px;
+  }
+
+  .conv-group[hidden] {
+    display: none;
+  }
+
+  .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 16px 6px;
+  }
+
+  .group-label {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-muted);
+    text-align: left;
+  }
+
+  .group-toggle {
+    width: 100%;
+    border: none;
+    background: transparent;
+    padding: 0 16px 6px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    cursor: pointer;
+    font-family: var(--font-sans);
+    color: var(--text-muted);
+  }
+
+  .group-toggle:hover {
+    color: var(--text-secondary);
+  }
+
+  .group-toggle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .group-chevron {
+    width: 14px;
+    height: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .conv-group.is-collapsed .group-chevron {
+    transform: rotate(180deg);
+  }
+
+  .conv-group.is-collapsed .group-list {
+    display: none;
+  }
+
+  .group-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  /* 单行会话（与手机版完全一致：行高 50px，左右缩 8px，高亮圆角 20px） */
+  .conv-row {
+    margin: 0 8px;
+    padding: 0 8px;
+    height: var(--sidebar-row-h);
+    border-radius: var(--r-bubble);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    text-align: left;
+    transition: background-color 120ms ease;
+  }
+
+  .conv-row[hidden] {
+    display: none;
+  }
+
+  .conv-row:hover {
+    background: var(--surface-hover);
+  }
+
+  .conv-row:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .conv-row.is-active {
+    background: var(--surface-sunk);
+  }
+
+  .conv-row.is-active:hover {
+    background: var(--surface-sunk);
+  }
+
+  .row-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .row-title-wrap {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .row-title {
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-prose);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .remote-icon {
+    width: 14px;
+    height: 14px;
+    color: var(--text-muted);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .row-right {
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-left: 4px;
+  }
+
+  .row-time {
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .row-approval-tag {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--accent-text);
+    white-space: nowrap;
+  }
+
+  .row-status {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .mini-orb {
+    width: 14px;
+    height: 14px;
+    display: block;
+    color: var(--accent-mark);
+  }
+
+  .mini-pause {
+    width: 14px;
+    height: 14px;
+    display: block;
+    color: var(--accent-text);
+  }
+
+  .empty-hint {
+    padding: 36px 20px;
+    text-align: left;
+    font-size: 14px;
+    color: var(--text-muted);
+    display: none;
+  }
+
+  .empty-hint.is-visible {
+    display: block;
+  }
+
+  /* 侧栏底部悬浮区：左下角用户头像(30)+称呼+齿轮，右下角深色实心胶囊「新对话」 */
+  .sidebar-float-footer {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 24px 16px 16px;
+    background: linear-gradient(
+      to bottom,
+      rgba(249, 247, 241, 0) 0%,
+      var(--bg-canvas) 30%,
+      
+      var(--bg-canvas) 100%
+    );
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  .footer-left {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    pointer-events: auto;
+  }
+
+  .footer-profile {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    text-decoration: none;
+    color: inherit;
+    padding: 4px 4px 4px 0;
+    border-radius: var(--r-pill);
+  }
+
+  .footer-avatar {
+    width: 30px;
+    height: 30px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .footer-name {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text-prose);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .footer-settings {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-pill);
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+    flex: none;
+    transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .footer-settings:hover {
+    background: var(--surface-sunk);
+    color: var(--text-ui);
+  }
+
+  .footer-settings:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .new-chat-pill {
+    height: 38px;
+    padding: 0 14px 0 12px;
+    border: none;
+    border-radius: var(--r-pill);
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    flex: none;
+    pointer-events: auto;
+    box-shadow:
+      0 8px 20px rgba(28, 26, 23, 0.16),
+      0 2px 5px rgba(28, 26, 23, 0.08);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  }
+
+  .new-chat-pill:active {
+    transform: scale(0.96);
+  }
+
+  .new-chat-pill:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* ==================== 右侧主会话区域（不压暗，正文栏限宽 680 居中） ==================== */
+  .main-area {
+    flex: 1;
+    min-width: 0;
+    height: 800px;
+    position: relative;
+    background: var(--bg-canvas);
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 桌面会话卡片顶栏（高 46px，滚动缘淡出 56px，收起侧栏后左侧显示展开按钮） */
+  .main-top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 62px;
+    background: linear-gradient(
+      to bottom,
+      rgba(249, 247, 241, 0.96) 0px,
+      rgba(249, 247, 241, 0.88) 40px,
+      rgba(249, 247, 241, 0) 62px
+    );
+    z-index: 12;
+    pointer-events: none;
+  }
+
+  .main-topbar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 46px;
+    padding: 0 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    z-index: 15;
+  }
+
+  .main-topbar-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .expand-btn {
+    display: none;
+  }
+
+  .desktop-window.is-collapsed .expand-btn {
+    display: inline-flex;
+  }
+
+  .card-title-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .card-assistant-avatar {
+    width: 22px;
+    height: 22px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .card-assistant-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-prose);
+    white-space: nowrap;
+  }
+
+  .card-title-sep {
+    font-size: 13px;
+    color: var(--border-strong);
+  }
+
+  .card-conv-title {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+  }
+
+  .card-node-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .card-node-badge[hidden] {
+    display: none;
+  }
+
+  /* 正文滚动流：限宽 680px 居中 */
+  .thread-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 64px 28px 112px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .thread-column {
+    max-width: var(--prose-col-width);
+    width: 100%;
+    margin: 0 auto;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .nw {
+    white-space: nowrap;
+  }
+
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .user-bubble {
+    max-width: 75%;
+    background: var(--surface-sunk);
+    color: var(--text-ui);
+    border-radius: var(--r-bubble);
+    padding: 9px 14px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.45;
+    text-align: left;
+  }
+
+  .user-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .assistant-byline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    margin-bottom: 6px;
+  }
+
+  .byline-avatar {
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .byline-name {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-prose);
+    line-height: 1.2;
+  }
+
+  .trace-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-bottom: 8px;
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    line-height: 1.35;
+  }
+
+  .trace-icon,
+  .trace-chevron {
+    color: var(--text-muted);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .prose {
+    font-family: var(--font-serif);
+    font-size: 15.5px;
+    font-weight: 400;
+    line-height: 1.65;
+    color: var(--text-prose);
+    text-align: left;
+    margin-bottom: 12px;
+    letter-spacing: 0.006em;
+  }
+
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 12px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    line-height: 1.35;
+    border-top: 0.75px solid var(--border-strong);
+    border-bottom: 0.75px solid var(--border-strong);
+  }
+
+  .spec-table th {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 6px 0;
+    border-bottom: 0.5px solid var(--border-hairline);
+  }
+
+  .spec-table td {
+    padding: 6.5px 0;
+    border-bottom: 0.5px solid var(--border-subtle);
+    color: var(--text-secondary);
+  }
+
+  .spec-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .spec-table th.num,
+  .spec-table td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    width: 96px;
+  }
+
+  .spec-table th.arrow-col,
+  .spec-table td.arrow-col {
+    width: 40px;
+    text-align: center;
+    color: var(--border-strong);
+    font-size: 12px;
+  }
+
+  .spec-table td.param {
+    color: var(--text-ui);
+    font-weight: 500;
+  }
+
+  .spec-table td.old-val {
+    color: var(--text-muted);
+  }
+
+  .spec-table td.new-val {
+    color: var(--text-prose);
+    font-weight: 600;
+  }
+
+  .code-frame {
+    background: var(--surface-sunk);
+    border-radius: var(--r-inner);
+    border: 0.5px solid var(--border-hairline);
+    overflow: hidden;
+    margin-bottom: 12px;
+  }
+
+  .code-head {
+    height: 28px;
+    padding: 0 12px;
+    background: var(--surface-sunk-deep);
+    border-bottom: 0.5px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .code-file {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .code-body {
+    padding: 8px 12px;
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--text-ui);
+  }
+
+  .code-line {
+    display: flex;
+    gap: 10px;
+    white-space: pre;
+  }
+
+  .ln {
+    width: 24px;
+    padding-right: 8px;
+    text-align: right;
+    color: var(--text-muted);
+    border-right: 0.5px solid var(--border-hairline);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .ck { color: var(--code-key); }
+  .cv { color: var(--code-val); font-weight: 500; }
+
+  .citations {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .cite-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 24px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cite-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: var(--r-pill);
+    background: var(--accent-mark);
+    flex: none;
+  }
+
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-left: 2px;
+    margin-bottom: 24px;
+    color: var(--text-muted);
+  }
+
+  .working-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 8px;
+  }
+
+  .particle-orb {
+    width: 18px;
+    height: 18px;
+    flex: none;
+    color: var(--accent-mark);
+    display: block;
+  }
+
+  .working-label {
+    font-size: 14px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1.35;
+  }
+
+  .inline-file {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--text-prose);
+    font-weight: 500;
+  }
+
+  .working-time {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 底部磨砂玻璃输入胶囊（比 680px 正文栏每边窄 14px → 652px 居中，距底 24px） */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  .composer-dock {
+    position: absolute;
+    left: 28px;
+    right: 28px;
+    bottom: 24px;
+    display: flex;
+    justify-content: center;
+    pointer-events: none;
+    z-index: 15;
+  }
+
+  .composer-pill {
+    width: 100%;
+    max-width: var(--composer-width);
+    height: 52px;
+    border-radius: var(--r-pill);
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    pointer-events: auto;
+  }
+
+  .composer-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .composer-placeholder {
+    flex: 1;
+    font-size: 17px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+  }
+
+  .composer-stop {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--action-primary-bg);
+    box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .stop-glyph {
+    width: 11px;
+    height: 11px;
+    border-radius: 2.5px;
+    background: var(--action-primary-fg);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .sidebar-wrap,
+    .sidebar,
+    .icon-btn,
+    .filter-pill,
+    .filter-chevron,
+    .group-chevron,
+    .conv-row,
+    .footer-settings,
+    .new-chat-pill {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- 复用 SVG 定义（与手机版侧边栏完全一致） -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="av-user" viewBox="0 0 28 28">
+        <circle cx="14" cy="14" r="14" fill="#E6E0D3"/>
+        <circle cx="14" cy="10.8" r="4.0" fill="#676158"/>
+        <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#676158"/>
+        <circle cx="14" cy="14" r="13.5" fill="none" stroke="#1C1A17" stroke-opacity="0.06"/>
+      </symbol>
+
+      <symbol id="av-zhibai" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+        <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+        <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-yanqing" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#E3E7E1"/>
+        <rect x="8.5" y="13.5" width="9" height="9" rx="2.2" fill="#2D3530"/>
+        <circle cx="20.4" cy="12" r="4.1" fill="#6D8074"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-suwen" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#EDE6DE"/>
+        <path d="M8.5 16.5A7.5 7.5 0 0 1 23.5 16.5Z" fill="#3F3731"/>
+        <rect x="9.5" y="19" width="13" height="3.2" rx="1.6" fill="#9C8672"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-xingzhi" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#E6E3DC"/>
+        <circle cx="16" cy="16" r="7.2" fill="none" stroke="#2E2B27" stroke-width="2.6"/>
+        <circle cx="16" cy="16" r="3" fill="#7D7162"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-chengming" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#ECE5D8"/>
+        <path d="M7.5 22L14.5 11.5L21.5 22Z" fill="#38322B"/>
+        <circle cx="21.2" cy="11.5" r="3.1" fill="#B68E63"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-weilan" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#E5E5E2"/>
+        <path d="M8.5 13.5C10.5 11 13.5 11 16 13.5C18.5 16 21.5 16 23.5 13.5" fill="none" stroke="#34383B" stroke-width="2.6" stroke-linecap="round"/>
+        <path d="M8.5 19.2C10.5 16.7 13.5 16.7 16 19.2C18.5 21.7 21.5 21.7 23.5 19.2" fill="none" stroke="#7B8287" stroke-width="2.6" stroke-linecap="round"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-songsheng" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#E4E6DE"/>
+        <rect x="10.2" y="9" width="4.4" height="14" rx="2.2" fill="#303830"/>
+        <rect x="17.4" y="13" width="4.4" height="10" rx="2.2" fill="#7A8472"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="av-jianshan" viewBox="0 0 32 32">
+        <circle cx="16" cy="16" r="16" fill="#EAE3DA"/>
+        <circle cx="13.5" cy="16" r="5.4" fill="#3C352E"/>
+        <circle cx="20.2" cy="16" r="5.4" fill="#967D67" fill-opacity="0.72"/>
+        <circle cx="16" cy="16" r="15.5" fill="none" stroke="#1C1A17" stroke-opacity="0.08"/>
+      </symbol>
+
+      <symbol id="ic-monitor" viewBox="0 0 24 24">
+        <rect x="2" y="3" width="20" height="14" rx="2" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+        <line x1="8" y1="21" x2="16" y2="21" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+        <line x1="12" y1="17" x2="12" y2="21" stroke="currentColor" stroke-width="1.75" stroke-linecap="round"/>
+      </symbol>
+
+      <symbol id="ic-cloud" viewBox="0 0 24 24">
+        <path d="M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9Z" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"/>
+      </symbol>
+
+      <symbol id="orb-working" viewBox="0 0 24 24">
+        <g fill="currentColor" opacity="0.28">
+          <circle cx="12.1" cy="21.5" r="0.44"/><circle cx="8.6" cy="20.8" r="0.44"/>
+          <circle cx="14.5" cy="20.7" r="0.44"/><circle cx="6.2" cy="18.9" r="0.44"/>
+          <circle cx="17.3" cy="19.3" r="0.44"/><circle cx="4.3" cy="16.6" r="0.44"/>
+          <circle cx="19.8" cy="17.4" r="0.44"/><circle cx="2.9" cy="14.1" r="0.44"/>
+          <circle cx="21.1" cy="13.9" r="0.44"/><circle cx="3.7" cy="11.2" r="0.44"/>
+          <circle cx="21.2" cy="10.2" r="0.44"/><circle cx="3.8" cy="8.4" r="0.44"/>
+          <circle cx="19.7" cy="8.7" r="0.44"/><circle cx="5.0" cy="5.8" r="0.44"/>
+          <circle cx="19.6" cy="6.5" r="0.44"/><circle cx="8.1" cy="3.4" r="0.44"/>
+          <circle cx="16.9" cy="4.7" r="0.44"/><circle cx="12.0" cy="2.8" r="0.44"/>
+          <circle cx="10.6" cy="12.3" r="0.44"/><circle cx="13.8" cy="10.9" r="0.44"/>
+        </g>
+        <g fill="currentColor" opacity="0.56">
+          <circle cx="11.2" cy="21.7" r="0.56"/><circle cx="14.2" cy="21.6" r="0.56"/>
+          <circle cx="6.1" cy="19.6" r="0.56"/><circle cx="16.9" cy="20.1" r="0.56"/>
+          <circle cx="3.5" cy="16.8" r="0.56"/><circle cx="21.3" cy="15.2" r="0.56"/>
+          <circle cx="2.5" cy="14.2" r="0.56"/><circle cx="21.5" cy="12.8" r="0.56"/>
+          <circle cx="2.4" cy="11.4" r="0.56"/><circle cx="21.1" cy="9.2" r="0.56"/>
+          <circle cx="3.2" cy="8.8" r="0.56"/><circle cx="19.3" cy="5.7" r="0.56"/>
+          <circle cx="16.9" cy="3.9" r="0.56"/><circle cx="9.6" cy="2.6" r="0.56"/>
+          <circle cx="14.2" cy="2.7" r="0.56"/><circle cx="12.2" cy="2.2" r="0.56"/>
+        </g>
+        <g fill="currentColor" opacity="0.90">
+          <circle cx="12.0" cy="21.2" r="0.68"/><circle cx="8.6" cy="20.3" r="0.68"/>
+          <circle cx="14.7" cy="20.2" r="0.68"/><circle cx="10.8" cy="16.9" r="0.68"/>
+          <circle cx="5.9" cy="17.5" r="0.68"/><circle cx="8.1" cy="15.6" r="0.68"/>
+          <circle cx="5.4" cy="14.7" r="0.68"/><circle cx="20.3" cy="14.2" r="0.68"/>
+          <circle cx="6.1" cy="12.0" r="0.68"/><circle cx="18.9" cy="12.0" r="0.68"/>
+          <circle cx="16.3" cy="10.0" r="0.68"/><circle cx="4.9" cy="9.0" r="0.68"/>
+          <circle cx="18.1" cy="8.4" r="0.68"/><circle cx="15.0" cy="6.7" r="0.68"/>
+          <circle cx="11.8" cy="5.4" r="0.68"/><circle cx="13.5" cy="3.9" r="0.68"/>
+        </g>
+        <g fill="currentColor" opacity="1">
+          <circle cx="15.8" cy="18.1" r="0.88"/><circle cx="18.4" cy="18.1" r="0.88"/>
+          <circle cx="14.6" cy="16.0" r="0.88"/><circle cx="18.4" cy="15.9" r="0.88"/>
+          <circle cx="12.2" cy="14.2" r="0.88"/><circle cx="16.8" cy="13.8" r="0.88"/>
+          <circle cx="14.2" cy="11.9" r="0.88"/><circle cx="10.9" cy="10.5" r="0.88"/>
+          <circle cx="7.7" cy="9.5" r="0.88"/><circle cx="13.0" cy="8.4" r="0.88"/>
+          <circle cx="9.7" cy="7.3" r="0.88"/><circle cx="6.8" cy="6.6" r="0.88"/>
+          <circle cx="8.9" cy="4.6" r="0.86"/><circle cx="7.0" cy="4.1" r="0.82"/>
+        </g>
+      </symbol>
+
+      <symbol id="orb-pause" viewBox="0 0 24 24">
+        <g fill="currentColor" opacity="0.24">
+          <circle cx="12.0" cy="2.1" r="0.62"/><circle cx="16.9" cy="3.4" r="0.60"/>
+          <circle cx="20.6" cy="7.1" r="0.62"/><circle cx="21.9" cy="12.0" r="0.62"/>
+          <circle cx="20.6" cy="16.9" r="0.60"/><circle cx="16.9" cy="20.6" r="0.62"/>
+          <circle cx="12.0" cy="21.9" r="0.62"/><circle cx="7.1" cy="20.6" r="0.60"/>
+          <circle cx="3.4" cy="16.9" r="0.62"/><circle cx="2.1" cy="12.0" r="0.62"/>
+          <circle cx="3.4" cy="7.1" r="0.60"/><circle cx="7.1" cy="3.4" r="0.62"/>
+        </g>
+        <g fill="currentColor" opacity="1">
+          <rect x="7.3" y="6.0" width="3.3" height="12.0" rx="1.5"/>
+          <rect x="13.4" y="6.0" width="3.3" height="12.0" rx="1.5"/>
+        </g>
+      </symbol>
+    </defs>
+  </svg>
+
+  <main class="desktop-window" id="desktopWindow" aria-label="Clio 陶土主题 电脑会话侧边栏">
+
+    <!-- 左侧固定可收起侧栏（宽 292px，不压暗，内容与手机相同） -->
+    <div class="sidebar-wrap">
+      <aside class="sidebar" aria-label="会话侧边栏">
+        <div class="sidebar-topbar">
+          <span class="brand-word">Clio</span>
+          <button type="button" class="icon-btn" id="collapseBtn" title="收起侧栏" aria-label="收起侧栏">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="sidebar-head">
+          <label class="search-box" aria-label="搜索会话">
+            <span class="search-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+            </span>
+            <input class="search-input" id="searchInput" type="text" placeholder="搜索会话" autocomplete="off">
+            <button type="button" class="search-clear" id="searchClear" aria-label="清除搜索">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <line x1="18" y1="6" x2="6" y2="18"/>
+                <line x1="6" y1="6" x2="18" y2="18"/>
+              </svg>
+            </button>
+          </label>
+
+          <div class="filter-row">
+            <button type="button" class="filter-pill" id="filterPill" aria-haspopup="listbox" aria-expanded="false">
+              <span class="filter-pill-avatar" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 32 32"><use id="filterPillUse" href="#av-zhibai" width="32" height="32"/></svg>
+              </span>
+              <span id="filterPillText">全部助手</span>
+              <span class="filter-chevron" aria-hidden="true">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </span>
+            </button>
+
+            <div class="filter-popover" id="filterPopover" role="listbox" aria-label="按助手筛选">
+              <button type="button" class="filter-option is-active" data-assistant="all" role="option" aria-selected="true">
+                <span class="filter-opt-avatar" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="9" cy="9" r="3"/>
+                    <circle cx="17" cy="9" r="2.5"/>
+                    <path d="M3 19a6 6 0 0 1 12 0"/>
+                    <path d="M15 14.5a4.5 4.5 0 0 1 6 4.5"/>
+                  </svg>
+                </span>
+                <span class="filter-opt-name">全部助手</span>
+                <span class="filter-count">13</span>
+                <span class="filter-check" aria-hidden="true">
+                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                </span>
+              </button>
+              <div class="filter-divider" role="separator"></div>
+              <button type="button" class="filter-option" data-assistant="zhibai" data-label="知白" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">知白</span>
+                <span class="filter-count">3</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="yanqing" data-label="砚青" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">砚青</span>
+                <span class="filter-count">2</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="suwen" data-label="素问" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">素问</span>
+                <span class="filter-count">1</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="xingzhi" data-label="行之" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">行之</span>
+                <span class="filter-count">2</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="chengming" data-label="澄明" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">澄明</span>
+                <span class="filter-count">2</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="weilan" data-label="微澜" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">微澜</span>
+                <span class="filter-count">1</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="songsheng" data-label="松声" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">松声</span>
+                <span class="filter-count">1</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+              <button type="button" class="filter-option" data-assistant="jianshan" data-label="见山" role="option" aria-selected="false">
+                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
+                <span class="filter-opt-name">见山</span>
+                <span class="filter-count">1</span>
+                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 分组会话列表（13 个会话，可折叠进行中组） -->
+        <div class="sidebar-scroll">
+          <section class="conv-group" id="activeGroup" data-group="active" aria-label="进行中">
+            <button type="button" class="group-toggle" id="activeGroupToggle" aria-expanded="true">
+              <span class="group-label">进行中</span>
+              <span class="group-chevron" aria-hidden="true">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="18 15 12 9 6 15"/>
+                </svg>
+              </span>
+            </button>
+            <ul class="group-list">
+              <li class="conv-row" data-assistant="zhibai" data-assistant-name="知白" data-title="深色字阶对比度核对" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">深色字阶对比度核对</span>
+                </span>
+                <span class="row-right">
+                  <span class="row-approval-tag">等你批准</span>
+                  <span class="row-status" aria-label="等你批准">
+                    <svg class="mini-pause" viewBox="0 0 24 24"><use href="#orb-pause" width="24" height="24"/></svg>
+                  </span>
+                </span>
+              </li>
+
+              <li class="conv-row is-active" data-assistant="zhibai" data-assistant-name="知白" data-title="整理 v0.4 主题参数差异" data-node="家里电脑" data-node-kind="monitor" tabindex="0" aria-current="page">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">整理 v0.4 主题参数差异</span>
+                  <span class="remote-icon" title="远端节点：家里电脑" aria-label="远端电脑节点">
+                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
+                  </span>
+                </span>
+                <span class="row-right">
+                  <span class="row-status" aria-label="正在干活">
+                    <svg class="mini-orb" viewBox="0 0 24 24"><use href="#orb-working" width="24" height="24"/></svg>
+                  </span>
+                </span>
+              </li>
+
+              <li class="conv-row" data-assistant="yanqing" data-assistant-name="砚青" data-title="SQLite 断点续传单测" data-node="家里电脑" data-node-kind="monitor" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">SQLite 断点续传单测</span>
+                  <span class="remote-icon" title="远端节点：家里电脑" aria-label="远端电脑节点">
+                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
+                  </span>
+                </span>
+                <span class="row-right">
+                  <span class="row-status" aria-label="正在干活">
+                    <svg class="mini-orb" viewBox="0 0 24 24" style="transform: rotate(108deg);"><use href="#orb-working" width="24" height="24"/></svg>
+                  </span>
+                </span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="conv-group" data-group="today" aria-label="今天">
+            <div class="group-head"><h2 class="group-label">今天</h2></div>
+            <ul class="group-list">
+              <li class="conv-row" data-assistant="suwen" data-assistant-name="素问" data-title="中英文混排字距与标点笔记" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">中英文混排字距与标点笔记</span>
+                </span>
+                <span class="row-right"><span class="row-time">09:18</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="xingzhi" data-assistant-name="行之" data-title="排查夜间归档同步记录" data-node="香港节点" data-node-kind="cloud" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">排查夜间归档同步记录</span>
+                  <span class="remote-icon" title="远端节点：香港节点" aria-label="远端云节点">
+                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
+                  </span>
+                </span>
+                <span class="row-right"><span class="row-time">08:42</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="songsheng" data-assistant-name="松声" data-title="核查思源宋体可变版体积" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">核查思源宋体可变版体积</span>
+                </span>
+                <span class="row-right"><span class="row-time">08:05</span></span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="conv-group" data-group="yesterday" aria-label="昨天">
+            <div class="group-head"><h2 class="group-label">昨天</h2></div>
+            <ul class="group-list">
+              <li class="conv-row" data-assistant="zhibai" data-assistant-name="知白" data-title="阅读滑块磁吸与推荐档位" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">阅读滑块磁吸与推荐档位</span>
+                </span>
+                <span class="row-right"><span class="row-time">21:14</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="chengming" data-assistant-name="澄明" data-title="书房整理与下周备忘" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">书房整理与下周备忘</span>
+                </span>
+                <span class="row-right"><span class="row-time">16:30</span></span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="conv-group" data-group="week" aria-label="本周">
+            <div class="group-head"><h2 class="group-label">本周</h2></div>
+            <ul class="group-list">
+              <li class="conv-row" data-assistant="weilan" data-assistant-name="微澜" data-title="润色主题规范英文导言" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">润色主题规范英文导言</span>
+                </span>
+                <span class="row-right"><span class="row-time">周四</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="jianshan" data-assistant-name="见山" data-title="多卡分栏拖出窗口动线" data-node="家里电脑" data-node-kind="monitor" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">多卡分栏拖出窗口动线</span>
+                  <span class="remote-icon" title="远端节点：家里电脑" aria-label="远端电脑节点">
+                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
+                  </span>
+                </span>
+                <span class="row-right"><span class="row-time">周三</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="yanqing" data-assistant-name="砚青" data-title="MyGo 列表虚拟化帧率实测" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">MyGo 列表虚拟化帧率实测</span>
+                </span>
+                <span class="row-right"><span class="row-time">周二</span></span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="conv-group" data-group="earlier" aria-label="更早">
+            <div class="group-head"><h2 class="group-label">更早</h2></div>
+            <ul class="group-list">
+              <li class="conv-row" data-assistant="xingzhi" data-assistant-name="行之" data-title="香港节点常驻内存巡检" data-node="香港节点" data-node-kind="cloud" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">香港节点常驻内存巡检</span>
+                  <span class="remote-icon" title="远端节点：香港节点" aria-label="远端云节点">
+                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
+                  </span>
+                </span>
+                <span class="row-right"><span class="row-time">12 月 4 日</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="chengming" data-assistant-name="澄明" data-title="空会话问候词库与防重复" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">空会话问候词库与防重复</span>
+                </span>
+                <span class="row-right"><span class="row-time">11 月 29 日</span></span>
+              </li>
+            </ul>
+          </section>
+
+          <p class="empty-hint" id="emptyHint">没有找到匹配的会话。</p>
+        </div>
+
+        <!-- 侧栏底部悬浮区：左下角用户头像 + 称呼 + 设置齿轮，右下角深色实心胶囊「新对话」 -->
+        <footer class="sidebar-float-footer">
+          <div class="footer-left">
+            <a href="profile.html" class="footer-profile" aria-label="我的资料">
+              <span class="footer-avatar" aria-hidden="true">
+                <svg width="30" height="30" viewBox="0 0 28 28"><use href="#av-user" width="28" height="28"/></svg>
+              </span>
+              <span class="footer-name">lllhr94</span>
+            </a>
+            <a href="settings.html" class="footer-settings" aria-label="设置">
+              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="12" cy="12" r="3"/>
+                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+              </svg>
+            </a>
+          </div>
+
+          <button type="button" class="new-chat-pill" id="newChatBtn" aria-label="新对话">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+            <span>新对话</span>
+          </button>
+        </footer>
+      </aside>
+    </div>
+
+    <!-- 右侧会话正文区（限宽 680 居中，不压暗） -->
+    <section class="main-area" aria-label="当前会话正文">
+      <div class="main-top-fade"></div>
+
+      <header class="main-topbar">
+        <div class="main-topbar-left">
+          <button type="button" class="icon-btn expand-btn" id="expandBtn" title="展开侧栏" aria-label="展开侧栏">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="3" y="3" width="18" height="18" rx="2"/>
+              <line x1="9" y1="3" x2="9" y2="21"/>
+            </svg>
+          </button>
+
+          <div class="card-title-chip">
+            <span class="card-assistant-avatar" aria-hidden="true">
+              <svg width="22" height="22" viewBox="0 0 32 32"><use id="topAvatarUse" href="#av-zhibai" width="32" height="32"/></svg>
+            </span>
+            <span class="card-assistant-name" id="topAssistantName">知白</span>
+            <span class="card-title-sep" aria-hidden="true">/</span>
+            <span class="card-conv-title" id="topConvTitle">整理 v0.4 主题参数差异</span>
+            <span class="card-node-badge" id="topNodeBadge">
+              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use id="topNodeUse" href="#ic-monitor" width="24" height="24"/></svg>
+              <span id="topNodeText">家里电脑</span>
+            </span>
+          </div>
+        </div>
+
+        <button type="button" class="icon-btn" aria-label="会话选项">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="19" cy="12" r="1"/>
+            <circle cx="5" cy="12" r="1"/>
+          </svg>
+        </button>
+      </header>
+
+      <div class="thread-scroll">
+        <div class="thread-column">
+          <div class="user-row">
+            <div class="user-bubble">帮我核对近三版配置，<span class="nw">这次默认参数改了哪几项？</span></div>
+            <span class="user-avatar" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 28 28"><use href="#av-user" width="28" height="28"/></svg>
+            </span>
+          </div>
+
+          <div class="assistant-byline">
+            <span class="byline-avatar" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg>
+            </span>
+            <span class="byline-name">知白</span>
+          </div>
+
+          <div class="trace-row">
+            <span class="trace-icon" aria-hidden="true">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+                <path d="M12 10v4"/>
+                <path d="M10 12h4"/>
+                <path d="M10 17h4"/>
+              </svg>
+            </span>
+            <span>读了 3 个文件、比对 2 处变更</span>
+            <svg class="trace-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </div>
+
+          <p class="prose">共调整 3 项默认参数：正文栏宽增至 <span class="nw">680 pt</span>，<span class="nw">段落行高</span>调至 <span class="nw">1.65</span>，超时重试延长到 <span class="nw">30 秒</span>。其余字体回退与对比度门槛均保持不变，未影响已有主题包兼容。</p>
+
+          <table class="spec-table">
+            <thead>
+              <tr>
+                <th>参数项</th>
+                <th class="num">旧版</th>
+                <th class="arrow-col" aria-hidden="true"></th>
+                <th class="num">新版</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td class="param">正文栏宽</td>
+                <td class="num old-val">640 pt</td>
+                <td class="arrow-col" aria-hidden="true">→</td>
+                <td class="num new-val">680 pt</td>
+              </tr>
+              <tr>
+                <td class="param">段落行高</td>
+                <td class="num old-val">1.50</td>
+                <td class="arrow-col" aria-hidden="true">→</td>
+                <td class="num new-val">1.65</td>
+              </tr>
+              <tr>
+                <td class="param">超时重试</td>
+                <td class="num old-val">15 秒</td>
+                <td class="arrow-col" aria-hidden="true">→</td>
+                <td class="num new-val">30 秒</td>
+              </tr>
+            </tbody>
+          </table>
+
+          <div class="code-frame">
+            <div class="code-head">
+              <span class="code-file">defaults.yaml</span>
+              <span>yaml</span>
+            </div>
+            <div class="code-body">
+              <div class="code-line"><span class="ln">12</span><span><span class="ck">layout:</span></span></div>
+              <div class="code-line"><span class="ln">13</span><span>  <span class="ck">column_width:</span> <span class="cv">680</span></span></div>
+              <div class="code-line"><span class="ln">14</span><span>  <span class="ck">line_height:</span>  <span class="cv">1.65</span></span></div>
+              <div class="code-line"><span class="ln">15</span><span><span class="ck">retry_timeout:</span> <span class="cv">30s</span></span></div>
+            </div>
+          </div>
+
+          <div class="citations">
+            <span class="cite-chip"><span class="cite-dot"></span>defaults.yaml 第 12 行</span>
+            <span class="cite-chip"><span class="cite-dot"></span>v0.4 变更记录</span>
+          </div>
+
+          <div class="actions" aria-label="回答操作">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+              <path d="M21 3v5h-5"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="1"/>
+              <circle cx="19" cy="12" r="1"/>
+              <circle cx="5" cy="12" r="1"/>
+            </svg>
+          </div>
+
+          <div class="user-row">
+            <div class="user-bubble">再核对一下深色模式的<span class="nw">字阶对比度。</span></div>
+            <span class="user-avatar" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 28 28"><use href="#av-user" width="28" height="28"/></svg>
+            </span>
+          </div>
+
+          <div class="assistant-byline">
+            <span class="byline-avatar" aria-hidden="true">
+              <svg width="28" height="28" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg>
+            </span>
+            <span class="byline-name">知白</span>
+          </div>
+
+          <div class="working-row">
+            <svg class="particle-orb" viewBox="0 0 24 24" aria-hidden="true">
+              <use href="#orb-working" width="24" height="24"/>
+            </svg>
+            <span class="working-label">
+              正在读 <span class="inline-file">dark-tokens.json</span>
+              <span class="working-time">· 4 秒</span>
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- 底部单行磨砂玻璃输入胶囊（652px 居中，距底 24px） -->
+      <div class="composer-dock">
+        <footer class="glass composer-pill" aria-label="输入栏">
+          <div class="composer-plus" aria-label="添加">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+              <line x1="12" y1="5" x2="12" y2="19"/>
+              <line x1="5" y1="12" x2="19" y2="12"/>
+            </svg>
+          </div>
+          <span class="composer-placeholder">插话，或继续问…</span>
+          <div class="composer-stop" aria-label="停止">
+            <div class="stop-glyph"></div>
+          </div>
+        </footer>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var desktopWindow = document.getElementById("desktopWindow");
+      var collapseBtn = document.getElementById("collapseBtn");
+      var expandBtn = document.getElementById("expandBtn");
+
+      var activeGroup = document.getElementById("activeGroup");
+      var activeGroupToggle = document.getElementById("activeGroupToggle");
+
+      var filterPill = document.getElementById("filterPill");
+      var filterPillText = document.getElementById("filterPillText");
+      var filterPillUse = document.getElementById("filterPillUse");
+      var filterPopover = document.getElementById("filterPopover");
+      var filterOptions = Array.prototype.slice.call(filterPopover.querySelectorAll(".filter-option"));
+
+      var searchInput = document.getElementById("searchInput");
+      var searchClear = document.getElementById("searchClear");
+      var groups = Array.prototype.slice.call(document.querySelectorAll(".conv-group"));
+      var rows = Array.prototype.slice.call(document.querySelectorAll(".conv-row"));
+      var emptyHint = document.getElementById("emptyHint");
+
+      var topAvatarUse = document.getElementById("topAvatarUse");
+      var topAssistantName = document.getElementById("topAssistantName");
+      var topConvTitle = document.getElementById("topConvTitle");
+      var topNodeBadge = document.getElementById("topNodeBadge");
+      var topNodeUse = document.getElementById("topNodeUse");
+      var topNodeText = document.getElementById("topNodeText");
+
+      function closePopover() {
+        filterPopover.classList.remove("is-open");
+        filterPill.setAttribute("aria-expanded", "false");
+      }
+
+      /* 侧栏收起 / 展开 */
+      collapseBtn.addEventListener("click", function () {
+        closePopover();
+        desktopWindow.classList.add("is-collapsed");
+      });
+
+      expandBtn.addEventListener("click", function () {
+        desktopWindow.classList.remove("is-collapsed");
+      });
+
+      /* 「进行中」分组折叠 / 展开 */
+      activeGroupToggle.addEventListener("click", function () {
+        var collapsed = activeGroup.classList.toggle("is-collapsed");
+        activeGroupToggle.setAttribute("aria-expanded", collapsed ? "false" : "true");
+      });
+
+      /* 助手筛选浮层 */
+      var selectedAssistant = "all";
+
+      filterPill.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var nextOpen = !filterPopover.classList.contains("is-open");
+        filterPopover.classList.toggle("is-open", nextOpen);
+        filterPill.setAttribute("aria-expanded", nextOpen ? "true" : "false");
+      });
+
+      document.addEventListener("click", function (e) {
+        if (!e.target.closest(".filter-row")) {
+          closePopover();
+        }
+      });
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && filterPopover.classList.contains("is-open")) {
+          closePopover();
+        }
+      });
+
+      function applyFilters() {
+        var keyword = searchInput.value.trim().toLowerCase();
+        searchClear.classList.toggle("is-visible", keyword.length > 0);
+
+        var totalVisible = 0;
+        groups.forEach(function (group) {
+          var groupRows = Array.prototype.slice.call(group.querySelectorAll(".conv-row"));
+          var visibleInGroup = 0;
+          groupRows.forEach(function (row) {
+            var assistantMatch = selectedAssistant === "all" || row.getAttribute("data-assistant") === selectedAssistant;
+            var title = (row.getAttribute("data-title") || "").toLowerCase();
+            var aName = (row.getAttribute("data-assistant-name") || "").toLowerCase();
+            var keywordMatch = !keyword || title.indexOf(keyword) !== -1 || aName.indexOf(keyword) !== -1;
+            var show = assistantMatch && keywordMatch;
+            row.hidden = !show;
+            if (show) {
+              visibleInGroup++;
+              totalVisible++;
+            }
+          });
+          group.hidden = visibleInGroup === 0;
+        });
+
+        emptyHint.classList.toggle("is-visible", totalVisible === 0);
+      }
+
+      filterOptions.forEach(function (opt) {
+        opt.addEventListener("click", function () {
+          selectedAssistant = opt.getAttribute("data-assistant");
+          var label = opt.getAttribute("data-label") || "全部助手";
+
+          filterOptions.forEach(function (item) {
+            var active = item === opt;
+            item.classList.toggle("is-active", active);
+            item.setAttribute("aria-selected", active ? "true" : "false");
+          });
+
+          if (selectedAssistant === "all") {
+            filterPill.classList.remove("is-filtered");
+            filterPillText.textContent = "全部助手";
+          } else {
+            filterPill.classList.add("is-filtered");
+            filterPillText.textContent = label;
+            filterPillUse.setAttribute("href", "#av-" + selectedAssistant);
+          }
+
+          closePopover();
+          applyFilters();
+        });
+      });
+
+      searchInput.addEventListener("input", applyFilters);
+      searchClear.addEventListener("click", function () {
+        searchInput.value = "";
+        applyFilters();
+        searchInput.focus();
+      });
+
+      /* 切换当前打开会话并更新顶栏标题与节点徽标 */
+      rows.forEach(function (row) {
+        row.addEventListener("click", function () {
+          rows.forEach(function (item) {
+            var current = item === row;
+            item.classList.toggle("is-active", current);
+            if (current) {
+              item.setAttribute("aria-current", "page");
+            } else {
+              item.removeAttribute("aria-current");
+            }
+          });
+          var aId = row.getAttribute("data-assistant");
+          var aName = row.getAttribute("data-assistant-name");
+          var title = row.getAttribute("data-title");
+          var node = row.getAttribute("data-node") || "";
+          var nodeKind = row.getAttribute("data-node-kind") || "monitor";
+
+          topAvatarUse.setAttribute("href", "#av-" + aId);
+          topAssistantName.textContent = aName;
+          topConvTitle.textContent = title;
+
+          if (node) {
+            topNodeBadge.hidden = false;
+            topNodeUse.setAttribute("href", "#ic-" + nodeKind);
+            topNodeText.textContent = node;
+          } else {
+            topNodeBadge.hidden = true;
+          }
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
