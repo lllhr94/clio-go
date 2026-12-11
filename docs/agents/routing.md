@@ -20,4 +20,4 @@
 | 补测试、写文档、批量杂活 | Pi | Codex |
 | L3 反方审查 | Grok（grok-4.7，到 2026-12-15） | 15 日以后用 Antigravity；它也用不了时找 Codex |
 
-首选用不了时，先告诉主人，再换备选。
+首选用不了时，先告诉主人，再换备选。具体用哪个模型、思考多深，由总指挥按 team 技能（`~/.agents/skills/team/references/t3.md`）来挑。
