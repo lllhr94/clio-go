@@ -312,7 +312,7 @@ Clio 的颜色采用严格的两层结构：**基础色阶（Primitive）** 与 
 
 | 排版用途变量 | 字体族 | 字号（逻辑 pt） | 字重 | 行高倍数 | 用途色变量 | 使用场景 |
 | --- | --- | --- | --- | --- | --- | --- |
-| `type.sidebar.brand` | Source Serif 4 + 思源宋体 | `30 pt`（侧边栏专用例外，待校准） | Regular (400) | `1.05` | `text.prose` | 侧边栏顶部大号衬线字标「Clio」 |
+| `type.sidebar.brand` | EB Garamond Medium Italic 字形（内联矢量） | 字标高 `30 pt`（侧边栏专用例外，待校准） | Medium (500) | `1.05` | `text.prose` | 侧边栏顶部斜体字标「Clio」 |
 | `type.prose.welcome` | Source Serif 4 + 思源宋体 | `23 pt`（范围 `22–24 pt`，待校准） | Regular (400) | `1.35` | `text.prose` | 空会话欢迎页第一行居中问候语（如「早上好，{称呼}」） |
 | `type.prose.h1` | Source Serif 4 + 思源宋体 | `21 pt`（待校准） | Bold (700) | `1.35` | `text.prose` | 助手回答一级标题 |
 | `type.prose.h2` | Source Serif 4 + 思源宋体 | `18.5 pt`（待校准） | Bold (700) | `1.40` | `text.prose` | 助手回答二级标题 |
@@ -505,7 +505,7 @@ Clio 的颜色采用严格的两层结构：**基础色阶（Primitive）** 与 
 #### 侧边栏内容（手机与电脑同一套，自上而下）
 
 1. **顶部品牌与可展开搜索**：
-   - 左侧为大号衬线字标「Clio」（`type.sidebar.brand`，**`30 pt` Regular**，Source Serif 4 + 思源宋体，侧边栏专用例外，**待校准**）；
+   - 左侧为斜体字标「Clio」（`type.sidebar.brand`，字标高 **`30 pt`**，侧边栏专用例外，**待校准**）。2026-12-11 主人选定 **EB Garamond Medium Italic**（SIL OFL 1.1，最接近老版 Hoefler Text Italic 的斜度与笔触）：只把「C」「l」「i」「o」四个字形导出成矢量图形内嵌，不打包字体文件，iPhone 与 Windows 显示一致；候选对比见 `docs/research/taotu/wordmark.html`；
    - 右侧放一颗圆形悬浮玻璃按钮（`surface.glass` / `glass.Glass`，尺寸统一取 `size.control.float` **`46 × 46 pt`**，内含 `size.icon.float` **`20 pt`** 放大镜图标，满足触控热区 ≥ `44 × 44 pt` / `48 × 48 dp`；电脑端在其右侧再并排一枚同尺寸 `size.control.float` **`46 × 46 pt`** 的侧栏收起按钮），**不做常驻整条搜索框**；
    - 点击搜索圆钮后原地平滑展开为全圆角玻璃胶囊搜索框（高度取 `size.control.inline` **`36 pt`**，`--r-pill`，搜索图标收至 `size.icon.inline` **`18 pt`**，右侧清除小钮取 `size.control.chip` **`28 pt`** 配 `size.icon.chip` **`14 pt`** 图标，占位「搜索会话」，`14 pt` Regular）；清空或点击关闭按钮 / 按 `Esc` 后收起回 `46 pt` 圆形玻璃按钮。顶部不照搬参考客户端里的额外功能入口，也不在顶部放「新对话」圆钮。
 2. **助手筛选胶囊**：放在字标下方（留 `12 pt`），保留一枚小胶囊「全部助手 ⌄」（高度取 `size.control.inline` **`36 pt`**，`13 pt` Regular，`--r-pill`，内含 `18 pt` 选中头像占位与 `size.icon.chip` `14 pt` 尖角），**材质与风格同搜索按钮 / 搜索胶囊保持一致（半透悬浮玻璃胶囊）**。**助手头像不再常驻成一排**；点击该胶囊弹出选择浮层（外圆角 `--r-bubble`，内选项高取 `size.control.inline` `36 pt`、圆角 `--r-inner`，内部不画分割线）列出「全部助手」与各位助手，选中后仅显示对应助手的会话并自动隐藏空组，选回「全部助手」恢复。
