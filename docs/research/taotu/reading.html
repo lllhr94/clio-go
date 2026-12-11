@@ -55,7 +55,7 @@
     --prose-size: 15.5px;
     --prose-weight: 400;
     --prose-leading: 1.65;
-    --prose-gap: 10.54px;
+    --prose-gap: 12.79px; /* 段距 = 字号 × 行距 × 0.5（半行高），DESIGN 3.4 */
     --avatar-size: 28px;
   }
 
@@ -442,6 +442,37 @@
     text-align: left;
   }
 
+  /* 回答字号滑块两端的小「字」与大「字」（衬线，示意调的是回答正文） */
+  .slider-with-glyphs {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .slider-with-glyphs .slider-control {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .size-glyph {
+    flex: none;
+    height: 26px;
+    display: inline-flex;
+    align-items: center;
+    font-family: var(--font-serif);
+    color: var(--text-secondary);
+    line-height: 1;
+    user-select: none;
+  }
+
+  .size-glyph.sm {
+    font-size: 12px;
+  }
+
+  .size-glyph.lg {
+    font-size: 19px;
+  }
+
   /* 精密滑块：细轨 + 陶土已滑段 + 双重默认刻度 + 素瓷玻璃圆钮 */
   .slider-control {
     --ratio: 0;
@@ -735,6 +766,8 @@
                 <label class="setting-label" for="slider-size">回答字号</label>
                 <output class="setting-value" id="val-size" for="slider-size">15.5 pt</output>
               </div>
+              <div class="slider-with-glyphs">
+                <span class="size-glyph sm" aria-hidden="true">字</span>
               <div class="slider-control at-default" data-key="size" style="--ratio: 0.15; --default-ratio: 0.15;">
                 <div class="slider-rail"></div>
                 <div class="slider-fill"></div>
@@ -752,6 +785,8 @@
                   aria-valuetext="15.5 pt"
                 >
                 <div class="slider-thumb" aria-hidden="true"></div>
+              </div>
+                <span class="size-glyph lg" aria-hidden="true">字</span>
               </div>
             </div>
 
@@ -863,7 +898,7 @@
           format: function (n) { return n.toFixed(1).replace(/\.0$/, "") + " pt"; },
           apply: function (n) {
             root.style.setProperty("--prose-size", n.toFixed(1) + "px");
-            root.style.setProperty("--prose-gap", (n * 0.68).toFixed(2) + "px");
+            applyGap();
           }
         },
         weight: {
@@ -882,6 +917,7 @@
           format: function (n) { return n.toFixed(2) + " 倍"; },
           apply: function (n) {
             root.style.setProperty("--prose-leading", n.toFixed(2));
+            applyGap();
           }
         },
         avatar: {
@@ -896,6 +932,16 @@
       };
 
       var controls = Array.prototype.slice.call(document.querySelectorAll(".slider-control"));
+
+      /* 段距不单独调：段距 = 字号 × 行距 × 0.5（半行高），跟着字号和行距一起变 */
+      function applyGap() {
+        var size = parseFloat(document.getElementById("slider-size").value);
+        var leading = parseFloat(document.getElementById("slider-leading").value);
+        root.style.setProperty("--prose-gap", (size * leading * 0.5).toFixed(2) + "px");
+      }
+
+      /* 字重是无极的，离默认 400 在 ±8 以内就吸到 400（真机同时「咔嗒」一震，见 DESIGN 3.4） */
+      var WEIGHT_SNAP = 8;
 
       function updateFade() {
         var remaining = previewScroll.scrollHeight - previewScroll.clientHeight - previewScroll.scrollTop;
@@ -935,6 +981,9 @@
         var key = ctrl.getAttribute("data-key");
 
         input.addEventListener("input", function () {
+          if (key === "weight" && Math.abs(parseFloat(input.value) - specs.weight.def) <= WEIGHT_SNAP) {
+            input.value = String(specs.weight.def);
+          }
           syncControl(ctrl);
           updateResetState();
           updateFade();
