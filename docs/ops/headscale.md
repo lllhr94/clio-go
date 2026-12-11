@@ -38,7 +38,14 @@ Clio 内嵌 Tailscale，协调服务用自建的 Headscale，中转（DERP）用
    }
    ```
 
-   这台机器上实际运行的是 `/usr/local/nginx/sbin/nginx`（配置 `/usr/local/nginx/conf/nginx.conf`，会加载 `/etc/nginx/sites-enabled/*`）。检查和重载都用它：`/usr/local/nginx/sbin/nginx -t -c /usr/local/nginx/conf/nginx.conf`，再加 `-s reload`。`systemctl reload nginx` 对它无效。
+   这台机器上实际运行的是 `/usr/local/nginx/sbin/nginx`（配置 `/usr/local/nginx/conf/nginx.conf`，会加载 `/etc/nginx/sites-enabled/*`）。检查和重载都用它，分两条命令，检查通过再重载：
+
+   ```sh
+   /usr/local/nginx/sbin/nginx -t -c /usr/local/nginx/conf/nginx.conf
+   /usr/local/nginx/sbin/nginx -c /usr/local/nginx/conf/nginx.conf -s reload
+   ```
+
+   `systemctl reload nginx` 对它无效。
 6. **证书**：`certbot certonly --webroot -w /var/www/certbot -d <控制域名>`。在 `/etc/letsencrypt/renewal/<控制域名>.conf` 的 `[renewalparams]` 里加 `renew_hook = /usr/local/nginx/sbin/nginx -c /usr/local/nginx/conf/nginx.conf -s reload`，再用 `certbot renew --cert-name <控制域名> --dry-run --run-deploy-hooks` 试一次，确认钩子真的跑了。
 7. **nginx 第二阶段（加 443）**：证书到手后，在同一个文件里追加 443 这一段，再检查、重载。
 
@@ -95,7 +102,7 @@ tsnet 默认会把自己的诊断日志（节点名、地址、连接过程等�
 
 这一节只是 2026-12-11 在一台 Windows 电脑上、开着 FlClash「假 IP」模式时测到的结果，别的代理软件或系统没测。
 
-FlClash 把域名解析成 `198.18.0.0/15` 里的地址，而 tsnet 默认把连接绑到默认路由的物理网卡上，绕过了代理的虚拟网卡，连不上控制地址，报 `dial tcp 198.18.x.x:443 ... connectex`。设置环境变量 `TS_BIND_TO_INTERFACE_BY_ROUTE=true`，让 tsnet 按路由表选网卡，就能经代理连上；连上之后两个节点之间仍然走了直连。
+FlClash 把域名解析成 `198.18.0.0/15` 里的地址，而 tsnet 默认把连接绑到默认路由的物理网卡上，绕过了代理的虚拟网卡，连不上控制地址，报 `dial tcp 198.18.x.x:443 ... connectex`。设置环境变量 `TS_BIND_TO_INTERFACE_BY_ROUTE=true`，让 tsnet 按路由表选网卡，就能经代理连上；连上之后，disco ping 报告两个节点之间走的是直连。
 
 这和 ADR-0006 要验证的「开着代理 App 时连接是否正常」直接相关：Windows 客户端要么默认打开这个选项，要么提供设置项；iPhone 上的情况由 #12 验证。
 
@@ -106,7 +113,7 @@ FlClash 把域名解析成 `198.18.0.0/15` 里的地址，而 tsnet 默认把连
 | Headscale 常驻 | `systemctl is-enabled` 为 `enabled`，`systemctl restart` 后恢复；整机重启未测（这台 VPS 上有别的服务在跑） |
 | `/health`、`/derp/probe` | 都返回 200 |
 | VPS 上的 tsnet 节点加入网络 | 约 2 秒 |
-| Windows 上的 tsnet 节点加入网络并访问 VPS 节点的 8080 端口 | 开着代理、设置 `TS_BIND_TO_INTERFACE_BY_ROUTE=true`：加入约 5.6 秒，返回 200，走直连；设 `TS_DEBUG_ALWAYS_USE_DERP=true` 强制走中转时也返回 200 |
+| Windows 上的 tsnet 节点加入网络并访问 VPS 节点的 8080 端口 | 开着代理、设置 `TS_BIND_TO_INTERFACE_BY_ROUTE=true`：加入约 5.6 秒，返回 200；设 `TS_DEBUG_ALWAYS_USE_DERP=true` 强制走中转时也返回 200。实际路径当时没有可靠测出，见下面的复测 |
 | 不设该环境变量 | 加入失败，见上一节 |
 | 证书续签试跑 | 通过 |
 | 已有站点 | 部署前后都正常响应 |
@@ -119,7 +126,12 @@ FlClash 把域名解析成 `198.18.0.0/15` 里的地址，而 tsnet 默认把连
 | --- | --- |
 | 改 nginx 后 `/health`、`/derp/probe` | 都返回 200 |
 | 证书续签试跑（`--dry-run --run-deploy-hooks`） | 通过 |
-| Windows 访问 VPS 节点，开着代理 | 加入约 5.6 秒，返回 200；disco ping 报直连到 VPS 公网地址，约 67 毫秒 |
-| 同上，强制走中转 | 返回 200；disco ping 报 DERP 区域 999（`clio-hk`），约 76 毫秒 |
+
+| 项 | HTTP | disco ping 报告的路径 |
+| --- | --- | --- |
+| Windows 访问 VPS 节点，开着代理（加入约 5.6 秒） | 200 | 直连到 VPS 公网地址，约 67 毫秒 |
+| 同上，强制走中转 | 200 | DERP 区域 999（`clio-hk`），约 76 毫秒 |
+
+disco ping 会同时试几条路径，报告的是最先应答的那一条；HTTP 请求走的路径没有单独测量。
 
 复测后同样删除了节点、作废了密钥、删除了两边的文件。
