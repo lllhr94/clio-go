@@ -13,7 +13,14 @@ import (
 func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, history []agent.Exchange, prompt string, emit func(string) error) error {
 	var messages []upstream.AgentMessage
 	for _, exchange := range history {
-		messages = append(messages, ai.NewUserText(exchange.Prompt, 0), reply(model, exchange.Reply))
+		if !exchange.Incomplete || exchange.Prompt != "" {
+			messages = append(messages, ai.NewUserText(exchange.Prompt, 0))
+		}
+		if !exchange.Incomplete {
+			messages = append(messages, reply(model, exchange.Reply))
+		} else if exchange.Reply != "" {
+			messages = append(messages, reply(model, "[Incomplete assistant reply]\n"+exchange.Reply))
+		}
 	}
 	a := upstream.NewAgent(upstream.AgentOptions{
 		InitialState: &upstream.AgentState{Model: model, Messages: messages}, StreamFn: stream,

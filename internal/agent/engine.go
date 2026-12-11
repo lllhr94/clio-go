@@ -3,8 +3,12 @@ package agent
 
 import "context"
 
-// Exchange is a completed user message and assistant reply in transcript order.
-type Exchange struct{ Prompt, Reply string }
+// Exchange is a terminal turn in transcript order. An incomplete turn may
+// contain only the user's prompt or a partial reply.
+type Exchange struct {
+	Prompt, Reply string
+	Incomplete    bool
+}
 
 // Engine delivers text in order, stopping when emit fails. Run returns only
 // after the last callback. No storage transaction spans a Run.

@@ -158,6 +158,27 @@ func TestFailedRunReplaysPartialResult(t *testing.T) {
 	if err != nil || again != first || calls != 1 {
 		t.Fatalf("failed replay: %+v %v (%d calls)", again, err, calls)
 	}
+	cmd.RequestID, cmd.Prompt = "no-reply", "second question"
+	noReply := engineFunc(func(context.Context, []agent.Exchange, string, func(string) error) error {
+		return agent.ErrModel
+	})
+	if turn, err := session.Send(ctx, db, noReply, cmd); err != nil || turn.Status != session.Failed {
+		t.Fatalf("failed without a reply: %+v %v", turn, err)
+	}
+	var history []agent.Exchange
+	next := engineFunc(func(_ context.Context, h []agent.Exchange, p string, emit func(string) error) error {
+		history = h
+		return emit(p)
+	})
+	cmd.RequestID, cmd.Prompt = "follow-up", "continue"
+	turn, err := session.Send(ctx, db, next, cmd)
+	want := []agent.Exchange{
+		{Prompt: "hello", Reply: "partial", Incomplete: true},
+		{Prompt: "second question", Incomplete: true},
+	}
+	if err != nil || turn.Status != session.Completed || !reflect.DeepEqual(history, want) {
+		t.Fatalf("history after failures: %+v, turn: %+v, error: %v", history, turn, err)
+	}
 }
 
 func TestKilledOwnerKeepsPartialReply(t *testing.T) {
@@ -244,6 +265,15 @@ func TestKilledOwnerKeepsPartialReply(t *testing.T) {
 		t.Fatalf("interrupted replay: %+v %v", turn, err)
 	}
 	c.RequestID = "new"
-	release = claimTurn(t, db, c)
-	defer release()
+	c.Prompt = "continue"
+	var history []agent.Exchange
+	next := engineFunc(func(_ context.Context, h []agent.Exchange, p string, emit func(string) error) error {
+		history = h
+		return emit(p)
+	})
+	turn, err = session.Send(ctx, db, next, c)
+	want := []agent.Exchange{{Prompt: "question", Reply: "saved", Incomplete: true}}
+	if err != nil || turn.Status != session.Completed || !reflect.DeepEqual(history, want) {
+		t.Fatalf("history after crash: %+v, turn: %+v, error: %v", history, turn, err)
+	}
 }
