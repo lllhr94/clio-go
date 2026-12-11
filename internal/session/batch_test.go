@@ -13,8 +13,8 @@ import (
 
 type scriptedEngine func(context.Context, func(string) error) error
 
-func (f scriptedEngine) Run(ctx context.Context, _ []agent.Exchange, _ string, emit func(string) error) error {
-	return f(ctx, emit)
+func (f scriptedEngine) Run(ctx context.Context, _ agent.RunInput, emit func(string) error) (agent.RunResult, error) {
+	return agent.RunResult{}, f(ctx, emit)
 }
 
 func TestBatchesFlushOnTimerAndReturn(t *testing.T) {
@@ -35,7 +35,7 @@ func TestBatchesFlushOnTimerAndReturn(t *testing.T) {
 		})
 		var batches []string
 		var times []time.Duration
-		err := runBatched(t.Context(), engine, nil, "", func(s string) error {
+		_, err := runBatched(t.Context(), engine, agent.RunInput{}, func(s string) error {
 			batches = append(batches, s)
 			times = append(times, time.Since(start))
 			return nil
@@ -56,7 +56,7 @@ func TestBatchWriteErrorCancelsProducer(t *testing.T) {
 			<-ctx.Done()
 			return ctx.Err()
 		})
-		err := runBatched(t.Context(), engine, nil, "", func(string) error { return errors.New("disk full") })
+		_, err := runBatched(t.Context(), engine, agent.RunInput{}, func(string) error { return errors.New("disk full") })
 		if !errors.Is(err, agent.ErrSave) {
 			t.Fatalf("save error: %v", err)
 		}

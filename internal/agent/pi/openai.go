@@ -18,7 +18,7 @@ type openAI struct {
 	baseURL string
 }
 
-// OpenAI resolves the node's key only when a newly claimed turn executes.
+// OpenAI resolves the node's key when it invokes the model.
 func OpenAI(keys credentials.Store) agent.Engine {
 	return openAI{keys: keys, baseURL: "https://api.openai.com/v1"}
 }
@@ -47,13 +47,13 @@ func (r *openAIRequest) Do(req *http.Request) (*http.Response, error) {
 	return resp, err
 }
 
-func (e openAI) Run(ctx context.Context, history []agent.Exchange, prompt string, emit func(string) error) error {
+func (e openAI) Run(ctx context.Context, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
 	key, err := e.keys.Load()
 	if errors.Is(err, credentials.ErrMissing) || (err == nil && len(key) == 0) {
-		return agent.ErrNoKey
+		return agent.RunResult{}, agent.ErrNoKey
 	}
 	if err != nil {
-		return agent.ErrKeyStore
+		return agent.RunResult{}, agent.ErrKeyStore
 	}
 	request := &openAIRequest{key: key}
 	model := &ai.Model{
@@ -68,37 +68,37 @@ func (e openAI) Run(ctx context.Context, history []agent.Exchange, prompt string
 	}
 	var emitErr error
 	emitted := false
-	err = runLoop(ctx, model, stream, history, prompt, func(text string) error {
+	result, err := runLoop(ctx, model, stream, input, func(text string) error {
 		emitted = emitted || text != ""
 		emitErr = emit(text)
 		return emitErr
 	})
 	if emitErr != nil {
-		return emitErr
+		return agent.RunResult{}, emitErr
 	}
 	if ctx.Err() != nil {
-		return ctx.Err()
+		return agent.RunResult{}, ctx.Err()
 	}
 	if err == nil {
-		return nil
+		return result, nil
 	}
 	switch request.status.Load() {
 	case 0:
-		return agent.ErrNetwork
+		return agent.RunResult{}, agent.ErrNetwork
 	case http.StatusUnauthorized:
-		return agent.ErrInvalidKey
+		return agent.RunResult{}, agent.ErrInvalidKey
 	case http.StatusForbidden:
-		return agent.ErrForbidden
+		return agent.RunResult{}, agent.ErrForbidden
 	case http.StatusTooManyRequests:
-		return agent.ErrRateLimit
+		return agent.RunResult{}, agent.ErrRateLimit
 	case http.StatusOK:
 		// A 200 can still carry an HTML page, a non-SSE body or an SSE error
 		// event. Only promise kept text when some text was actually kept.
 		if emitted {
-			return agent.ErrStream
+			return agent.RunResult{}, agent.ErrStream
 		}
-		return agent.ErrModel
+		return agent.RunResult{}, agent.ErrModel
 	default:
-		return agent.ErrModel
+		return agent.RunResult{}, agent.ErrModel
 	}
 }

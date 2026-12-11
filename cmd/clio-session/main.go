@@ -102,7 +102,9 @@ func runNode(ctx context.Context, args []string, out io.Writer, vault func(strin
 		if err := enc.Encode(t); err != nil {
 			return err
 		}
-		if t.Status != session.Completed {
+		switch t.Status {
+		case session.Completed, session.WaitingApproval, session.ApprovalAnswered:
+		default:
 			if t.Detail != "" {
 				return errors.New(t.Detail)
 			}

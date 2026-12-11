@@ -10,9 +10,9 @@ import (
 // Mock runs the upstream loop with a deterministic text-only model.
 type Mock struct{}
 
-func (Mock) Run(ctx context.Context, history []agent.Exchange, prompt string, emit func(string) error) error {
+func (Mock) Run(ctx context.Context, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
 	model := &ai.Model{ID: "mock", Name: "Mock", Api: "mock", Provider: "mock"}
-	return runLoop(ctx, model, mockStream, history, prompt, emit)
+	return runLoop(ctx, model, mockStream, input, emit)
 }
 
 func mockStream(_ context.Context, model *ai.Model, req ai.TranscriptContext, _ *ai.SimpleStreamOptions) *ai.AssistantMessageEventStream {

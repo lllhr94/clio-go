@@ -4,12 +4,16 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 
+	"github.com/gofrs/flock"
 	"github.com/lllhr94/clio-go/internal/session"
 	_ "modernc.org/sqlite"
 )
@@ -18,6 +22,8 @@ type Store struct {
 	db      *sql.DB
 	binding databaseBinding
 	nodeID  string
+	runtime *flock.Flock
+	close   func() error
 }
 
 // NodeID selects this database's device-local credentials. The identifier
@@ -38,6 +44,41 @@ CREATE TABLE events(
 	PRIMARY KEY(session,seq), FOREIGN KEY(session,request) REFERENCES turns(session,request)
 );
 PRAGMA user_version=1;`
+
+const migrateV2 = `CREATE TABLE node_identity(singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL);
+INSERT INTO node_identity VALUES(1, lower(hex(randomblob(16))));
+PRAGMA user_version=2;`
+
+// SQLite cannot change an existing CHECK constraint. Rename the old child
+// table first, copy both tables, then drop the old child before its parent.
+const migrateV3 = `
+ALTER TABLE events RENAME TO events_v2;
+ALTER TABLE turns RENAME TO turns_v2;
+CREATE TABLE turns(
+	session TEXT NOT NULL REFERENCES sessions(id), request TEXT NOT NULL,
+	prompt TEXT NOT NULL, reply TEXT NOT NULL DEFAULT '', detail TEXT NOT NULL DEFAULT '',
+	status TEXT NOT NULL CHECK(status IN ('active','waiting_approval','approval_answered','completed','failed','interrupted','busy')),
+	start_seq INTEGER,
+	tool_progress TEXT NOT NULL DEFAULT '{}', reply_checkpoint INTEGER NOT NULL DEFAULT 0,
+	approval_id TEXT, crash_restarts INTEGER NOT NULL DEFAULT 0,
+	PRIMARY KEY(session,request), UNIQUE(session,start_seq)
+);
+CREATE UNIQUE INDEX one_open_turn ON turns(session) WHERE status IN ('active','waiting_approval','approval_answered');
+CREATE TABLE events(
+	session TEXT NOT NULL, seq INTEGER NOT NULL, request TEXT NOT NULL, kind TEXT NOT NULL, text TEXT NOT NULL,
+	PRIMARY KEY(session,seq), FOREIGN KEY(session,request) REFERENCES turns(session,request)
+);
+INSERT INTO turns(session,request,prompt,reply,detail,status,start_seq)
+	SELECT session,request,prompt,reply,detail,status,start_seq FROM turns_v2;
+INSERT INTO events SELECT session,seq,request,kind,text FROM events_v2;
+DROP TABLE events_v2;
+DROP TABLE turns_v2;
+CREATE TABLE approvals(
+	session TEXT NOT NULL, request TEXT NOT NULL, id TEXT NOT NULL, payload TEXT NOT NULL,
+	PRIMARY KEY(session,request,id), FOREIGN KEY(session,request) REFERENCES turns(session,request)
+);
+ALTER TABLE node_identity ADD COLUMN running INTEGER NOT NULL DEFAULT 0 CHECK(running IN (0,1));
+PRAGMA user_version=3;`
 
 func Open(ctx context.Context, path string) (*Store, error) {
 	if path == "" || path == ":memory:" {
@@ -87,6 +128,21 @@ func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) 
 	}
 	db.SetMaxOpenConns(1)
 	s := &Store{db: db, binding: binding}
+	s.close = sync.OnceValue(s.closeDatabase)
+	runtimeDir := filepath.Join(binding.lockDir, "runtime")
+	if err := os.MkdirAll(runtimeDir, 0o700); err != nil {
+		return nil, errors.Join(err, s.Close())
+	}
+	lease := namespaceLock(runtimeDir)
+	leads, err := tryStableLock(ctx, lease, lease.TryLock)
+	if err != nil {
+		return nil, errors.Join(err, lease.Close(), s.Close())
+	}
+	if !leads {
+		if err := lease.Close(); err != nil {
+			return nil, errors.Join(err, s.Close())
+		}
+	}
 	err = s.write(ctx, func(tx *sql.Tx) error {
 		if err := binding.check(); err != nil {
 			return err
@@ -102,12 +158,15 @@ func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) 
 			}
 			fallthrough
 		case 1:
-			if _, err := tx.ExecContext(ctx, `CREATE TABLE node_identity(singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL);
-				INSERT INTO node_identity VALUES(1, lower(hex(randomblob(16))));
-				PRAGMA user_version=2;`); err != nil {
+			if _, err := tx.ExecContext(ctx, migrateV2); err != nil {
 				return fmt.Errorf("migrate to version 2: %w", err)
 			}
+			fallthrough
 		case 2:
+			if _, err := tx.ExecContext(ctx, migrateV3); err != nil {
+				return fmt.Errorf("migrate to version 3: %w", err)
+			}
+		case 3:
 		default:
 			return fmt.Errorf("unsupported database version %d", version)
 		}
@@ -117,15 +176,32 @@ func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) 
 		if err := s.recoverActive(ctx, tx); err != nil {
 			return err
 		}
+		if leads {
+			if err := recoverWaiting(ctx, tx); err != nil {
+				return err
+			}
+		}
 		return binding.check()
 	})
 	if err != nil {
-		return nil, errors.Join(err, s.Close())
+		return nil, errors.Join(err, lease.Close(), s.Close())
+	}
+	if leads {
+		s.runtime = lease
 	}
 	return s, nil
 }
 
-func (s *Store) Close() error { return errors.Join(s.db.Close(), s.binding.lease.Close()) }
+func (s *Store) Close() error { return s.close() }
+
+func (s *Store) closeDatabase() error {
+	var err error
+	if s.runtime != nil {
+		_, err = s.db.Exec("UPDATE node_identity SET running=0")
+		err = errors.Join(err, s.runtime.Close())
+	}
+	return errors.Join(err, s.db.Close(), s.binding.lease.Close())
+}
 
 func (s *Store) write(ctx context.Context, f func(*sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -163,21 +239,48 @@ func (s *Store) Delta(ctx context.Context, c session.Command, delta string) erro
 	})
 }
 
-func finish(ctx context.Context, tx *sql.Tx, c session.Command, status session.Status, detail string) (session.Turn, error) {
-	var t session.Turn
-	err := tx.QueryRowContext(ctx, `UPDATE turns SET status=?,detail=? WHERE session=? AND request=? AND status='active'
-		RETURNING request,prompt,reply,status,detail`, status, detail, c.SessionID, c.RequestID).Scan(&t.RequestID, &t.Prompt, &t.Reply, &t.Status, &t.Detail)
-	if err != nil {
-		return t, err
+func finish(ctx context.Context, tx *sql.Tx, c session.Command, from, status session.Status, detail string) (session.Turn, error) {
+	switch status {
+	case session.Completed, session.Interrupted, session.Failed:
+	default:
+		return session.Turn{}, errors.New("invalid terminal turn status")
 	}
-	return t, appendEvent(ctx, tx, c, string(status), detail)
+	progress, err := readTools(ctx, tx, c)
+	if err != nil {
+		return session.Turn{}, err
+	}
+	uncertain := progress.InFlight
+	var toolProgress any
+	if progress.CloseUnfinished() {
+		if status == session.Completed {
+			return session.Turn{}, errors.New("cannot complete a turn with unfinished tool calls")
+		}
+		payload, err := json.Marshal(progress)
+		if err != nil {
+			return session.Turn{}, err
+		}
+		toolProgress = string(payload)
+	}
+	if uncertain {
+		detail = strings.TrimSpace(detail + " " + session.UnknownToolOutcome)
+	}
+	err = tx.QueryRowContext(ctx, `UPDATE turns SET status=?,approval_id=NULL,detail=coalesce(nullif(?,''),detail),
+		tool_progress=coalesce(?,tool_progress) WHERE session=? AND request=? AND status=? RETURNING detail`,
+		status, detail, toolProgress, c.SessionID, c.RequestID, from).Scan(&detail)
+	if err != nil {
+		return session.Turn{}, err
+	}
+	if err := appendEvent(ctx, tx, c, string(status), detail); err != nil {
+		return session.Turn{}, err
+	}
+	return result(ctx, tx, c.SessionID, c.RequestID)
 }
 
 func (s *Store) Finish(ctx context.Context, c session.Command, status session.Status, detail string) (session.Turn, error) {
 	var t session.Turn
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
-		t, err = finish(ctx, tx, c, status, detail)
+		t, err = finish(ctx, tx, c, session.Active, status, detail)
 		return err
 	})
 	return t, err

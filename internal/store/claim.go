@@ -46,7 +46,7 @@ func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 		if release != nil {
-			_, err = finish(ctx, tx, c, session.Interrupted, "")
+			_, err = finish(ctx, tx, c, session.Active, session.Interrupted, "")
 			if err := errors.Join(err, release()); err != nil {
 				return err
 			}
@@ -58,19 +58,26 @@ func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
 var errWait = errors.New("waiting for the original command")
 
 func (s *Store) Claim(ctx context.Context, c session.Command) (session.Turn, func() error, error) {
+	return s.claimOwned(ctx, c.SessionID, session.Active, func(tx *sql.Tx, tryLock func() (bool, error)) (session.Turn, error) {
+		return claim(ctx, tx, c, tryLock)
+	})
+}
+
+func (s *Store) claimOwned(ctx context.Context, id string, ownedStatus session.Status,
+	claim func(*sql.Tx, func() (bool, error)) (session.Turn, error)) (session.Turn, func() error, error) {
 	for {
 		var turn session.Turn
 		var release func() error
 		err := s.write(ctx, func(tx *sql.Tx) error {
 			var err error
-			turn, err = claim(ctx, tx, c, func() (bool, error) {
+			turn, err = claim(tx, func() (bool, error) {
 				var err error
-				release, err = s.tryLock(ctx, c.SessionID)
+				release, err = s.tryLock(ctx, id)
 				return release != nil, err
 			})
 			return err
 		})
-		if err == nil && turn.Status == session.Active {
+		if err == nil && turn.Status == ownedStatus {
 			return turn, release, nil
 		}
 		if release != nil {
@@ -102,29 +109,32 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (b
 		return t, err
 	}
 
-	var active string
-	err = tx.QueryRowContext(ctx, "SELECT request FROM turns WHERE session=? AND status='active'", c.SessionID).Scan(&active)
+	var open string
+	var status session.Status
+	err = tx.QueryRowContext(ctx, `SELECT request,status FROM turns
+		WHERE session=? AND status IN ('active','waiting_approval','approval_answered')`, c.SessionID).Scan(&open, &status)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return t, err
+	}
+	if status == session.WaitingApproval || status == session.ApprovalAnswered {
+		return rejectBusy(ctx, tx, c)
 	}
 	owned, err := tryLock()
 	if err != nil {
 		return t, err
 	}
 	if !owned {
-		if active == "" || active == c.RequestID {
+		if open == "" || open == c.RequestID {
 			return t, errWait
 		}
 		// Remember the rejection too. Retrying after the active turn ends must
 		// not silently turn the rejected command into a new model call.
-		t = session.Turn{RequestID: c.RequestID, Prompt: c.Prompt, Status: session.Busy}
-		_, err = tx.ExecContext(ctx, "INSERT INTO turns(session,request,prompt,status) VALUES(?,?,?,'busy')", c.SessionID, c.RequestID, c.Prompt)
-		return t, err
+		return rejectBusy(ctx, tx, c)
 	}
-	if active != "" {
-		stale := session.Command{SessionID: c.SessionID, RequestID: active}
-		t, err = finish(ctx, tx, stale, session.Interrupted, "")
-		if err != nil || active == c.RequestID {
+	if open != "" {
+		stale := session.Command{SessionID: c.SessionID, RequestID: open}
+		t, err = finish(ctx, tx, stale, session.Active, session.Interrupted, "")
+		if err != nil || open == c.RequestID {
 			return t, err
 		}
 	}
@@ -138,4 +148,10 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (b
 	}
 	t = session.Turn{RequestID: c.RequestID, Prompt: c.Prompt, Status: session.Active}
 	return t, appendEvent(ctx, tx, c, "started", c.Prompt)
+}
+
+func rejectBusy(ctx context.Context, tx *sql.Tx, c session.Command) (session.Turn, error) {
+	t := session.Turn{RequestID: c.RequestID, Prompt: c.Prompt, Status: session.Busy}
+	_, err := tx.ExecContext(ctx, "INSERT INTO turns(session,request,prompt,status) VALUES(?,?,?,'busy')", c.SessionID, c.RequestID, c.Prompt)
+	return t, err
 }

@@ -183,6 +183,84 @@ func TestExistingNodeMigratesToWAL(t *testing.T) {
 	}
 }
 
+func TestVersionTwoApprovalMigration(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "version-2.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if _, err := old.Exec(schema + migrateV2 + `
+		UPDATE node_identity SET id='fixture-node';
+		INSERT INTO sessions VALUES('one',4);
+		INSERT INTO turns(session,request,prompt,reply,status,start_seq) VALUES
+			('one','done','first','answer','completed',1),('one','active','second','','active',4),('one','busy','third','','busy',NULL);
+		INSERT INTO events VALUES('one',1,'done','started','first'),('one',2,'done','delta','answer'),
+			('one',3,'done','completed',''),('one',4,'active','started','second');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		db := openDB(t, path)
+		var version int
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 3 || db.NodeID() != "fixture-node" {
+			t.Fatalf("database version %d, node ID %q, error %v", version, db.NodeID(), err)
+		}
+		snap, err := db.Snapshot(ctx, "one")
+		if err != nil || snap.LastSeq != 5 || !reflect.DeepEqual(snap.Turns, []session.Turn{
+			{RequestID: "done", Prompt: "first", Reply: "answer", Status: session.Completed},
+			{RequestID: "active", Prompt: "second", Status: session.Interrupted},
+		}) {
+			t.Fatalf("migrated snapshot: %+v, %v", snap, err)
+		}
+		verifyTail(t, db, session.Snapshot{SessionID: "one"})
+		busy, err := db.Result(ctx, "one", "busy")
+		if err != nil || busy.Status != session.Busy {
+			t.Fatalf("lost busy receipt: %+v, %v", busy, err)
+		}
+		if err := db.db.QueryRowContext(ctx, "PRAGMA foreign_key_check").Scan(new(string)); !errors.Is(err, sql.ErrNoRows) {
+			t.Fatalf("foreign key check: %v", err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestVersionThreeMigrationRollsBack(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "migration.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if _, err := old.Exec(schema + migrateV2 + `
+		CREATE INDEX one_open_turn ON turns(session);
+		INSERT INTO sessions VALUES('one',1);
+		INSERT INTO turns(session,request,prompt,status,start_seq) VALUES('one','r','keep','active',1);
+		INSERT INTO events VALUES('one',1,'r','started','keep');`); err != nil {
+		t.Fatal(err)
+	}
+	if db, err := Open(t.Context(), path); err == nil {
+		db.Close()
+		t.Fatal("migration over a conflicting index succeeded")
+	}
+	var version, renamed int
+	var event string
+	if err := old.QueryRow("PRAGMA user_version").Scan(&version); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.QueryRow("SELECT count(*) FROM sqlite_schema WHERE name IN ('turns_v2','events_v2')").Scan(&renamed); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.QueryRow("SELECT text FROM events").Scan(&event); err != nil || version != 2 || renamed != 0 || event != "keep" {
+		t.Fatalf("migration partially committed: %d, %d, %q, %v", version, renamed, event, err)
+	}
+}
+
 func TestCorruptBtreePreserved(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "btree.db")
 	db, err := Open(t.Context(), path)
