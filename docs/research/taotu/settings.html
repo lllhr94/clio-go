@@ -1,0 +1,757 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 浅色设置首页</title>
+<style>
+  :root {
+    /* 陶土（Taotu）· 浅色用途变量（与 light.html 保持一致，零外部依赖） */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    /* 背景与表面 */
+    --bg-canvas: #F9F7F1;
+    --surface-elevated: #FFFEFB;
+    --surface-glass: rgba(255, 254, 251, 0.72);
+    --surface-sunk: #F1EEE5;
+    --surface-sunk-deep: #E8E4D8;
+
+    /* 边框与发丝线 */
+    --border-hairline: #E4DFD4;
+    --border-subtle: rgba(28, 26, 23, 0.065);
+    --border-strong: #D0C9BC;
+
+    /* 文字与墨阶 */
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    /* 陶土强调色与焦点 */
+    --accent-mark: #DE7040;
+    --accent-text: #B44A22;
+    --focus-ring: #1C1A17;
+
+    /* 字体栈（界面一律系统黑体，零网络请求） */
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
+    --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 高度完全由内容自然决定；在画框内水平居中 */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 16px;
+    background:
+      radial-gradient(ellipse 72% 46% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  /* 暖沙钛铝机身边框（沿用 light.html） */
+  .device-shell {
+    padding: 6px;
+    border-radius: 58px;
+    background: linear-gradient(180deg, #DBD5C9 0%, #C7C0B2 100%);
+    box-shadow:
+      0 26px 60px rgba(28, 26, 23, 0.13),
+      0 6px 18px rgba(28, 26, 23, 0.06),
+      inset 0 1px 0 rgba(255, 254, 251, 0.82);
+    flex: none;
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    background: var(--bg-canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
+  }
+
+  /* 状态栏与灵动岛（沿用 light.html） */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 16px 26px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-prose);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 20px;
+    background: #121110;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  }
+
+  .dynamic-island::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 35%, #2B3345 0%, #13161E 65%, #07080B 100%);
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.06);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-prose);
+  }
+
+  /* 顶部两段式渐隐滚动缘（无不透明整条顶栏，只淡出不模糊） */
+  .top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 118px;
+    background: linear-gradient(
+      to bottom,
+      rgba(249, 247, 241, 0.94) 0px,
+      rgba(249, 247, 241, 0.86) 56px,
+      rgba(249, 247, 241, 0.52) 82px,
+      rgba(249, 247, 241, 0.14) 104px,
+      rgba(249, 247, 241, 0) 118px
+    );
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  /* Liquid Glass 悬浮材质模拟（沿用 light.html） */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  /* 悬浮顶栏：左返回圆钮 + 居中标题「设置」+ 右侧等宽占位 */
+  .top-bar {
+    position: absolute;
+    top: 58px;
+    left: 16px;
+    right: 16px;
+    height: var(--size-control-float);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .nav-circle {
+    width: var(--size-control-float);
+    height: var(--size-control-float);
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-ui);
+    flex: none;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+  }
+
+  .nav-circle svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
+  }
+
+  .nav-circle:active {
+    transform: scale(0.95);
+    background: var(--surface-sunk);
+  }
+
+  .nav-circle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .nav-title {
+    font-family: var(--font-sans);
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-prose);
+    letter-spacing: 0.01em;
+    line-height: 1;
+    user-select: none;
+  }
+
+  .nav-spacer {
+    width: var(--size-control-float);
+    height: var(--size-control-float);
+    flex: none;
+  }
+
+  /* 页面滚动主体：顶栏下留 16px，卡片距屏缘 16px，分组之间 28px */
+  .scroll-body {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 120px 16px 40px;
+    display: flex;
+    flex-direction: column;
+    gap: 28px;
+    scrollbar-width: none;
+  }
+
+  .scroll-body::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 素瓷卡片通用底座（圆角 24px） */
+  .porcelain-card {
+    background: var(--surface-elevated);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--border-hairline);
+    box-shadow:
+      0 6px 20px rgba(28, 26, 23, 0.042),
+      0 1px 2.5px rgba(28, 26, 23, 0.022),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    overflow: hidden;
+  }
+
+  /* 顶部「我的资料」卡 */
+  .profile-entry {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 16px;
+    text-decoration: none;
+    color: inherit;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .profile-entry:hover {
+    background: rgba(241, 238, 229, 0.42);
+  }
+
+  .profile-entry:active {
+    background: var(--surface-sunk);
+  }
+
+  .profile-entry:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .profile-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .profile-meta {
+    flex: 1;
+    min-width: 0;
+    text-align: left;
+  }
+
+  .profile-name {
+    font-size: 16px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text-prose);
+    letter-spacing: 0.005em;
+  }
+
+  .profile-about {
+    margin-top: 4px;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 分组容器与分组标题（距卡片 8px，左缩进 16px 对齐卡内文字） */
+  .settings-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .group-title {
+    padding: 0 16px 8px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-muted);
+    text-align: left;
+  }
+
+  /* 设置项行：行高 52px，左右内边距 16px，发丝线从文字左缘开始 */
+  .setting-item {
+    position: relative;
+    min-height: 52px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    border: none;
+    background: transparent;
+    text-decoration: none;
+    color: inherit;
+    font-family: var(--font-sans);
+    text-align: left;
+    cursor: pointer;
+    transition: background-color 140ms ease;
+  }
+
+  .setting-item:hover {
+    background: rgba(241, 238, 229, 0.42);
+  }
+
+  .setting-item:active {
+    background: var(--surface-sunk);
+  }
+
+  .setting-item:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .setting-item + .setting-item::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: calc(16px + var(--size-icon-inline) + 12px);
+    right: 16px;
+    height: 0.5px;
+    background: var(--border-hairline);
+  }
+
+  .item-icon {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    flex: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+  }
+
+  .item-icon svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
+  }
+
+  .item-label {
+    flex: 1;
+    min-width: 0;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-ui);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .item-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+  }
+
+  .item-value {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .item-chevron {
+    color: var(--text-muted);
+    opacity: 0.72;
+    display: inline-flex;
+    align-items: center;
+    flex: none;
+  }
+
+  .item-chevron svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+  }
+
+  /* 底部横条（沿用 light.html） */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: var(--r-pill);
+    background: rgba(28, 26, 23, 0.22);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-circle,
+    .profile-entry,
+    .setting-item {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="device-shell">
+    <main class="screen" aria-label="Clio 陶土主题 浅色设置首页">
+
+      <!-- 状态栏与灵动岛 -->
+      <header class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9"/>
+            <rect x="4.8" y="5.2" width="2.8" height="6.3" rx="0.9"/>
+            <rect x="9.1" y="2.8" width="2.8" height="8.7" rx="0.9"/>
+            <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+            <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.36" stroke-width="1.1"/>
+            <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+            <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+          </svg>
+        </div>
+      </header>
+
+      <div class="top-fade"></div>
+
+      <!-- 悬浮顶栏：左返回圆钮 + 居中标题「设置」+ 右侧留空 -->
+      <nav class="top-bar" aria-label="顶栏">
+        <button type="button" class="glass nav-circle" aria-label="返回会话">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </button>
+        <h1 class="nav-title">设置</h1>
+        <span class="nav-spacer" aria-hidden="true"></span>
+      </nav>
+
+      <!-- 主设置流 -->
+      <div class="scroll-body">
+
+        <!-- 顶部「我的资料」素瓷卡片 -->
+        <section class="porcelain-card" aria-label="我的资料">
+          <a href="profile.html" class="profile-entry">
+            <span class="profile-avatar" aria-hidden="true">
+              <svg width="56" height="56" viewBox="0 0 28 28" fill="none">
+                <defs>
+                  <clipPath id="user-clip-s">
+                    <circle cx="14" cy="14" r="14"/>
+                  </clipPath>
+                </defs>
+                <g clip-path="url(#user-clip-s)">
+                  <circle cx="14" cy="14" r="14" fill="#E6E0D3"/>
+                  <circle cx="14" cy="10.8" r="4.0" fill="#676158"/>
+                  <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#676158"/>
+                </g>
+                <circle cx="14" cy="14" r="13.5" stroke="#1C1A17" stroke-opacity="0.06"/>
+              </svg>
+            </span>
+            <div class="profile-meta">
+              <div class="profile-name">lllhr94</div>
+              <div class="profile-about">平时用 Go 写工具软件，在意中文排版和本地优先的使用体验…</div>
+            </div>
+            <span class="item-chevron" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </span>
+          </a>
+        </section>
+
+        <!-- 第一组：外观与阅读 -->
+        <section class="settings-group" aria-label="外观与阅读">
+          <h2 class="group-title">外观与阅读</h2>
+          <div class="porcelain-card">
+            <!-- 主题 -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="13.5" cy="6.5" r="0.7" fill="currentColor"/>
+                  <circle cx="17.5" cy="10.5" r="0.7" fill="currentColor"/>
+                  <circle cx="8.5" cy="7.5" r="0.7" fill="currentColor"/>
+                  <circle cx="6.5" cy="12.5" r="0.7" fill="currentColor"/>
+                  <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2Z"/>
+                </svg>
+              </span>
+              <span class="item-label">主题</span>
+              <span class="item-right">
+                <span class="item-value">陶土</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+
+            <!-- 颜色模式 -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4"/>
+                  <path d="M12 2v2"/>
+                  <path d="M12 20v2"/>
+                  <path d="m4.9 4.9 1.4 1.4"/>
+                  <path d="m17.7 17.7 1.4 1.4"/>
+                  <path d="M2 12h2"/>
+                  <path d="M20 12h2"/>
+                  <path d="m6.3 17.7-1.4 1.4"/>
+                  <path d="m19.1 4.9-1.4 1.4"/>
+                </svg>
+              </span>
+              <span class="item-label">颜色模式</span>
+              <span class="item-right">
+                <span class="item-value">跟随系统</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+
+            <!-- 阅读 -->
+            <a href="reading.html" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M12 7v14"/>
+                  <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>
+                </svg>
+              </span>
+              <span class="item-label">阅读</span>
+              <span class="item-right">
+                <span class="item-value">15.5 pt · 1.65 倍</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </a>
+
+            <!-- 字体（正文字体与代码字体可单独换，DESIGN 第 10 节第 1 条） -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 7 4 4 20 4 20 7"/>
+                  <line x1="9" y1="20" x2="15" y2="20"/>
+                  <line x1="12" y1="4" x2="12" y2="20"/>
+                </svg>
+              </span>
+              <span class="item-label">字体</span>
+              <span class="item-right">
+                <span class="item-value">思源宋体</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+
+            <!-- 动效 -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
+                  <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
+                  <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
+                </svg>
+              </span>
+              <span class="item-label">动效</span>
+              <span class="item-right">
+                <span class="item-value">安静</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 第二组：常规与连接 -->
+        <section class="settings-group" aria-label="常规与连接">
+          <h2 class="group-title">常规与连接</h2>
+          <div class="porcelain-card">
+            <!-- 打开 App 时 -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
+                </svg>
+              </span>
+              <span class="item-label">打开 App 时</span>
+              <span class="item-right">
+                <span class="item-value">看情况</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+
+            <!-- 模型服务 -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"/>
+                  <polyline points="2 12 12 17 22 12"/>
+                  <polyline points="2 17 12 22 22 17"/>
+                </svg>
+              </span>
+              <span class="item-label">模型服务</span>
+              <span class="item-right">
+                <span class="item-value">已接入 2 个</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+
+            <!-- 节点与设备 -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/>
+                  <path d="M10 19v-3.96 3.15"/>
+                  <path d="M7 19h5"/>
+                  <rect width="6" height="10" x="16" y="12" rx="2"/>
+                </svg>
+              </span>
+              <span class="item-label">节点与设备</span>
+              <span class="item-right">
+                <span class="item-value">本机 · 2 台远端</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+        <!-- 第三组：关于 -->
+        <section class="settings-group" aria-label="关于">
+          <div class="porcelain-card">
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="9"/>
+                  <line x1="12" y1="16" x2="12" y2="12"/>
+                  <line x1="12" y1="8" x2="12.01" y2="8"/>
+                </svg>
+              </span>
+              <span class="item-label">关于</span>
+              <span class="item-right">
+                <span class="item-value">Clio v0.4</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
+          </div>
+        </section>
+
+      </div>
+
+      <div class="home-indicator"></div>
+    </main>
+  </div>
+</body>
+</html>

@@ -28,7 +28,19 @@
     --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
 
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
   }
 
   * {
@@ -46,7 +58,7 @@
     color: var(--text-ui);
   }
 
-  /* 高度由内容决定，不使用 vh/vw；在 728px 宽画框内居中 */
+  /* 高度完全由内容自然决定；在 728px 宽画框内水平居中 */
   body {
     display: flex;
     justify-content: center;
@@ -153,7 +165,7 @@
     top: 58px;
     left: 16px;
     right: 16px;
-    height: 46px;
+    height: var(--size-control-float);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -161,14 +173,20 @@
   }
 
   .nav-circle {
-    width: 46px;
-    height: 46px;
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     display: flex;
     align-items: center;
     justify-content: center;
     color: var(--text-ui);
     flex: none;
+  }
+
+  .nav-circle svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
   }
 
   /* 正中两行问候（无任何标记图形、无 Emoji，其余全空） */
@@ -208,7 +226,7 @@
     left: 16px;
     right: 16px;
     bottom: 43px;
-    height: 52px;
+    height: calc(var(--size-control-inline) + 16px);
     border-radius: var(--r-pill);
     padding: 0 8px;
     display: flex;
@@ -218,8 +236,8 @@
   }
 
   .composer-plus {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -229,9 +247,16 @@
     flex: none;
   }
 
+  .composer-plus svg,
+  .composer-send-disabled svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
+  }
+
   .composer-placeholder {
     flex: 1;
-    font-size: 16.5px;
+    font-size: 17px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -240,8 +265,8 @@
   }
 
   .composer-send-disabled {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-disabled-bg);
     color: var(--action-disabled-fg);
@@ -297,7 +322,7 @@
       <!-- 顶部悬浮玻璃圆钮：左菜单 + 右设置（中间留空） -->
       <nav class="top-bar" aria-label="顶栏">
         <div class="glass nav-circle" aria-label="菜单">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <line x1="4" y1="7" x2="20" y2="7"/>
             <line x1="4" y1="12" x2="20" y2="12"/>
             <line x1="4" y1="17" x2="14" y2="17"/>
@@ -305,7 +330,7 @@
         </div>
 
         <div class="glass nav-circle" aria-label="设置">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
           </svg>
@@ -321,14 +346,14 @@
       <!-- 底部单行磨砂玻璃输入胶囊（空态无麦克风） -->
       <footer class="glass composer-pill" aria-label="输入栏">
         <div class="composer-plus" aria-label="添加">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
         </div>
         <span class="composer-placeholder">说点什么…</span>
         <div class="composer-send-disabled" aria-label="发送（不可用）">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
             <line x1="12" y1="19" x2="12" y2="5"/>
             <polyline points="6 11 12 5 18 11"/>
           </svg>

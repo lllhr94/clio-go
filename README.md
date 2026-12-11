@@ -39,6 +39,7 @@ go run . -rhythm pause -rhythm-seed 14  # 停顿：正常出字，表格中间�
 - [Pi](https://github.com/earendil-works/pi)（MIT）：本项目参考了它的设计。
 - [sky-valley/pi](https://github.com/sky-valley/pi)（MIT）提供会话引擎的模型流接口和 agent 循环，也用于审批暂停探针。
 - Windows 凭据管理器与 iOS 钥匙串分别由 [wincred](https://github.com/danieljoos/wincred) 和 [go-keychain](https://github.com/keybase/go-keychain) 接入，两者均采用 MIT 许可。
+- 设计研究稿中「Clio」斜体字标候选对比页（`docs/research/taotu/wordmark.html`）使用了 **EB Garamond**、**Libre Caslon Text**、**Crimson Pro** 与 **Source Serif 4** 四款开源衬线斜体（均采用 **SIL OFL 1.1** 许可，仅以 `fontTools` 导出的内联 SVG 字形展示，仓库不含字体文件）。
 
 ## 许可证
 

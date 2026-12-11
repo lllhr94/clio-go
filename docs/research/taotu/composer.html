@@ -41,8 +41,19 @@
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
     --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
 
-    --r-card-input: 28px;
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
   }
 
   * {
@@ -60,7 +71,7 @@
     color: var(--text-ui);
   }
 
-  /* 严格 728px 宽框居中（696px 主体 + 左右各 16px），绝不使用 vh/vw */
+  /* 严格 728px 宽框居中（696px 主体 + 左右各 16px），高度由内容自然决定 */
   body {
     display: flex;
     justify-content: center;
@@ -88,15 +99,16 @@
   }
 
   .sheet-title {
-    font-family: var(--font-serif);
-    font-size: 18px;
-    font-weight: 700;
+    font-family: var(--font-sans);
+    font-size: 17px;
+    font-weight: 600;
     color: var(--text-prose);
     letter-spacing: 0.01em;
   }
 
   .sheet-sub {
-    font-size: 11.8px;
+    font-size: 13px;
+    font-weight: 400;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
   }
@@ -111,7 +123,7 @@
   .cell {
     display: flex;
     flex-direction: column;
-    gap: 7px;
+    gap: 8px;
   }
 
   .cell-meta {
@@ -122,8 +134,8 @@
   }
 
   .cell-label {
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 14px;
+    font-weight: 500;
     color: var(--text-prose);
     display: inline-flex;
     align-items: center;
@@ -132,22 +144,23 @@
 
   .cell-num {
     font-family: var(--font-mono);
-    font-size: 11px;
-    font-weight: 600;
+    font-size: 12.5px;
+    font-weight: 500;
     color: var(--accent-text);
     font-variant-numeric: tabular-nums;
   }
 
   .cell-tag {
-    font-size: 11.2px;
+    font-size: 12px;
+    font-weight: 400;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
 
-  /* 手机底部切片外框（340px 宽，内屏 332px 宽） */
+  /* 手机底部切片外框（340px 宽，内屏 332px 宽，按比例承接屏幕大圆角） */
   .slice-shell {
     padding: 4px;
-    border-radius: 36px;
+    border-radius: 48px;
     background: linear-gradient(180deg, #DBD5C9 0%, #C7C0B2 100%);
     box-shadow:
       0 14px 32px rgba(28, 26, 23, 0.09),
@@ -159,7 +172,7 @@
     width: 332px;
     position: relative;
     overflow: hidden;
-    border-radius: 32px;
+    border-radius: 44px;
     background: var(--bg-canvas);
     box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
   }
@@ -180,29 +193,29 @@
 
   .bg-prose {
     font-family: var(--font-serif);
-    font-size: 14.5px;
-    line-height: 1.60;
+    font-size: 15.5px;
+    line-height: 1.65;
     color: var(--text-prose);
     text-align: left;
-    margin-bottom: 9px;
+    margin-bottom: 10px;
   }
 
   .bg-table {
     width: 100%;
     border-collapse: collapse;
-    font-size: 12px;
-    line-height: 1.32;
+    font-size: 14px;
+    line-height: 1.35;
     border-top: 0.75px solid var(--border-strong);
     border-bottom: 0.75px solid var(--border-strong);
-    margin-bottom: 9px;
+    margin-bottom: 10px;
   }
 
   .bg-table th {
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-muted);
     text-align: left;
-    padding: 4.5px 0;
+    padding: 5px 0;
     border-bottom: 0.5px solid var(--border-hairline);
   }
 
@@ -220,34 +233,35 @@
   .bg-code {
     background: var(--surface-sunk);
     border: 0.5px solid var(--border-hairline);
-    border-radius: 11px;
+    border-radius: var(--r-inner);
     overflow: hidden;
-    margin-bottom: 9px;
+    margin-bottom: 10px;
   }
 
   .bg-code-head {
-    height: 21px;
-    padding: 0 10px;
+    height: var(--size-control-chip);
+    padding: 0 12px;
     background: var(--surface-sunk-deep);
     border-bottom: 0.5px solid var(--border-hairline);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 10.5px;
+    font-size: 12px;
     color: var(--text-muted);
   }
 
   .bg-code-file {
     font-family: var(--font-mono);
+    font-size: 12.5px;
     color: var(--text-secondary);
     font-weight: 500;
   }
 
   .bg-code-body {
-    padding: 6px 10px;
+    padding: 7px 12px;
     font-family: var(--font-mono);
-    font-size: 11px;
-    line-height: 1.46;
+    font-size: 12.5px;
+    line-height: 1.48;
     color: var(--text-ui);
     white-space: pre;
   }
@@ -266,11 +280,11 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 22px;
-    padding: 0 9px;
+    height: var(--size-control-chip);
+    padding: 0 11px;
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -289,7 +303,7 @@
     display: flex;
     justify-content: flex-end;
     align-items: flex-start;
-    gap: 7px;
+    gap: 8px;
     margin-top: 8px;
     margin-bottom: 12px;
   }
@@ -297,17 +311,18 @@
   .user-bubble {
     background: var(--surface-sunk);
     color: var(--text-ui);
-    border-radius: 17px;
-    padding: 7.5px 12px;
-    font-size: 13.2px;
-    line-height: 1.44;
+    border-radius: var(--r-bubble);
+    padding: 9px 14px;
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.45;
     text-align: left;
     max-width: 236px;
   }
 
   .user-avatar {
-    width: 24px;
-    height: 24px;
+    width: 28px;
+    height: 28px;
     border-radius: var(--r-pill);
     overflow: hidden;
     flex: none;
@@ -317,12 +332,12 @@
   .assistant-byline {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: 8px;
     margin-bottom: 6px;
   }
 
   .byline-name {
-    font-size: 12.6px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--text-prose);
   }
@@ -343,7 +358,8 @@
   }
 
   .working-label {
-    font-size: 12.2px;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
@@ -352,7 +368,7 @@
 
   .inline-file {
     font-family: var(--font-mono);
-    font-size: 11.4px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--text-prose);
   }
@@ -388,7 +404,7 @@
     left: 16px;
     right: 16px;
     bottom: 43px;
-    height: 52px;
+    height: calc(var(--size-control-inline) + 16px);
     border-radius: var(--r-pill);
     padding: 0 8px;
     display: flex;
@@ -397,13 +413,13 @@
     z-index: 20;
   }
 
-  /* 形态 B：多行大圆角玻璃卡片（圆角 28px，向上长高，静息底边 43px） */
+  /* 形态 B：多行大圆角玻璃卡片（圆角 28px，与卡内 36px 圆钮同心：18 + 10 = 28，向上长高，静息底边 43px） */
   .composer-card {
     position: absolute;
     left: 16px;
     right: 16px;
     bottom: 43px;
-    border-radius: var(--r-card-input);
+    border-radius: 28px;
     display: flex;
     flex-direction: column;
     z-index: 20;
@@ -459,8 +475,8 @@
   }
 
   .btn-expand {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -470,10 +486,10 @@
     flex: none;
   }
 
-  /* 内部圆形按钮 */
+  /* 内部圆形按钮（容器内嵌档 36px，图标 18px） */
   .btn-plus {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -484,8 +500,8 @@
   }
 
   .btn-send-disabled {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-disabled-bg);
     color: var(--action-disabled-fg);
@@ -496,8 +512,8 @@
   }
 
   .btn-send-primary {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-primary-bg);
     color: var(--action-primary-fg);
@@ -506,6 +522,15 @@
     justify-content: center;
     flex: none;
     box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
+  }
+
+  .btn-expand svg,
+  .btn-plus svg,
+  .btn-send-disabled svg,
+  .btn-send-primary svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
   }
 
   .stop-square {
@@ -518,7 +543,7 @@
   /* 单行胶囊文字：占位与 17px 大字号 */
   .pill-placeholder {
     flex: 1;
-    font-size: 16.5px;
+    font-size: 17px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -556,7 +581,7 @@
     right: 0;
     bottom: 0;
     height: 230px;
-    border-radius: 24px 24px 0 0;
+    border-radius: var(--r-card) var(--r-card) 0 0;
     background: rgba(235, 232, 224, 0.94);
     border-top: 0.5px solid rgba(255, 255, 255, 0.85);
     box-shadow: 0 -4px 16px rgba(28, 26, 23, 0.05);
@@ -573,7 +598,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-secondary);
   }
 
@@ -596,7 +621,7 @@
     border-radius: 7px;
     background: #FFFEFB;
     color: var(--text-ui);
-    font-size: 14.5px;
+    font-size: 16px;
     font-weight: 400;
     display: flex;
     align-items: center;
@@ -643,16 +668,16 @@
     pointer-events: none;
   }
 
-  /* 底部三行核心规则说明 */
+  /* 底部核心规则说明 */
   .sheet-foot {
-    margin-top: 14px;
-    padding-top: 10px;
+    margin-top: 16px;
+    padding-top: 12px;
     border-top: 0.75px solid var(--border-strong);
     display: grid;
     grid-template-columns: 1fr 1fr;
-    gap: 6px 20px;
-    font-size: 11.4px;
-    line-height: 1.48;
+    gap: 8px 20px;
+    font-size: 12px;
+    line-height: 1.5;
     color: var(--text-secondary);
   }
 
@@ -700,14 +725,14 @@
 
             <div class="glass-composer composer-pill">
               <div class="btn-plus" aria-label="添加">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"/>
                   <line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
               </div>
               <span class="pill-placeholder">给知白发消息…</span>
               <div class="btn-send-disabled" aria-label="发送（不可用）">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5"/>
                   <polyline points="6 11 12 5 18 11"/>
                 </svg>
@@ -746,14 +771,14 @@
 
             <div class="glass-composer composer-pill">
               <div class="btn-plus" aria-label="添加">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"/>
                   <line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
               </div>
               <span class="pill-text-lg">核对深色字阶对比度<span class="caret"></span></span>
               <div class="btn-send-primary" aria-label="发送">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5"/>
                   <polyline points="6 11 12 5 18 11"/>
                 </svg>
@@ -797,13 +822,13 @@
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
                 </div>
                 <div class="btn-send-primary" aria-label="发送">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="19" x2="12" y2="5"/>
                     <polyline points="6 11 12 5 18 11"/>
                   </svg>
@@ -851,7 +876,7 @@
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
@@ -859,7 +884,7 @@
                 <div class="card-controls-right">
                   <!-- 超过 5 行时出现：紧挨发送键左侧 -->
                   <div class="btn-expand" aria-label="全屏展开编辑">
-                    <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="15 3 21 3 21 9"/>
                       <polyline points="9 21 3 21 3 15"/>
                       <line x1="21" y1="3" x2="14" y2="10"/>
@@ -867,7 +892,7 @@
                     </svg>
                   </div>
                   <div class="btn-send-primary" aria-label="发送">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                       <line x1="12" y1="19" x2="12" y2="5"/>
                       <polyline points="6 11 12 5 18 11"/>
                     </svg>
@@ -923,14 +948,14 @@
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
                 </div>
                 <div class="card-controls-right">
                   <div class="btn-expand" aria-label="全屏展开编辑">
-                    <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="15 3 21 3 21 9"/>
                       <polyline points="9 21 3 21 3 15"/>
                       <line x1="21" y1="3" x2="14" y2="10"/>
@@ -938,7 +963,7 @@
                     </svg>
                   </div>
                   <div class="btn-send-primary" aria-label="发送">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                       <line x1="12" y1="19" x2="12" y2="5"/>
                       <polyline points="6 11 12 5 18 11"/>
                     </svg>
@@ -997,7 +1022,7 @@
               <div class="user-row">
                 <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
                 <span class="user-avatar" aria-hidden="true">
-                  <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+                  <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
                     <circle cx="14" cy="14" r="14" fill="#E6E0D3"/>
                     <circle cx="14" cy="10.8" r="4.0" fill="#676158"/>
                     <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#676158"/>
@@ -1007,7 +1032,7 @@
 
               <!-- 助手署名行 -->
               <div class="assistant-byline">
-                <svg width="19" height="19" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                <svg width="28" height="28" viewBox="0 0 32 32" fill="none" aria-hidden="true">
                   <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
                   <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
                   <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
@@ -1098,7 +1123,7 @@
             <!-- 干活空态：单行胶囊 + 陶土墨色实心停止键（无审批卡时为全屏唯一实心主钮） -->
             <div class="glass-composer composer-pill">
               <div class="btn-plus" aria-label="添加">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"/>
                   <line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>

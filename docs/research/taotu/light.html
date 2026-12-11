@@ -49,12 +49,19 @@
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
     --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
 
-    /* 圆角阶梯 */
-    --r-btn: 9px;
-    --r-code: 12px;
-    --r-card: 16px;
-    --r-bubble: 18px;
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
   }
 
   * {
@@ -72,7 +79,7 @@
     color: var(--text-ui);
   }
 
-  /* 高度完全由内容决定，绝不使用 vh/vw；在 728px 宽画框内居中 */
+  /* 高度完全由内容自然决定；在 728px 宽画框内水平居中 */
   body {
     display: flex;
     justify-content: center;
@@ -193,13 +200,13 @@
       0 0 0 0.5px rgba(208, 201, 188, 0.52);
   }
 
-  /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（高 46px） */
+  /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（浮层独立档 46px） */
   .top-bar {
     position: absolute;
     top: 58px;
     left: 16px;
     right: 16px;
-    height: 46px;
+    height: var(--size-control-float);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -207,8 +214,8 @@
   }
 
   .nav-circle {
-    width: 46px;
-    height: 46px;
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     display: flex;
     align-items: center;
@@ -217,8 +224,14 @@
     flex: none;
   }
 
+  .nav-circle svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
+  }
+
   .assistant-capsule {
-    height: 46px;
+    height: var(--size-control-float);
     padding: 0 16px 0 3px;
     border-radius: var(--r-pill);
     display: inline-flex;
@@ -227,12 +240,18 @@
   }
 
   .capsule-avatar {
-    width: 40px;
-    height: 40px;
+    width: calc(var(--size-control-float) - 6px);
+    height: calc(var(--size-control-float) - 6px);
     border-radius: var(--r-pill);
     overflow: hidden;
     flex: none;
     display: inline-flex;
+  }
+
+  .capsule-avatar svg {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 
   .assistant-name {
@@ -243,14 +262,22 @@
     line-height: 1;
   }
 
-  /* 会话纸面流（正文栏左右各 20px，共 362px 宽；内容直通底缘） */
+  /* 会话纸面流（正文栏左右各 20px，共 362px 宽；顶栏下留 16px，内容直通底缘） */
   .thread {
     position: absolute;
     inset: 0;
-    padding: 112px 20px 108px;
+    padding: 120px 20px 108px;
     display: flex;
     flex-direction: column;
+    justify-content: flex-end; /* 贴住落笔处，内容多时向上滚到顶栏下面 */
     overflow: hidden;
+    /* 顶部滚动边缘：只淡出不模糊（DESIGN 6.3） */
+    -webkit-mask-image: linear-gradient(to bottom, transparent 64px, #000 124px);
+    mask-image: linear-gradient(to bottom, transparent 64px, #000 124px);
+  }
+
+  .thread > * {
+    flex-shrink: 0;
   }
 
   .nw {
@@ -267,23 +294,23 @@
   }
 
   .user-row.second {
-    margin-bottom: 11px;
+    margin-bottom: 12px;
   }
 
   .user-bubble {
-    max-width: 210px;
+    max-width: 252px;
     background: var(--surface-sunk);
     color: var(--text-ui);
     border-radius: var(--r-bubble);
-    padding: 8px 13px;
-    font-size: 14px;
+    padding: 9px 14px;
+    font-size: 16px;
     font-weight: 400;
-    line-height: 1.44;
+    line-height: 1.45;
     text-align: left;
   }
 
   .user-row.second .user-bubble {
-    max-width: 266px;
+    max-width: 240px;
   }
 
   .user-avatar {
@@ -301,7 +328,7 @@
     align-items: center;
     gap: 8px;
     align-self: flex-start;
-    margin-bottom: 5px;
+    margin-bottom: 6px;
   }
 
   .byline-avatar {
@@ -327,8 +354,8 @@
     gap: 6px;
     align-self: flex-start;
     margin-bottom: 6px;
-    font-size: 12.2px;
-    font-weight: 500;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--text-secondary);
     line-height: 1.35;
   }
@@ -337,6 +364,13 @@
     color: var(--text-muted);
     display: inline-flex;
     align-items: center;
+  }
+
+  .trace-icon svg,
+  .trace-chevron {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .trace-chevron {
@@ -349,7 +383,7 @@
     font-family: var(--font-serif);
     font-size: 15.5px;
     font-weight: 400;
-    line-height: 1.62;
+    line-height: 1.65;
     color: var(--text-prose);
     text-align: left;
     margin-bottom: 10px;
@@ -362,14 +396,14 @@
     border-collapse: collapse;
     margin-bottom: 10px;
     font-family: var(--font-sans);
-    font-size: 12.5px;
-    line-height: 1.32;
+    font-size: 14px;
+    line-height: 1.35;
     border-top: 0.75px solid var(--border-strong);
     border-bottom: 0.75px solid var(--border-strong);
   }
 
   .spec-table th {
-    font-size: 11.4px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-muted);
     text-align: left;
@@ -391,12 +425,12 @@
   .spec-table td.num {
     text-align: right;
     font-variant-numeric: tabular-nums;
-    width: 64px;
+    width: 68px;
   }
 
   .spec-table th.new-col,
   .spec-table td.new-val {
-    width: 58px;
+    width: 64px;
   }
 
   .spec-table th.arrow-col,
@@ -405,7 +439,7 @@
     padding-left: 6px;
     text-align: center;
     color: var(--border-strong);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .spec-table td.param {
@@ -422,39 +456,39 @@
     font-weight: 600;
   }
 
-  /* 温润陶石代码块 */
+  /* 温润陶石代码块（卡内小块圆角 14px） */
   .code-frame {
     background: var(--surface-sunk);
-    border-radius: var(--r-code);
+    border-radius: var(--r-inner);
     border: 0.5px solid var(--border-hairline);
     overflow: hidden;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 
   .code-head {
-    height: 23px;
+    height: var(--size-control-chip);
     padding: 0 12px;
     background: var(--surface-sunk-deep);
     border-bottom: 0.5px solid var(--border-hairline);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
   }
 
   .code-file {
     font-family: var(--font-mono);
-    font-size: 10.8px;
+    font-size: 12.5px;
     color: var(--text-secondary);
     font-weight: 500;
   }
 
   .code-body {
-    padding: 6.5px 12px;
+    padding: 7px 12px;
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    line-height: 1.46;
+    font-size: 12.5px;
+    line-height: 1.48;
     color: var(--text-ui);
   }
 
@@ -482,7 +516,7 @@
   .citations {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     flex-wrap: wrap;
     margin-bottom: 8px;
   }
@@ -491,11 +525,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 22px;
-    padding: 0 10px;
+    height: var(--size-control-chip);
+    padding: 0 11px;
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
-    font-size: 11.4px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -515,8 +549,14 @@
     align-items: center;
     gap: 18px;
     padding-left: 2px;
-    margin-bottom: 15px;
+    margin-bottom: 16px;
     color: var(--text-muted);
+  }
+
+  .actions svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   /* 粒子球工作状态行（120 点陶土橘粒子球 + 事实状态） */
@@ -524,7 +564,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 9px;
+    margin-bottom: 10px;
   }
 
   .particle-orb {
@@ -536,7 +576,8 @@
   }
 
   .working-label {
-    font-size: 12.5px;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
@@ -546,7 +587,7 @@
 
   .inline-file {
     font-family: var(--font-mono);
-    font-size: 11.8px;
+    font-size: 12.5px;
     color: var(--text-prose);
     font-weight: 500;
   }
@@ -556,7 +597,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 上下双区素瓷审批卡（全屏唯一实心主按钮归属「批准」） */
+  /* 上下双区素瓷审批卡（圆角 24px，全圆角按钮，全屏唯一实心主按钮归属「批准」） */
   .approval-card {
     background: var(--surface-elevated);
     border-radius: var(--r-card);
@@ -569,7 +610,7 @@
   }
 
   .approval-top {
-    padding: 9.5px 13px 8.5px;
+    padding: 14px 16px 12px;
   }
 
   .approval-head {
@@ -577,13 +618,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 3.5px;
+    margin-bottom: 4px;
   }
 
   .approval-title-wrap {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
   }
 
@@ -593,36 +634,44 @@
     flex: none;
   }
 
+  .approval-icon svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
+  }
+
   .approval-title {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 500;
     color: var(--text-prose);
     white-space: nowrap;
   }
 
   .approval-title code {
     font-family: var(--font-mono);
-    font-size: 12.2px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--accent-text);
   }
 
   .approval-meta {
-    font-size: 11.4px;
+    font-size: 13px;
+    font-weight: 400;
     color: var(--text-muted);
     white-space: nowrap;
   }
 
   .approval-desc {
-    font-size: 12.2px;
-    line-height: 1.42;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
     color: var(--text-secondary);
-    padding-left: 22px;
+    padding-left: calc(var(--size-icon-inline) + 8px);
     text-align: left;
   }
 
   .approval-foot {
-    padding: 7.5px 12px 8px 13px;
+    padding: 10px 16px 12px;
     border-top: 0.5px solid var(--border-hairline);
     background: var(--surface-approval-foot);
     display: flex;
@@ -632,26 +681,33 @@
   }
 
   .approval-scope {
-    font-size: 11.4px;
+    font-size: 13px;
+    font-weight: 400;
     color: var(--text-muted);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     white-space: nowrap;
+  }
+
+  .approval-scope svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .approval-btns {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
   }
 
   .btn {
-    height: 30px;
-    padding: 0 14px;
-    border-radius: var(--r-btn);
+    height: var(--size-control-inline);
+    padding: 0 16px;
+    border-radius: var(--r-pill);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     display: inline-flex;
     align-items: center;
@@ -672,7 +728,7 @@
     background: var(--action-primary-bg);
     color: var(--action-primary-fg);
     font-weight: 600;
-    padding: 0 16px;
+    padding: 0 18px;
     box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
   }
 
@@ -682,7 +738,7 @@
     left: 16px;
     right: 16px;
     bottom: 43px;
-    height: 52px;
+    height: calc(var(--size-control-inline) + 16px);
     border-radius: var(--r-pill);
     padding: 0 8px;
     display: flex;
@@ -692,8 +748,8 @@
   }
 
   .composer-plus {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -703,9 +759,15 @@
     flex: none;
   }
 
+  .composer-plus svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
+  }
+
   .composer-placeholder {
     flex: 1;
-    font-size: 16px;
+    font-size: 17px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -715,8 +777,8 @@
 
   /* 陶土墨色实心停止钮（同屏无审批卡，全屏唯一实心主钮归停止键） */
   .composer-stop {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-primary-bg);
     box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
@@ -781,7 +843,7 @@
       <!-- 悬浮玻璃顶栏：左菜单圆钮、中助手玻璃胶囊、右设置圆钮 -->
       <nav class="top-bar" aria-label="顶栏">
         <div class="glass nav-circle" aria-label="菜单">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <line x1="4" y1="7" x2="20" y2="7"/>
             <line x1="4" y1="12" x2="20" y2="12"/>
             <line x1="4" y1="17" x2="14" y2="17"/>
@@ -791,7 +853,7 @@
         <div class="glass assistant-capsule" aria-label="当前助手：知白">
           <span class="capsule-avatar" aria-hidden="true">
             <!-- 助手几何占位头像 -->
-            <svg width="40" height="40" viewBox="0 0 32 32" fill="none">
+            <svg viewBox="0 0 32 32" fill="none">
               <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
               <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
               <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
@@ -802,7 +864,7 @@
         </div>
 
         <div class="glass nav-circle" aria-label="设置">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
           </svg>
@@ -840,7 +902,7 @@
         <!-- 过程摘要 -->
         <div class="trace-row">
           <span class="trace-icon" aria-hidden="true">
-            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
               <path d="M12 10v4"/>
               <path d="M10 12h4"/>
@@ -848,7 +910,7 @@
             </svg>
           </span>
           <span>读了 3 个文件、比对 2 处变更</span>
-          <svg class="trace-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="trace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="9 18 15 12 9 6"/>
           </svg>
         </div>
@@ -910,20 +972,20 @@
 
         <!-- 操作图标行 -->
         <div class="actions" aria-label="回答操作">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
           </svg>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
             <path d="M21 3v5h-5"/>
           </svg>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
             <polyline points="16 6 12 2 8 6"/>
             <line x1="12" y1="2" x2="12" y2="15"/>
           </svg>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="1"/>
             <circle cx="19" cy="12" r="1"/>
             <circle cx="5" cy="12" r="1"/>
@@ -932,7 +994,7 @@
 
         <!-- 第二问 -->
         <div class="user-row second">
-          <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
+          <div class="user-bubble">再核对一下深色模式的<span class="nw">字阶对比度。</span></div>
           <span class="user-avatar" aria-hidden="true">
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
               <circle cx="14" cy="14" r="14" fill="#E6E0D3"/>
@@ -1039,7 +1101,7 @@
       <!-- 底部单行磨砂玻璃输入胶囊（无麦克风，无底条渐隐） -->
       <footer class="glass composer-pill" aria-label="输入栏">
         <div class="composer-plus" aria-label="添加">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
