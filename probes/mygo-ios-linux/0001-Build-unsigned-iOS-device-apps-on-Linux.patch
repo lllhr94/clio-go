@@ -1,0 +1,165 @@
+From 221e676e77e97187f220aa23ea6dc3ea6516c990 Mon Sep 17 00:00:00 2001
+From: lllhr94 <lllhr94@users.noreply.github.com>
+Date: Fri, 11 Dec 2026 11:32:53 +0800
+Subject: [PATCH] Build unsigned iOS device apps on Linux
+
+---
+ cmd/mygo/ios.go        | 47 ++++++++++++++++++++++++++++++------------
+ cmd/mygo/mobile_dev.go |  2 +-
+ 2 files changed, 35 insertions(+), 14 deletions(-)
+
+diff --git a/cmd/mygo/ios.go b/cmd/mygo/ios.go
+index edc88d1f..ebe9589e 100644
+--- a/cmd/mygo/ios.go
++++ b/cmd/mygo/ios.go
+@@ -29,9 +29,9 @@ import (
+ 
+ // The iOS app is the Swift host (internal/mobile/ios), compiled by swiftc
+ // and linked with the app's Go code built as a c-archive: GOOS=ios needs
+-// cgo to link, with Xcode's clang, so iOS apps build on a Mac with Xcode.
+-// No Xcode project: the CLI compiles, bundles, compiles the icon with
+-// actool and signs, as Xcode would.
++// cgo to link. The CLI compiles and bundles the app without an Xcode
++// project. Device builds on Linux use an installed Darwin toolchain and
++// return an unsigned .app.
+ 
+ // iosToolchain is Xcode's SDK of devices (iphoneos) or of the simulator.
+ type iosToolchain struct {
+@@ -40,19 +40,23 @@ type iosToolchain struct {
+ 	sdkName, sdk   string
+ 	clang, target  string
+ 	minimumVersion string
++	unsigned       bool
+ }
+ 
+-func newIOSToolchain(c *Config, simulator bool) (*iosToolchain, error) {
+-	if runtime.GOOS != "darwin" {
++func newIOSToolchain(c *Config, simulator, unsigned bool) (*iosToolchain, error) {
++	if runtime.GOOS != "darwin" && (runtime.GOOS != "linux" || !unsigned || simulator) {
+ 		return nil, errors.New("iOS apps build on a Mac with Xcode")
+ 	}
+-	t := &iosToolchain{simulator: simulator, goarch: "arm64", sdkName: "iphoneos", minimumVersion: c.IOS.MinimumSystemVersion}
++	t := &iosToolchain{simulator: simulator, goarch: "arm64", sdkName: "iphoneos", minimumVersion: c.IOS.MinimumSystemVersion, unsigned: unsigned}
+ 	if simulator {
+ 		t.sdkName = "iphonesimulator"
+ 		t.goarch = simulatorArch()
+ 	}
+ 	var err error
+ 	if t.sdk, err = xcrun("--sdk", t.sdkName, "--show-sdk-path"); err != nil {
++		if unsigned {
++			return nil, fmt.Errorf("no iOS SDK: configure an xcrun-compatible Darwin toolchain on PATH: %w", err)
++		}
+ 		return nil, fmt.Errorf("no iOS SDK (install Xcode, then run xcode-select -s /Applications/Xcode.app): %v", err)
+ 	}
+ 	if t.clang, err = xcrun("--sdk", t.sdkName, "--find", "clang"); err != nil {
+@@ -94,14 +98,21 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
+ 	}
+ 	// The native modules' generated Go, which the app's compiles with, is
+ 	// fresh.
+-	if _, err := c.phoneModules("ios", opts.debug); err != nil {
++	mods, err := c.phoneModules("ios", opts.debug)
++	if err != nil {
+ 		return "", err
+ 	}
++	if t.unsigned && len(mods) > 0 {
++		return "", errors.New("building iOS native modules requires Xcode on macOS")
++	}
+ 	lib := filepath.Join(work, "libapp.a")
+ 	ldflags := "-s -w" + packageFlags(dc)
+ 	if !opts.debug {
+ 		ldflags += " -X github.com/egoist/mygo.production=1"
+ 	}
++	if t.unsigned {
++		ldflags += " -extar=llvm-ar"
++	}
+ 	ldflags += extraLDFlags()
+ 	flags := []string{"-trimpath", "-buildmode=c-archive", "-ldflags", ldflags}
+ 	flags = append(flags, productionTags(opts.debug)...)
+@@ -165,6 +176,9 @@ func (t *iosToolchain) buildApp(ctx context.Context, c, dc *Config, tk *task, op
+ 	tk.set("linking")
+ 	link := []string{"--sdk", t.sdkName, "swiftc", "-target", t.target, "-sdk", t.sdk, hostObject, lib, "-o", filepath.Join(bundle, exe), "-Xlinker", "-dead_strip", "-lresolv"}
+ 	link = append(link, frameworks...)
++	if t.unsigned {
++		link = append(link, "-Xlinker", "-no_adhoc_codesign")
++	}
+ 	if t.simulator {
+ 		flags, err := plugins.simulatorEntitlements(work, dc.Identifier)
+ 		if err != nil {
+@@ -244,7 +258,10 @@ func (t *iosToolchain) infoPlist(c *Config, exe string) (map[string]any, error)
+ 		return nil, err
+ 	}
+ 	sdkBuild, _ := xcrun("--sdk", t.sdkName, "--show-sdk-build-version")
+-	xcode, xcodeBuild := xcodeVersion()
++	var xcode, xcodeBuild string
++	if !t.unsigned {
++		xcode, xcodeBuild = xcodeVersion()
++	}
+ 	platform := "iPhoneOS"
+ 	if t.simulator {
+ 		platform = "iPhoneSimulator"
+@@ -288,6 +305,10 @@ func (t *iosToolchain) infoPlist(c *Config, exe string) (map[string]any, error)
+ 		"DTXcodeBuild":                  xcodeBuild,
+ 		"DTCompiler":                    "com.apple.compilers.llvm.clang.1_0",
+ 	}
++	if t.unsigned {
++		delete(m, "DTXcode")
++		delete(m, "DTXcodeBuild")
++	}
+ 	if t.goarch == "arm64" {
+ 		m["UIRequiredDeviceCapabilities"] = []any{"arm64"}
+ 	}
+@@ -600,9 +621,9 @@ func checkPrivateAPIs(bin string) error {
+ }
+ 
+ // buildIOS builds the app for iOS: a signed .ipa for devices (and the App
+-// Store), or with simulator an .app for the simulator.
++// Store), a simulator .app, or an unsigned device .app on Linux.
+ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
+-	t, err := newIOSToolchain(c, simulator)
++	t, err := newIOSToolchain(c, simulator, runtime.GOOS == "linux" && !simulator)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -611,7 +632,7 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
+ 		return nil, err
+ 	}
+ 	var prof *profile
+-	if !simulator {
++	if !simulator && !t.unsigned {
+ 		// Before building: no point building for a profile that isn't there.
+ 		if prof, err = pickProfile(c, c.IOS.Distribution, ""); err != nil {
+ 			return nil, err
+@@ -643,7 +664,7 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
+ 	if err == nil {
+ 		err = checkPrivateAPIs(filepath.Join(bundle, c.executableName()))
+ 	}
+-	if err == nil {
++	if err == nil && !t.unsigned {
+ 		tk.set("signing")
+ 		if simulator {
+ 			err = signForSimulator(bundle)
+@@ -652,7 +673,7 @@ func buildIOS(c *Config, opts buildOptions, simulator bool) ([]string, error) {
+ 		}
+ 	}
+ 	artifact := bundle
+-	if err == nil && !simulator {
++	if err == nil && !simulator && !t.unsigned {
+ 		artifact = filepath.Join(stage, c.slug()+"-"+c.Version+".ipa")
+ 		err = packIPA(opts.work, bundle, artifact)
+ 		os.RemoveAll(bundle)
+diff --git a/cmd/mygo/mobile_dev.go b/cmd/mygo/mobile_dev.go
+index 6fde3629..02e6d81b 100644
+--- a/cmd/mygo/mobile_dev.go
++++ b/cmd/mygo/mobile_dev.go
+@@ -111,7 +111,7 @@ func (s *devSession) buildAndLaunchMobile(ctx context.Context, t *task, running
+ 	var exts []*iosExtension
+ 	switch s.device.platform {
+ 	case "ios":
+-		tc, err := newIOSToolchain(c, !s.device.physical)
++		tc, err := newIOSToolchain(c, !s.device.physical, false)
+ 		if err != nil {
+ 			return nil, sum, err
+ 		}
+-- 
+2.43.0
+
