@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 浅色我的资料</title>
+<style>
+  :root {
+    /* 陶土（Taotu）· 浅色用途变量（与 light.html 保持一致，零外部依赖） */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    /* 背景与表面 */
+    --bg-canvas: #F9F7F1;
+    --surface-elevated: #FFFEFB;
+    --surface-glass: rgba(255, 254, 251, 0.72);
+    --surface-sunk: #F1EEE5;
+    --surface-sunk-deep: #E8E4D8;
+
+    /* 边框与发丝线 */
+    --border-hairline: #E4DFD4;
+    --border-subtle: rgba(28, 26, 23, 0.065);
+    --border-strong: #D0C9BC;
+
+    /* 文字与墨阶 */
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    /* 陶土强调色与焦点 */
+    --accent-mark: #DE7040;
+    --accent-text: #B44A22;
+    --accent-text-pressed: #9A3D1B;
+    --focus-ring: #1C1A17;
+
+    /* 字体栈（界面一律系统黑体，零网络请求） */
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+
+    /* 圆角阶梯（DESIGN 5.1） */
+    --r-btn: 9px;
+    --r-code: 12px;
+    --r-card: 16px;
+    --r-bubble: 18px;
+    --r-pill: 9999px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 高度完全由内容自然决定；在画框内水平居中 */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 16px;
+    background:
+      radial-gradient(ellipse 72% 46% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  /* 暖沙钛铝机身边框（沿用 light.html） */
+  .device-shell {
+    padding: 6px;
+    border-radius: 58px;
+    background: linear-gradient(180deg, #DBD5C9 0%, #C7C0B2 100%);
+    box-shadow:
+      0 26px 60px rgba(28, 26, 23, 0.13),
+      0 6px 18px rgba(28, 26, 23, 0.06),
+      inset 0 1px 0 rgba(255, 254, 251, 0.82);
+    flex: none;
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    background: var(--bg-canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
+  }
+
+  /* 状态栏与灵动岛（沿用 light.html） */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 16px 26px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-prose);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 20px;
+    background: #121110;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  }
+
+  .dynamic-island::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 35%, #2B3345 0%, #13161E 65%, #07080B 100%);
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.06);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-prose);
+  }
+
+  /* 顶部两段式渐隐滚动缘（无不透明整条顶栏，只淡出不模糊） */
+  .top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 118px;
+    background: linear-gradient(
+      to bottom,
+      rgba(249, 247, 241, 0.94) 0px,
+      rgba(249, 247, 241, 0.86) 56px,
+      rgba(249, 247, 241, 0.52) 82px,
+      rgba(249, 247, 241, 0.14) 104px,
+      rgba(249, 247, 241, 0) 118px
+    );
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  /* Liquid Glass 悬浮材质模拟（沿用 light.html） */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  /* 悬浮顶栏：左返回圆钮 + 居中标题「我的资料」+ 右侧等宽占位 */
+  .top-bar {
+    position: absolute;
+    top: 58px;
+    left: 16px;
+    right: 16px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .nav-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-ui);
+    text-decoration: none;
+    flex: none;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+  }
+
+  .nav-circle:active {
+    transform: scale(0.95);
+    background: var(--surface-sunk);
+  }
+
+  .nav-circle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .nav-title {
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--text-prose);
+    letter-spacing: 0.02em;
+    line-height: 1;
+    user-select: none;
+  }
+
+  .nav-spacer {
+    width: 46px;
+    height: 46px;
+    flex: none;
+  }
+
+  /* 页面主体：上部居中头像 + 表单两项 + 页底同步说明 */
+  .page-scroll {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 122px 16px 34px;
+    display: flex;
+    flex-direction: column;
+    scrollbar-width: none;
+  }
+
+  .page-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 1. 顶部居中大头像与「更换头像」按钮 */
+  .avatar-hero {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    margin-bottom: 24px;
+  }
+
+  .avatar-frame {
+    width: 92px;
+    height: 92px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    display: inline-flex;
+    box-shadow:
+      0 8px 22px rgba(28, 26, 23, 0.065),
+      0 1.5px 4px rgba(28, 26, 23, 0.03);
+  }
+
+  .avatar-change-btn {
+    margin-top: 6px;
+    min-height: 40px;
+    padding: 0 16px;
+    border: none;
+    border-radius: var(--r-pill);
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--accent-text);
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: color 140ms ease, background-color 140ms ease, transform 140ms ease;
+  }
+
+  .avatar-change-btn:hover {
+    background: var(--surface-sunk);
+  }
+
+  .avatar-change-btn:active {
+    color: var(--accent-text-pressed);
+    background: var(--surface-sunk-deep);
+    transform: scale(0.98);
+  }
+
+  .avatar-change-btn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* 表单字段组 */
+  .form-fields {
+    display: flex;
+    flex-direction: column;
+    gap: 22px;
+  }
+
+  .field-group {
+    display: flex;
+    flex-direction: column;
+  }
+
+  .field-header {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    padding: 0 6px 7px;
+  }
+
+  .field-label {
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text-secondary);
+  }
+
+  .field-optional {
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.35;
+    color: var(--text-muted);
+  }
+
+  /* 素瓷输入卡片（沿用 reading.html 的浮面工艺） */
+  .field-card {
+    background: var(--surface-elevated);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--border-hairline);
+    box-shadow:
+      0 6px 20px rgba(28, 26, 23, 0.042),
+      0 1px 2.5px rgba(28, 26, 23, 0.022),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    transition: border-color 160ms ease, box-shadow 160ms ease;
+  }
+
+  .field-card:focus-within {
+    border-color: var(--border-strong);
+    box-shadow:
+      0 8px 24px rgba(28, 26, 23, 0.06),
+      0 0 0 1px rgba(208, 201, 188, 0.55),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  .text-input {
+    width: 100%;
+    height: 48px;
+    padding: 0 16px;
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--text-prose);
+    text-align: left;
+    outline: none;
+  }
+
+  .text-input::placeholder,
+  .textarea-input::placeholder {
+    color: var(--text-muted);
+  }
+
+  .textarea-input {
+    display: block;
+    width: 100%;
+    min-height: 152px;
+    padding: 14px 16px 6px;
+    border: none;
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    font-weight: 400;
+    line-height: 1.62;
+    color: var(--text-ui);
+    text-align: left;
+    resize: none;
+    outline: none;
+  }
+
+  .counter-row {
+    display: flex;
+    justify-content: flex-end;
+    padding: 4px 16px 12px;
+  }
+
+  .char-counter {
+    font-size: 11.5px;
+    font-weight: 400;
+    line-height: 1.3;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .field-help {
+    margin-top: 7px;
+    padding: 0 6px;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.48;
+    color: var(--text-muted);
+    text-align: left;
+  }
+
+  /* 页底同步说明 */
+  .sync-footer {
+    margin-top: auto;
+    padding-top: 28px;
+    text-align: center;
+    font-size: 12px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--text-muted);
+    letter-spacing: 0.01em;
+  }
+
+  /* 底部横条（沿用 light.html） */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: var(--r-pill);
+    background: rgba(28, 26, 23, 0.22);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-circle,
+    .avatar-change-btn,
+    .field-card {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="device-shell">
+    <main class="screen" aria-label="Clio 陶土主题 浅色我的资料">
+
+      <!-- 状态栏与灵动岛 -->
+      <header class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9"/>
+            <rect x="4.8" y="5.2" width="2.8" height="6.3" rx="0.9"/>
+            <rect x="9.1" y="2.8" width="2.8" height="8.7" rx="0.9"/>
+            <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+            <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.36" stroke-width="1.1"/>
+            <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+            <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+          </svg>
+        </div>
+      </header>
+
+      <div class="top-fade"></div>
+
+      <!-- 悬浮顶栏：左返回圆钮 + 居中标题「我的资料」+ 右侧留空 -->
+      <nav class="top-bar" aria-label="顶栏">
+        <a href="settings.html" class="glass nav-circle" aria-label="返回设置">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </a>
+        <h1 class="nav-title">我的资料</h1>
+        <span class="nav-spacer" aria-hidden="true"></span>
+      </nav>
+
+      <!-- 主内容区 -->
+      <div class="page-scroll">
+        <!-- 1. 头像与更换头像 -->
+        <section class="avatar-hero" aria-label="用户头像">
+          <span class="avatar-frame" id="avatarFrame" aria-hidden="true">
+            <svg width="92" height="92" viewBox="0 0 92 92" fill="none">
+              <defs>
+                <clipPath id="profile-avatar-clip">
+                  <circle cx="46" cy="46" r="46"/>
+                </clipPath>
+              </defs>
+              <g clip-path="url(#profile-avatar-clip)" id="avatarLayers">
+                <circle cx="46" cy="46" r="46" fill="#E6E0D3"/>
+                <circle cx="46" cy="35.5" r="13.2" fill="#676158"/>
+                <path d="M21.6 80.4C25.2 65.2 34.4 58.0 46 58.0C57.6 58.0 66.8 65.2 70.4 80.4" fill="#676158"/>
+              </g>
+              <circle cx="46" cy="46" r="45.25" stroke="#1C1A17" stroke-opacity="0.08" stroke-width="1"/>
+            </svg>
+          </span>
+          <button type="button" class="avatar-change-btn" id="changeAvatarBtn">更换头像</button>
+        </section>
+
+        <!-- 2. 称呼 与 3. 关于我 -->
+        <section class="form-fields" aria-label="个人资料字段">
+          <div class="field-group">
+            <div class="field-header">
+              <label class="field-label" for="displayName">称呼</label>
+            </div>
+            <div class="field-card">
+              <input
+                class="text-input"
+                id="displayName"
+                type="text"
+                value="lllhr94"
+                maxlength="32"
+                placeholder="输入希望助手怎么叫你"
+                autocomplete="off"
+              >
+            </div>
+            <p class="field-help">助手这样叫你，空会话页的问候也用它</p>
+          </div>
+
+          <div class="field-group">
+            <div class="field-header">
+              <label class="field-label" for="aboutMe">关于我</label>
+              <span class="field-optional">可选</span>
+            </div>
+            <div class="field-card">
+              <textarea
+                class="textarea-input"
+                id="aboutMe"
+                maxlength="500"
+                rows="6"
+                placeholder="几句话介绍自己，例如职业、习惯、喜欢的回答方式"
+              >平时用 Go 写工具软件，在意中文排版和本地优先的使用体验。回答问题时请先给结论，再展开原因；不用客套铺垫，不确定处直接说明。涉及文件或配置改动时，顺手标出具体路径和行号。</textarea>
+              <div class="counter-row">
+                <span class="char-counter" id="charCounter" aria-live="polite">86 / 500</span>
+              </div>
+            </div>
+            <p class="field-help">所有助手都能看到；只有你能改，助手不会自动改写</p>
+          </div>
+        </section>
+
+        <!-- 页底同步说明 -->
+        <p class="sync-footer">在你的所有设备之间同步</p>
+      </div>
+
+      <div class="home-indicator"></div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var aboutMe = document.getElementById("aboutMe");
+      var charCounter = document.getElementById("charCounter");
+      var changeAvatarBtn = document.getElementById("changeAvatarBtn");
+      var avatarLayers = document.getElementById("avatarLayers");
+
+      function syncCounter() {
+        charCounter.textContent = String(aboutMe.value.length) + " / 500";
+      }
+
+      aboutMe.addEventListener("input", syncCounter);
+      syncCounter();
+
+      /* 点击「更换头像」在四款几何占位样式间轮换（默认保持与 light.html 一致） */
+      var presets = [
+        '<circle cx="46" cy="46" r="46" fill="#E6E0D3"/><circle cx="46" cy="35.5" r="13.2" fill="#676158"/><path d="M21.6 80.4C25.2 65.2 34.4 58.0 46 58.0C57.6 58.0 66.8 65.2 70.4 80.4" fill="#676158"/>',
+        '<circle cx="46" cy="46" r="46" fill="#EAE3D6"/><circle cx="38" cy="46" r="18" fill="#3C3630"/><circle cx="60" cy="46" r="11" fill="#DE7040"/>',
+        '<circle cx="46" cy="46" r="46" fill="#E4E7E0"/><rect x="24" y="38" width="26" height="26" rx="7" fill="#2E3530"/><circle cx="58" cy="34" r="12" fill="#74867A"/>',
+        '<circle cx="46" cy="46" r="46" fill="#ECE5DC"/><path d="M22 50A24 24 0 0 1 70 50Z" fill="#463D36"/><rect x="28" y="57" width="36" height="9" rx="4.5" fill="#9A8570"/>'
+      ];
+      var presetIndex = 0;
+
+      changeAvatarBtn.addEventListener("click", function () {
+        presetIndex = (presetIndex + 1) % presets.length;
+        avatarLayers.innerHTML = presets[presetIndex];
+      });
+    })();
+  </script>
+</body>
+</html>

@@ -9,8 +9,12 @@
 - [empty.html](./empty.html) · **陶土 · 空会话欢迎页**（`402 × 874 pt`，浅色：顶栏左右圆钮、正中无标记图形、两行问候上午示例「早上好，lllhr94」+「今天想先做哪件事？」、底部空态单行玻璃胶囊）
 - [composer.html](./composer.html) · **陶土 · 输入框六态对照**（浅色 2 × 3 并排：空的单行胶囊、一行大字、两行小字、五行到顶含底部展开键、键盘弹出变宽、干活时停止键）
 - [reading.html](./reading.html) · **陶土 · 阅读设置页**（`402 × 874 pt`，浅色：上部实时预览示例对话，下部回答字号、回答字重、行距、头像大小四条可拖动滑块，底部「全部恢复默认」；规范见 DESIGN.md 第 3.4 节）
+- [reading-dark.html](./reading-dark.html) · **陶土 · 阅读设置页（深色）**（结构、滑块、推荐档位与 reading.html 相同，换成深色色值；静止圆钮为暖浅灰胶囊）
+- [conversations.html](./conversations.html) · **陶土 · 会话列表**（浅色：顶部助手头像筛选行，选中「知白」；「等你批准」置顶；远端会话标出节点名；正在干活的会话带小粒子球）
+- [settings.html](./settings.html) · **陶土 · 设置首页**（浅色：「我的资料」卡 + 外观与阅读、常规与连接、关于三组）
+- [profile.html](./profile.html) · **陶土 · 我的资料**（浅色：头像、称呼、关于我与字数计数，页底注明在所有设备之间同步）
 
-全部文件均为严格离线自包含单文件 HTML（仅内联 CSS 与内联 SVG，`reading.html` 另有一段内联脚本让滑块可拖，零外部字体与网络请求，不使用 `vh`/`vw` 单位与 `min-height: 100vh`，页面高度由内容自然决定，在 `728 px` 宽画框内水平居中完整呈现）。
+全部文件均为严格离线自包含单文件 HTML（仅内联 CSS 与内联 SVG，`reading.html`、`reading-dark.html`、`conversations.html`、`profile.html` 另有少量内联脚本做演示交互，零外部字体与网络请求，不使用 `vh`/`vw` 单位与 `min-height: 100vh`，页面高度由内容自然决定，在 `728 px` 宽画框内水平居中完整呈现）。
 
 ---
 
