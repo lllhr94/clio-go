@@ -15,9 +15,14 @@ import (
 )
 
 type Store struct {
-	db   *sql.DB
-	path string
+	db     *sql.DB
+	path   string
+	nodeID string
 }
+
+// NodeID selects this database's device-local credentials. The identifier
+// is public and stable across renames. A new database gets its own namespace.
+func (s *Store) NodeID() string { return s.nodeID }
 
 const schema = `
 CREATE TABLE sessions(id TEXT PRIMARY KEY, last_seq INTEGER NOT NULL DEFAULT 0);
@@ -53,6 +58,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	u := url.URL{Scheme: "file", Path: uriPath}
 	q := u.Query()
 	q.Add("_pragma", "busy_timeout(1000)")
+	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "foreign_keys(ON)")
 	q.Set("_txlock", "immediate")
 	u.RawQuery = q.Encode()
@@ -72,9 +78,19 @@ func Open(ctx context.Context, path string) (*Store, error) {
 			if _, err := tx.ExecContext(ctx, schema); err != nil {
 				return fmt.Errorf("migrate to version 1: %w", err)
 			}
+			fallthrough
 		case 1:
+			if _, err := tx.ExecContext(ctx, `CREATE TABLE node_identity(singleton INTEGER PRIMARY KEY CHECK(singleton=1), id TEXT NOT NULL);
+				INSERT INTO node_identity VALUES(1, lower(hex(randomblob(16))));
+				PRAGMA user_version=2;`); err != nil {
+				return fmt.Errorf("migrate to version 2: %w", err)
+			}
+		case 2:
 		default:
 			return fmt.Errorf("unsupported database version %d", version)
+		}
+		if err := tx.QueryRowContext(ctx, "SELECT id FROM node_identity").Scan(&s.nodeID); err != nil {
+			return err
 		}
 		return s.recoverActive(ctx, tx)
 	})

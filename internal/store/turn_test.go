@@ -10,6 +10,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -21,6 +22,24 @@ type engineFunc func(context.Context, []agent.Exchange, string, func(string) err
 
 func (f engineFunc) Run(ctx context.Context, h []agent.Exchange, p string, emit func(string) error) error {
 	return f(ctx, h, p, emit)
+}
+
+func waitForReply(t *testing.T, ctx context.Context, db *Store, want string) session.Snapshot {
+	t.Helper()
+	for {
+		snap, err := db.Snapshot(ctx, "one")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(snap.Turns) == 1 && snap.Turns[0].Reply == want {
+			return snap
+		}
+		select {
+		case <-time.After(5 * time.Millisecond):
+		case <-ctx.Done():
+			t.Fatalf("waiting for committed %q: %+v", want, snap)
+		}
+	}
 }
 
 func TestConcurrentCommandsAndReplay(t *testing.T) {
@@ -60,16 +79,16 @@ func TestConcurrentCommandsAndReplay(t *testing.T) {
 		t.Fatal(ctx.Err())
 	}
 	other := openDB(t, path)
-	snap, err := other.Snapshot(ctx, "one")
-	if err != nil || snap.LastSeq != 2 || len(snap.Turns) != 1 || snap.Turns[0].Status != session.Active || snap.Turns[0].Reply != "part" {
-		t.Fatalf("stream snapshot: %+v %v", snap, err)
+	snap := waitForReply(t, ctx, other, "part")
+	if snap.LastSeq != 2 || snap.Turns[0].Status != session.Active {
+		t.Fatalf("stream snapshot: %+v", snap)
 	}
 	// Any extra model invocation on a rejected or duplicate command is a failure.
 	unexpected := engineFunc(func(context.Context, []agent.Exchange, string, func(string) error) error {
 		return fmt.Errorf("unexpected model invocation")
 	})
 	waitCtx, stop := context.WithTimeout(ctx, 100*time.Millisecond)
-	_, err = session.Send(waitCtx, other, unexpected, c)
+	_, err := session.Send(waitCtx, other, unexpected, c)
 	stop()
 	if !errors.Is(err, context.DeadlineExceeded) {
 		t.Fatalf("in-flight retry did not wait for the original result: %v", err)
@@ -125,11 +144,15 @@ func TestFailedRunReplaysPartialResult(t *testing.T) {
 		if err := emit("partial"); err != nil {
 			return err
 		}
-		return errors.New("model stopped")
+		return errors.New("unstructured TEST-private-value Authorization: Bearer TEST-token https://example.invalid/?access_token=TEST-query")
 	})
 	first, err := session.Send(ctx, db, engine, cmd)
-	if err != nil || first.Status != session.Failed || first.Reply != "partial" || first.Detail != "model stopped" {
+	if err != nil || first.Status != session.Failed || first.Reply != "partial" || first.Detail != agent.ErrModel.Error() {
 		t.Fatalf("failed outcome: %+v %v", first, err)
+	}
+	events, err := db.EventsAfter(ctx, cmd.SessionID, 0)
+	if err != nil || len(events) != 3 || events[2].Text != first.Detail || strings.Contains(fmt.Sprint(events), "TEST-") {
+		t.Fatalf("error in event history: %+v %v", events, err)
 	}
 	again, err := session.Send(ctx, db, engine, cmd)
 	if err != nil || again != first || calls != 1 {
@@ -145,7 +168,14 @@ func TestKilledOwnerKeepsPartialReply(t *testing.T) {
 			if err := emit("saved"); err != nil {
 				return err
 			}
-			fmt.Fprintln(os.Stdout, "committed")
+			fmt.Fprintln(os.Stdout, "emitted")
+			if _, err := io.ReadFull(os.Stdin, make([]byte, 1)); err != nil {
+				return err
+			}
+			if err := emit(" pending"); err != nil {
+				return err
+			}
+			fmt.Fprintln(os.Stdout, "pending")
 			_, err := io.Copy(io.Discard, os.Stdin)
 			return err
 		})
@@ -177,14 +207,32 @@ func TestKilledOwnerKeepsPartialReply(t *testing.T) {
 		}
 	}()
 	scanner := bufio.NewScanner(out)
-	if !scanner.Scan() || scanner.Text() != "committed" {
-		t.Fatalf("child did not commit: %q %v", scanner.Text(), scanner.Err())
+	if !scanner.Scan() || scanner.Text() != "emitted" {
+		t.Fatalf("child did not emit: %q %v", scanner.Text(), scanner.Err())
+	}
+	observer := openDB(t, path)
+	waitForReply(t, ctx, observer, "saved")
+	// Hold the next write out until the hard kill. Even on a slow runner
+	// only the final, uncommitted batch can disappear.
+	lock, err := observer.db.BeginTx(ctx, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer lock.Rollback()
+	if _, err := in.Write([]byte{'!'}); err != nil || !scanner.Scan() || scanner.Text() != "pending" {
+		t.Fatalf("child did not emit final batch: %v", err)
 	}
 	if err := child.Process.Kill(); err != nil {
 		t.Fatal(err)
 	}
 	if err := child.Wait(); err == nil {
 		t.Fatal("child exited normally")
+	}
+	if err := lock.Rollback(); err != nil {
+		t.Fatal(err)
+	}
+	if err := observer.Close(); err != nil {
+		t.Fatal(err)
 	}
 	db := openDB(t, path)
 	snap, err := db.Snapshot(ctx, c.SessionID)
