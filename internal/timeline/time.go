@@ -21,6 +21,20 @@ func Location(name string) *time.Location {
 	return time.UTC
 }
 
+// Name labels loc for the model. The node's fallback zone is called "Local",
+// which tells the model nothing, so it is shown as its UTC offset at instead.
+func Name(loc *time.Location, at time.Time) string {
+	if name := loc.String(); name != "" && name != "Local" {
+		return name
+	}
+	_, offset := at.In(loc).Zone()
+	sign := '+'
+	if offset < 0 {
+		sign, offset = '-', -offset
+	}
+	return fmt.Sprintf("UTC%c%02d:%02d", sign, offset/3600, offset%3600/60)
+}
+
 var weekdays = [...]string{"周日", "周一", "周二", "周三", "周四", "周五", "周六"}
 
 // PromptPrefix uses only this message and its immediate predecessor, so later
