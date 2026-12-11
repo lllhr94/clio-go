@@ -1,0 +1,2789 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light" data-guides="off" data-reduce-transparency="off" data-font-scale="normal" data-grayscale="off">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio v2 第一期界面布局线框原型</title>
+<style>
+  /* ===== DESIGN.md Semantic Tokens ===== */
+  :root {
+    --font-prose: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "STSong", "SimSun", Georgia, serif;
+    --font-ui: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei UI", "Noto Sans CJK SC", "Segoe UI", sans-serif;
+    --font-code: "Maple Mono CN", "Maple Mono", ui-monospace, "Cascadia Mono", Consolas, Menlo, monospace;
+
+    /* Light (Default Paper & Ink) */
+    --bg-workbench: #EBE6D9;
+    --bg-paper: #F7F4EC;
+    --surface-interactive: #FFFDF9;
+    --surface-bubble-user: #EFEBE0;
+    --surface-subtle: #EFEBE0;
+    --surface-table-header: #E5DFD2;
+    --border-hairline: #D6CFC0;
+    --border-strong: #BDB5A6;
+    --text-prose: #1B1916;
+    --text-ui: #1B1916;
+    --text-secondary: #524D46;
+    --text-muted: #686259;
+    --action-primary-bg: #1B1916;
+    --action-primary-fg: #FFFDF9;
+    --action-disabled-bg: #E5DFD2;
+    --action-disabled-fg: #686259;
+    --accent-seal: #B82925;
+    --accent-seal-fg: #FFFDF9;
+    --orb-near: #1B1916;
+    --orb-mid: #524D46;
+    --orb-far: #686259;
+    --focus-ring: #1B1916;
+
+    --glass-bg: rgba(247, 244, 236, 0.72);
+    --glass-border: rgba(255, 255, 255, 0.68);
+    --glass-shadow: 0 6px 20px rgba(27, 25, 22, 0.08), 0 1px 4px rgba(27, 25, 22, 0.05);
+    --glass-blur: blur(18px) saturate(1.1);
+    --edge-rgb: 247, 244, 236;
+    --guide-color: rgba(184, 41, 37, 0.42);
+    --safe-tint: rgba(27, 25, 22, 0.07);
+    --kbd-bg: #DFD9CA;
+    --kbd-key: #FFFDF9;
+
+    --fs: 1;
+  }
+
+  [data-theme="dark"] {
+    --bg-workbench: #12110F;
+    --bg-paper: #1B1916;
+    --surface-interactive: #2B2824;
+    --surface-bubble-user: #2B2824;
+    --surface-subtle: #23201D;
+    --surface-table-header: #38342F;
+    --border-hairline: #38342F;
+    --border-strong: #524D46;
+    --text-prose: #F2EDE2;
+    --text-ui: #DAD3C6;
+    --text-secondary: #BDB5A6;
+    --text-muted: #A69E90;
+    --action-primary-bg: #F2EDE2;
+    --action-primary-fg: #1B1916;
+    --action-disabled-bg: #38342F;
+    --action-disabled-fg: #A69E90;
+    --accent-seal: #EE6A63;
+    --accent-seal-fg: #1B1916;
+    --orb-near: #F2EDE2;
+    --orb-mid: #BDB5A6;
+    --orb-far: #9A9284;
+    --focus-ring: #F2EDE2;
+
+    --glass-bg: rgba(43, 40, 36, 0.78);
+    --glass-border: rgba(242, 237, 226, 0.14);
+    --glass-shadow: 0 6px 22px rgba(0, 0, 0, 0.36), 0 1px 4px rgba(0, 0, 0, 0.24);
+    --edge-rgb: 27, 25, 22;
+    --guide-color: rgba(238, 106, 99, 0.55);
+    --safe-tint: rgba(242, 237, 226, 0.08);
+    --kbd-bg: #23201D;
+    --kbd-key: #38342F;
+  }
+
+  [data-theme="oled"] {
+    --bg-workbench: #0A0908;
+    --bg-paper: #000000;
+    --surface-interactive: #1B1916;
+    --surface-bubble-user: #1B1916;
+    --surface-subtle: #12110F;
+    --surface-table-header: #2B2824;
+    --border-hairline: #2B2824;
+    --border-strong: #38342F;
+    --text-prose: #F2EDE2;
+    --text-ui: #DAD3C6;
+    --text-secondary: #BDB5A6;
+    --text-muted: #A69E90;
+    --action-primary-bg: #F2EDE2;
+    --action-primary-fg: #1B1916;
+    --action-disabled-bg: #2B2824;
+    --action-disabled-fg: #A69E90;
+    --accent-seal: #EE6A63;
+    --accent-seal-fg: #1B1916;
+    --orb-near: #F2EDE2;
+    --orb-mid: #BDB5A6;
+    --orb-far: #9A9284;
+    --focus-ring: #F2EDE2;
+
+    --glass-bg: rgba(27, 25, 22, 0.84);
+    --glass-border: rgba(242, 237, 226, 0.14);
+    --glass-shadow: 0 4px 18px rgba(0, 0, 0, 0.55);
+    --edge-rgb: 0, 0, 0;
+    --guide-color: rgba(238, 106, 99, 0.55);
+    --safe-tint: rgba(242, 237, 226, 0.09);
+    --kbd-bg: #12110F;
+    --kbd-key: #2B2824;
+  }
+
+  [data-reduce-transparency="on"] {
+    --glass-bg: var(--surface-interactive);
+    --glass-border: var(--border-hairline);
+    --glass-shadow: 0 2px 8px rgba(27, 25, 22, 0.05);
+    --glass-blur: none;
+  }
+
+  [data-font-scale="large"] {
+    --fs: 1.32;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--bg-workbench);
+    color: var(--text-ui);
+    font-family: var(--font-ui);
+    font-size: 14px;
+    line-height: 1.45;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* ===== Top Workbench Toolbar ===== */
+  .wb-header {
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    background: var(--bg-paper);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 10px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .wb-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 12px;
+  }
+
+  .wb-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 600;
+    font-size: 14px;
+    color: var(--text-ui);
+    margin-right: 6px;
+    white-space: nowrap;
+  }
+
+  .wb-group {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+
+  .wb-label {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-right: 2px;
+    white-space: nowrap;
+  }
+
+  .wb-sep {
+    width: 1px;
+    height: 18px;
+    background: var(--border-hairline);
+    margin: 0 2px;
+  }
+
+  .wb-btn {
+    appearance: none;
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-interactive);
+    color: var(--text-ui);
+    font-family: var(--font-ui);
+    font-size: 12px;
+    font-weight: 500;
+    padding: 5px 10px;
+    border-radius: 8px;
+    cursor: pointer;
+    white-space: nowrap;
+    line-height: 1.2;
+  }
+
+  .wb-btn:hover {
+    background: var(--surface-table-header);
+  }
+
+  .wb-btn.active {
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+    border-color: var(--action-primary-bg);
+  }
+
+  .wb-btn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* ===== Stage Layout ===== */
+  .wb-stage {
+    padding: 20px 20px 64px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 28px 24px;
+  }
+
+  [data-grayscale="on"] .wb-stage {
+    filter: grayscale(100%);
+  }
+
+  .wb-note-bar {
+    width: 100%;
+    padding: 10px 14px;
+    background: var(--bg-paper);
+    border: 1px solid var(--border-hairline);
+    border-radius: 10px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .wb-note-bar strong {
+    color: var(--text-ui);
+  }
+
+  /* ===== Device Frame Wrapper ===== */
+  .device-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-width: 100%;
+  }
+
+  .device-meta {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 12px;
+    font-size: 12px;
+  }
+
+  .device-title {
+    font-weight: 600;
+    color: var(--text-ui);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .device-dim {
+    font-family: var(--font-code);
+    font-size: 11px;
+    color: var(--text-muted);
+  }
+
+  .metric-pills {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .metric-pill {
+    font-family: var(--font-code);
+    font-size: 11px;
+    padding: 2px 6px;
+    border-radius: 6px;
+    background: var(--bg-paper);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-secondary);
+  }
+
+  .metric-pill.warn {
+    border-color: var(--text-ui);
+    background: var(--surface-table-header);
+    color: var(--text-ui);
+    font-weight: 600;
+  }
+
+  .viewport-scaler {
+    position: relative;
+    overflow: hidden;
+    border-radius: 14px;
+    box-shadow: 0 8px 28px rgba(27, 25, 22, 0.14);
+    border: 1px solid var(--border-strong);
+    background: var(--bg-paper);
+  }
+
+  .viewport-scaler.phone-shell {
+    border-radius: 36px;
+    border: 2px solid var(--border-strong);
+  }
+
+  .viewport-scaler.se-shell {
+    border-radius: 20px;
+    border: 2px solid var(--border-strong);
+  }
+
+  .device-viewport {
+    position: relative;
+    transform-origin: top left;
+    background: var(--bg-paper);
+    color: var(--text-ui);
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* ===== Common Clio Visual Primitives ===== */
+  .seal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    background: var(--accent-seal);
+    color: var(--accent-seal-fg);
+    font-family: var(--font-prose);
+    font-weight: 700;
+    border-radius: 2.5px;
+    line-height: 1;
+    user-select: none;
+    flex-shrink: 0;
+  }
+
+  .seal-lg { width: 38px; height: 38px; font-size: 22px; border-radius: 3px; }
+  .seal-sm { width: 18px; height: 18px; font-size: 11px; border-radius: 2px; }
+  .seal-wb { width: 22px; height: 22px; font-size: 13px; border-radius: 2.5px; }
+  .seal-muted { background: var(--surface-table-header); color: var(--text-muted); }
+
+  .avatar {
+    border-radius: 999px;
+    background: var(--surface-table-header);
+    border: 1px solid var(--border-hairline);
+    color: var(--text-ui);
+    font-family: var(--font-ui);
+    font-weight: 600;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    user-select: none;
+  }
+
+  .avatar-user {
+    background: var(--surface-subtle);
+    color: var(--text-secondary);
+  }
+
+  .icon {
+    width: 18px;
+    height: 18px;
+    display: inline-block;
+    vertical-align: middle;
+    flex-shrink: 0;
+  }
+
+  .icon-sm { width: 15px; height: 15px; }
+
+  /* Ink Orb (Monochrome 120-dot stylized SVG representation) */
+  .orb {
+    width: 18px;
+    height: 18px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: var(--orb-near);
+  }
+
+  .orb-sm { width: 14px; height: 14px; }
+
+  /* Liquid Glass Controls */
+  .glass {
+    background: var(--glass-bg);
+    backdrop-filter: var(--glass-blur);
+    -webkit-backdrop-filter: var(--glass-blur);
+    border: 1px solid var(--glass-border);
+    box-shadow: var(--glass-shadow);
+  }
+
+  /* Top ScrollEdge (2-stage fade, no blur) */
+  .scroll-edge-top {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 10;
+    pointer-events: none;
+  }
+
+  [data-reduce-transparency="on"] .scroll-edge-top {
+    background: var(--bg-paper) !important;
+  }
+
+  /* SafeArea / Status bar */
+  .ios-status {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    z-index: 25;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 22px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-ui);
+    pointer-events: none;
+  }
+
+  .dynamic-island {
+    width: 112px;
+    height: 30px;
+    border-radius: 20px;
+    background: #0F0E0D;
+  }
+
+  .dynamic-island-side {
+    position: absolute;
+    top: 50%;
+    left: 12px;
+    transform: translateY(-50%);
+    width: 28px;
+    height: 108px;
+    border-radius: 16px;
+    background: #0F0E0D;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 130px;
+    height: 4px;
+    border-radius: 99px;
+    background: var(--text-ui);
+    opacity: 0.28;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  /* Floating Top 3-Piece Bar */
+  .float-top-bar {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .float-top-bar > * {
+    pointer-events: auto;
+  }
+
+  .float-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-ui);
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .float-capsule {
+    min-height: 46px;
+    max-width: calc(100% - 116px);
+    padding: 5px 14px 5px 8px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-ui);
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .float-capsule-text {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+  }
+
+  .float-capsule-name {
+    font-size: calc(16px * var(--fs));
+    font-weight: 500;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .float-capsule-sub {
+    font-size: calc(11px * var(--fs));
+    color: var(--text-muted);
+    line-height: 1.2;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* ===== Desktop Chrome & Split Cards ===== */
+  .win-titlebar {
+    height: 32px;
+    flex-shrink: 0;
+    background: var(--bg-paper);
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 12px;
+    font-size: 12px;
+    color: var(--text-secondary);
+    user-select: none;
+  }
+
+  .win-controls {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    color: var(--text-secondary);
+  }
+
+  .desktop-shell {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    position: relative;
+  }
+
+  .desktop-sidebar {
+    width: 260px;
+    flex-shrink: 0;
+    border-right: 1px solid var(--border-hairline);
+    background: var(--bg-paper);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .desktop-main {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    background: var(--bg-paper);
+  }
+
+  .card-pane {
+    flex: 1;
+    min-width: 0;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    position: relative;
+    background: var(--bg-paper);
+    border-right: 1px solid var(--border-hairline);
+  }
+
+  .card-pane:last-child {
+    border-right: none;
+  }
+
+  .card-pane.focused::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--text-ui);
+    z-index: 25;
+  }
+
+  .card-header {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 44px;
+    padding: 0 10px 0 12px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    border-bottom: 1px solid var(--border-hairline);
+    background: transparent;
+    z-index: 15;
+    cursor: pointer;
+  }
+
+  .card-header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    flex: 1;
+  }
+
+  .card-header-title {
+    font-size: calc(14px * var(--fs));
+    font-weight: 500;
+    color: var(--text-ui);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .node-tag {
+    font-size: calc(11px * var(--fs));
+    color: var(--text-muted);
+    border: 1px solid var(--border-hairline);
+    border-radius: 6px;
+    padding: 1px 6px;
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .card-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    flex-shrink: 0;
+  }
+
+  .icon-btn {
+    width: 28px;
+    height: 28px;
+    border-radius: 6px;
+    border: none;
+    background: transparent;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+
+  .icon-btn:hover {
+    background: var(--surface-table-header);
+    color: var(--text-ui);
+  }
+
+  /* ===== Session Body & Prose Column ===== */
+  .session-surface {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .session-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    position: relative;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border-strong) transparent;
+  }
+
+  .prose-col {
+    margin: 0 auto;
+    position: relative;
+  }
+
+  /* Diagnostic Guides */
+  [data-guides="on"] .prose-col::before,
+  [data-guides="on"] .prose-col::after {
+    content: "";
+    position: absolute;
+    top: -140px;
+    bottom: -140px;
+    width: 0;
+    border-left: 1px dashed var(--guide-color);
+    pointer-events: none;
+    z-index: 18;
+  }
+
+  [data-guides="on"] .prose-col::before { left: 0; }
+  [data-guides="on"] .prose-col::after { right: 0; }
+
+  .safe-guide {
+    display: none;
+    position: absolute;
+    background: var(--safe-tint);
+    border: 1px dashed var(--guide-color);
+    pointer-events: none;
+    z-index: 19;
+    font-family: var(--font-code);
+    font-size: 10px;
+    color: var(--accent-seal);
+    padding: 2px 4px;
+  }
+
+  [data-guides="on"] .safe-guide {
+    display: block;
+  }
+
+  /* ===== Message Elements ===== */
+  .turn {
+    margin-bottom: 24px;
+  }
+
+  .turn:last-child {
+    margin-bottom: 0;
+  }
+
+  /* User Bubble + Avatar */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 24px;
+  }
+
+  .user-bubble-wrap {
+    max-width: calc(75%);
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 4px;
+  }
+
+  .user-bubble {
+    background: var(--surface-bubble-user);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    padding: 10px 14px;
+    font-family: var(--font-ui);
+    font-size: calc(16px * var(--fs));
+    line-height: 1.5;
+    color: var(--text-ui);
+    text-align: justify;
+    text-align-last: left;
+    word-break: break-word;
+  }
+
+  .steer-caption {
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+    padding-right: 4px;
+  }
+
+  /* Assistant Byline */
+  .byline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+  }
+
+  .byline-name {
+    font-size: calc(13px * var(--fs));
+    font-weight: 500;
+    color: var(--text-secondary);
+  }
+
+  /* Footprint Row & Expanded */
+  .footprint-btn {
+    appearance: none;
+    border: none;
+    background: transparent;
+    padding: 4px 0;
+    margin-bottom: 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-family: var(--font-ui);
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+    cursor: pointer;
+    text-align: left;
+  }
+
+  .footprint-btn:hover {
+    color: var(--text-ui);
+  }
+
+  .footprint-detail {
+    border-left: 1px solid var(--border-hairline);
+    padding-left: 12px;
+    margin: 2px 0 12px 4px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+  }
+
+  .footprint-step {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 4px 8px;
+  }
+
+  .code-inline {
+    font-family: var(--font-code);
+    font-size: calc(14px * var(--fs));
+    color: var(--text-ui);
+  }
+
+  /* Assistant Prose */
+  .prose {
+    font-family: var(--font-prose);
+    font-size: calc(17px * var(--fs));
+    line-height: 1.65;
+    color: var(--text-prose);
+  }
+
+  .prose p {
+    margin: 0 0 12px 0;
+    text-align: justify;
+    text-align-last: left;
+  }
+
+  .prose p:last-child {
+    margin-bottom: 0;
+  }
+
+  .prose h2 {
+    font-size: calc(19px * var(--fs));
+    line-height: 1.4;
+    font-weight: 700;
+    margin: 16px 0 8px 0;
+  }
+
+  .prose .code-inline {
+    font-size: calc(15px * var(--fs));
+  }
+
+  /* Code Block */
+  .code-block {
+    margin: 16px 0;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: 8px;
+    overflow: hidden;
+  }
+
+  .code-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 6px 12px;
+    border-bottom: 1px solid var(--border-hairline);
+    font-family: var(--font-ui);
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+  }
+
+  .code-tools {
+    display: flex;
+    gap: 10px;
+  }
+
+  .code-pre {
+    margin: 0;
+    padding: 10px 12px;
+    font-family: var(--font-code);
+    font-size: calc(14px * var(--fs));
+    line-height: 1.55;
+    color: var(--text-ui);
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  /* Wide Table */
+  .table-wrap {
+    margin: 16px 0;
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    overflow-x: auto;
+    background: var(--bg-paper);
+  }
+
+  .clio-table {
+    width: 100%;
+    min-width: 460px;
+    border-collapse: collapse;
+    font-family: var(--font-ui);
+    font-size: calc(14px * var(--fs));
+  }
+
+  .clio-table th {
+    background: var(--surface-table-header);
+    color: var(--text-ui);
+    font-weight: 600;
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    white-space: nowrap;
+  }
+
+  .clio-table td {
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    color: var(--text-ui);
+    white-space: nowrap;
+  }
+
+  .clio-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .clio-table .num {
+    text-align: right;
+    font-family: var(--font-code);
+  }
+
+  /* Inline Cards (File / Diff / Approval — NO nested cards!) */
+  .inline-card {
+    margin: 16px 0;
+    background: var(--surface-interactive);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    padding: 12px 14px;
+    font-family: var(--font-ui);
+  }
+
+  .inline-card.approval {
+    border-color: var(--border-strong);
+  }
+
+  .card-row-between {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .file-name {
+    font-size: calc(15px * var(--fs));
+    font-weight: 500;
+    color: var(--text-ui);
+    word-break: break-all;
+  }
+
+  .file-meta {
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  /* Monochrome Diff (NO red/green!) */
+  .diff-lines {
+    margin: 10px 0;
+    border-top: 1px solid var(--border-hairline);
+    border-bottom: 1px solid var(--border-hairline);
+    padding: 6px 0;
+    font-family: var(--font-code);
+    font-size: calc(13px * var(--fs));
+    line-height: 1.5;
+    overflow-x: auto;
+  }
+
+  .diff-add {
+    background: var(--surface-table-header);
+    border-left: 2px solid var(--text-ui);
+    padding: 2px 8px;
+    color: var(--text-ui);
+    white-space: pre;
+  }
+
+  .diff-del {
+    background: var(--surface-subtle);
+    border-left: 2px solid var(--border-strong);
+    padding: 2px 8px;
+    color: var(--text-muted);
+    text-decoration: line-through;
+    white-space: pre;
+  }
+
+  .diff-ctx {
+    padding: 2px 10px;
+    color: var(--text-secondary);
+    white-space: pre;
+  }
+
+  /* Transfer Row */
+  .transfer-row {
+    margin: 12px 0;
+    padding: 8px 0;
+    border-top: 1px solid var(--border-hairline);
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+  }
+
+  .text-action {
+    font-weight: 500;
+    color: var(--text-ui);
+    cursor: pointer;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+  }
+
+  /* Buttons */
+  .btn-primary {
+    appearance: none;
+    border: none;
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+    font-family: var(--font-ui);
+    font-size: calc(15px * var(--fs));
+    font-weight: 500;
+    min-height: 40px;
+    padding: 0 16px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn-secondary {
+    appearance: none;
+    border: 1px solid var(--border-hairline);
+    background: var(--surface-interactive);
+    color: var(--text-ui);
+    font-family: var(--font-ui);
+    font-size: calc(15px * var(--fs));
+    font-weight: 500;
+    min-height: 40px;
+    padding: 0 14px;
+    border-radius: 10px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+
+  .btn-compact {
+    min-height: 32px;
+    padding: 0 10px;
+    font-size: calc(13px * var(--fs));
+    border-radius: 8px;
+  }
+
+  .approval-cmd {
+    margin: 10px 0 12px;
+    padding: 8px 0 8px 10px;
+    border-left: 2px solid var(--border-strong);
+    font-family: var(--font-code);
+    font-size: calc(14px * var(--fs));
+    color: var(--text-ui);
+    word-break: break-all;
+  }
+
+  .approval-actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Reply Footer (Source Chips + Action Icons + Colophon Seal) */
+  .reply-footer {
+    margin-top: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .source-chip {
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+    border: 1px solid var(--border-hairline);
+    border-radius: 6px;
+    padding: 2px 8px;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .reply-icons {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--text-secondary);
+  }
+
+  /* ===== Working Orb Status & Thinking Disclosure ===== */
+  .status-line {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+    cursor: pointer;
+    padding: 4px 0;
+  }
+
+  .status-obj {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .status-timer {
+    color: var(--text-muted);
+    white-space: nowrap;
+    flex-shrink: 0;
+  }
+
+  .thinking-box {
+    margin: 6px 0 12px 26px;
+    padding-left: 10px;
+    border-left: 1px solid var(--border-hairline);
+    font-size: calc(13px * var(--fs));
+    line-height: 1.45;
+    color: var(--text-muted);
+    max-height: calc(13px * var(--fs) * 1.45 * 3 + 4px);
+    overflow-y: auto;
+  }
+
+  /* ===== Casual Chat (闲聊) ===== */
+  .casual-group {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 16px;
+  }
+
+  .casual-stack {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    max-width: 75%;
+  }
+
+  .casual-bubble {
+    background: var(--surface-interactive);
+    border: 1px solid var(--border-hairline);
+    border-radius: 16px;
+    padding: 9px 13px;
+    font-family: var(--font-ui);
+    font-size: calc(16px * var(--fs));
+    line-height: 1.5;
+    color: var(--text-ui);
+  }
+
+  .cross-event {
+    text-align: center;
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+    margin: 12px 0 16px;
+  }
+
+  /* ===== Empty Session ===== */
+  .empty-wrap {
+    min-height: 260px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 24px 8px;
+    gap: 12px;
+  }
+
+  .empty-greeting {
+    font-family: var(--font-prose);
+    font-size: calc(22px * var(--fs));
+    font-weight: 700;
+    line-height: 1.35;
+    color: var(--text-prose);
+    margin: 0;
+  }
+
+  .empty-sub {
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+    max-width: 320px;
+  }
+
+  /* ===== Floating Bottom Controls (Scroll-to-bottom + Queued Tray + Input Capsule) ===== */
+  .bottom-dock {
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    pointer-events: none;
+  }
+
+  .bottom-dock > * {
+    pointer-events: auto;
+  }
+
+  .scroll-bottom-btn {
+    min-width: 38px;
+    height: 38px;
+    padding: 0 10px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    color: var(--text-ui);
+    margin-bottom: 12px;
+    cursor: pointer;
+  }
+
+  .queued-tray {
+    margin-bottom: 8px;
+    background: var(--surface-interactive);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+    padding: 8px 12px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px 10px;
+    font-size: calc(12px * var(--fs));
+  }
+
+  .queued-text {
+    color: var(--text-secondary);
+    min-width: 0;
+    flex: 1;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .queued-ops {
+    display: flex;
+    gap: 8px;
+    color: var(--text-ui);
+    font-weight: 500;
+    flex-shrink: 0;
+  }
+
+  .offline-strip {
+    margin-bottom: 8px;
+    padding: 6px 12px;
+    background: var(--surface-subtle);
+    border: 1px solid var(--border-hairline);
+    border-radius: 8px;
+    font-size: calc(12px * var(--fs));
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .input-capsule {
+    min-height: 48px;
+    border-radius: 24px;
+    padding: 6px;
+    display: flex;
+    align-items: flex-end;
+    gap: 8px;
+    position: relative;
+  }
+
+  .input-circle-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    border: none;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    cursor: pointer;
+  }
+
+  .input-plus {
+    background: transparent;
+    color: var(--text-secondary);
+  }
+
+  .input-send-disabled {
+    background: var(--action-disabled-bg);
+    color: var(--action-disabled-fg);
+  }
+
+  .input-send-primary {
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+  }
+
+  .input-send-secondary {
+    background: var(--surface-interactive);
+    color: var(--text-ui);
+    border: 1px solid var(--border-strong);
+  }
+
+  .input-field {
+    flex: 1;
+    min-width: 0;
+    padding: 6px 0;
+    font-family: var(--font-ui);
+    font-size: calc(16px * var(--fs));
+    line-height: 1.45;
+    color: var(--text-ui);
+    overflow-y: auto;
+    word-break: break-word;
+  }
+
+  .input-placeholder {
+    color: var(--text-muted);
+  }
+
+  .longpress-menu {
+    position: absolute;
+    right: 4px;
+    bottom: 54px;
+    background: var(--surface-interactive);
+    border: 1px solid var(--border-strong);
+    border-radius: 12px;
+    box-shadow: var(--glass-shadow);
+    padding: 4px;
+    width: 178px;
+    max-width: calc(100% - 8px);
+    z-index: 30;
+  }
+
+  .lp-item {
+    padding: 8px 10px;
+    border-radius: 8px;
+    font-size: calc(13px * var(--fs));
+    color: var(--text-ui);
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+  }
+
+  .lp-item.active {
+    background: var(--surface-subtle);
+    font-weight: 500;
+  }
+
+  .lp-sub {
+    font-size: calc(11px * var(--fs));
+    color: var(--text-muted);
+    font-weight: 400;
+  }
+
+  /* Simulated iOS Chinese IME Keyboard */
+  .ios-keyboard {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: var(--kbd-bg);
+    border-top: 1px solid var(--border-hairline);
+    z-index: 22;
+    display: flex;
+    flex-direction: column;
+    padding: 6px 6px 14px;
+    gap: 6px;
+    user-select: none;
+  }
+
+  .kbd-bar {
+    display: flex;
+    justify-content: space-between;
+    padding: 2px 8px 4px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    border-bottom: 1px solid var(--border-hairline);
+  }
+
+  .kbd-row {
+    display: flex;
+    justify-content: center;
+    gap: 5px;
+  }
+
+  .kbd-key {
+    flex: 1;
+    max-width: 38px;
+    height: 36px;
+    background: var(--kbd-key);
+    border-radius: 5px;
+    border: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: var(--text-ui);
+  }
+
+  .kbd-space {
+    flex: 4;
+    max-width: 190px;
+  }
+
+  /* ===== Session List ===== */
+  .list-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg-paper);
+  }
+
+  .list-top {
+    padding: 12px 12px 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .assistant-filter {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    overflow-x: auto;
+    padding: 3px;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .af-item {
+    position: relative;
+    border-radius: 999px;
+    cursor: pointer;
+    flex-shrink: 0;
+    border: 2px solid transparent;
+    padding: 2px;
+  }
+
+  .af-item.selected {
+    border-color: var(--focus-ring);
+  }
+
+  .list-pending-banner {
+    padding: 10px 14px;
+    border-bottom: 1px solid var(--border-hairline);
+    background: var(--surface-subtle);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: calc(13px * var(--fs));
+    font-weight: 500;
+    color: var(--text-ui);
+  }
+
+  .list-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+  }
+
+  .session-row {
+    min-height: 64px;
+    padding: 10px 14px;
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    border-bottom: 1px solid var(--border-hairline);
+    cursor: pointer;
+    position: relative;
+  }
+
+  .session-row.open-card {
+    background: var(--surface-subtle);
+  }
+
+  .session-row.focused-card::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 8px;
+    bottom: 8px;
+    width: 2.5px;
+    background: var(--text-ui);
+  }
+
+  .sr-mid {
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sr-title {
+    font-size: calc(15px * var(--fs));
+    font-weight: 500;
+    color: var(--text-ui);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .sr-node {
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+    margin-top: 1px;
+  }
+
+  .sr-preview {
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+
+  .sr-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .sr-time {
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+  }
+
+  .card-num-badge {
+    font-family: var(--font-code);
+    font-size: 10px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border-strong);
+    color: var(--text-secondary);
+  }
+
+  .list-bottom-nav {
+    height: 48px;
+    flex-shrink: 0;
+    border-top: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    padding: 0 8px;
+    background: var(--bg-paper);
+  }
+
+  .nav-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+    padding: 6px 8px;
+    border-radius: 8px;
+    cursor: pointer;
+  }
+
+  .nav-item.active {
+    color: var(--text-ui);
+    font-weight: 600;
+  }
+
+  /* ===== Settings View ===== */
+  .settings-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .settings-inner {
+    max-width: 680px;
+    margin: 0 auto;
+  }
+
+  .settings-section {
+    margin-bottom: 20px;
+  }
+
+  .settings-heading {
+    font-size: calc(13px * var(--fs));
+    font-weight: 600;
+    color: var(--text-muted);
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--border-hairline);
+    margin-bottom: 2px;
+  }
+
+  .setting-row {
+    min-height: 48px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .setting-title {
+    font-size: calc(15px * var(--fs));
+    color: var(--text-ui);
+  }
+
+  .setting-desc {
+    font-size: calc(12px * var(--fs));
+    color: var(--text-muted);
+    margin-top: 2px;
+  }
+
+  .setting-val {
+    font-size: calc(13px * var(--fs));
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  /* ===== Preview Card (for 2nd/3rd desktop pane) ===== */
+  .preview-scroll {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 16px;
+  }
+
+  .alert-banner {
+    padding: 8px 10px;
+    border: 1px solid var(--border-strong);
+    background: var(--surface-table-header);
+    border-radius: 8px;
+    font-size: 12px;
+    color: var(--text-ui);
+    margin-bottom: 12px;
+  }
+</style>
+</head>
+<body>
+
+<header class="wb-header">
+  <div class="wb-row">
+    <div class="wb-brand">
+      <span class="seal seal-wb">克</span>
+      <span>Clio v2 布局线框原型</span>
+    </div>
+    <div class="wb-group" id="state-tabs">
+      <button class="wb-btn active" data-state="task">做事会话</button>
+      <button class="wb-btn" data-state="empty">空会话</button>
+      <button class="wb-btn" data-state="casual">闲聊</button>
+      <button class="wb-btn" data-state="working">干活中 · 插话/排队</button>
+      <button class="wb-btn" data-state="approval">等审批</button>
+      <button class="wb-btn" data-state="error">出错与停止</button>
+      <button class="wb-btn" data-state="keyboard">键盘 + 多行 + 回到底部</button>
+      <button class="wb-btn" data-state="list">会话列表</button>
+      <button class="wb-btn" data-state="settings">设置</button>
+    </div>
+  </div>
+
+  <div class="wb-row">
+    <div class="wb-group" id="view-tabs">
+      <span class="wb-label">尺寸：</span>
+      <button class="wb-btn active" data-view="all">全部并排</button>
+      <button class="wb-btn" data-view="phones">仅手机 (3款)</button>
+      <button class="wb-btn" data-view="desktops">仅电脑 (窄/宽/独立窗)</button>
+    </div>
+
+    <div class="wb-sep"></div>
+
+    <div class="wb-group" id="desktop-width-tabs">
+      <span class="wb-label">电脑宽窗：</span>
+      <button class="wb-btn" data-dw="900">900</button>
+      <button class="wb-btn active" data-dw="1280">1280</button>
+      <button class="wb-btn" data-dw="1440">1440</button>
+      <button class="wb-btn" data-dw="1920">1920</button>
+    </div>
+
+    <div class="wb-group" id="desktop-card-tabs">
+      <button class="wb-btn" data-cards="1">1 卡</button>
+      <button class="wb-btn active" data-cards="2">2 卡</button>
+      <button class="wb-btn" data-cards="3">3 卡</button>
+      <button class="wb-btn active" id="toggle-sidebar">侧栏开</button>
+      <button class="wb-btn" id="toggle-narrow">窄窗 840</button>
+    </div>
+
+    <div class="wb-sep"></div>
+
+    <div class="wb-group" id="theme-tabs">
+      <button class="wb-btn active" data-theme="light">浅色</button>
+      <button class="wb-btn" data-theme="dark">深色</button>
+      <button class="wb-btn" data-theme="oled">纯黑</button>
+    </div>
+
+    <div class="wb-group">
+      <button class="wb-btn" id="toggle-guides">基准线</button>
+      <button class="wb-btn" id="toggle-rt">降透明</button>
+      <button class="wb-btn" id="toggle-font">大字号</button>
+      <button class="wb-btn" id="toggle-gray">灰度</button>
+      <button class="wb-btn" id="toggle-scale">缩放：并排适应</button>
+    </div>
+  </div>
+</header>
+
+<main class="wb-stage" id="stage"></main>
+
+<script>
+(function () {
+  const state = {
+    page: 'task',
+    view: 'all',
+    desktopW: 1280,
+    desktopCards: 2,
+    sidebarOpen: true,
+    narrowW: 840,
+    focusedCard: 0,
+    footprintOpen: true,
+    thinkingOpen: true,
+    filterAssistant: null,
+    actualScale: false
+  };
+
+  /* Monochrome Lucide-style SVG icons (1.6px stroke, round cap) */
+  const ICONS = {
+    menu: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><line x1="4" y1="7" x2="20" y2="7"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="17" x2="20" y2="17"/></svg>',
+    settings: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>',
+    plus: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>',
+    arrowUp: '<svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="19" x2="12" y2="5"/><polyline points="6 11 12 5 18 11"/></svg>',
+    arrowDown: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><polyline points="6 13 12 19 18 13"/></svg>',
+    stop: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="6" width="12" height="12" rx="2"/></svg>',
+    copy: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>',
+    retry: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>',
+    more: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/></svg>',
+    popout: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>',
+    dock: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><line x1="9" y1="4" x2="9" y2="20"/></svg>',
+    close: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>',
+    folder: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+    users: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="7" r="4"/><path d="M3 21v-2a4 4 0 0 1 4-4h4a4 4 0 0 1 4 4v2"/><circle cx="17" cy="9" r="3"/><path d="M21 21v-2a3 3 0 0 0-2-2.83"/></svg>',
+    file: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>',
+    alert: '<svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="8" x2="12" y2="12.5"/><circle cx="12" cy="16" r="0.8" fill="currentColor"/></svg>'
+  };
+
+  /* Ink Orb SVG variants (monochrome ink dots, zero color encoding) */
+  function orbSVG(mode, small) {
+    const cls = small ? 'orb orb-sm' : 'orb';
+    if (mode === 'pause') {
+      return '<span class="' + cls + '" title="等你批准"><svg viewBox="0 0 18 18" width="100%" height="100%" fill="currentColor"><rect x="4.5" y="3.5" width="3" height="11" rx="1"/><rect x="10.5" y="3.5" width="3" height="11" rx="1"/></svg></span>';
+    }
+    if (mode === 'error') {
+      return '<span class="' + cls + '" title="出错">' + ICONS.alert + '</span>';
+    }
+    if (mode === 'stopped') {
+      return '<span class="' + cls + '" title="已停止"><svg viewBox="0 0 18 18" width="100%" height="100%" fill="currentColor"><rect x="4.5" y="4.5" width="9" height="9" rx="1.5"/></svg></span>';
+    }
+    /* Working dot cluster */
+    return '<span class="' + cls + '" title="干活中"><svg viewBox="0 0 20 20" width="100%" height="100%">' +
+      '<circle cx="10" cy="4" r="1.4" fill="var(--orb-near)"/>' +
+      '<circle cx="15" cy="7" r="1.2" fill="var(--orb-mid)"/>' +
+      '<circle cx="15.5" cy="12.5" r="1.1" fill="var(--orb-far)"/>' +
+      '<circle cx="10" cy="16" r="1.3" fill="var(--orb-near)"/>' +
+      '<circle cx="4.5" cy="12.5" r="1.2" fill="var(--orb-mid)"/>' +
+      '<circle cx="5" cy="7" r="1.0" fill="var(--orb-far)"/>' +
+      '<circle cx="10" cy="10" r="1.6" fill="var(--orb-near)"/>' +
+      '<circle cx="12.5" cy="9.5" r="0.9" fill="var(--orb-mid)"/>' +
+      '<circle cx="7.8" cy="11.5" r="0.9" fill="var(--orb-far)"/>' +
+      '</svg></span>';
+  }
+
+  /* Sample Assistants & Sessions */
+  const ASSISTANTS = [
+    { id: 'dev', short: '码', name: '代码助手' },
+    { id: 'doc', short: '文', name: '文档助手' },
+    { id: 'ops', short: '维', name: '运维助手' }
+  ];
+
+  const SESSIONS = [
+    { id: 's1', a: 'ops', title: '清理构建目录并跑回归', node: '香港 VPS', preview: '等你批准：要运行 rm -rf build', time: '刚刚', status: 'pause', openIdx: 2 },
+    { id: 's2', a: 'dev', title: '梳理发布说明与布局规范', node: '香港 VPS', preview: '已生成发布说明改动稿，等待审阅', time: '14:18', status: 'working', openIdx: 0 },
+    { id: 's3', a: 'doc', title: '文档助手 · 闲聊', node: '', preview: '收到了代码会话的消息', time: '13:40', status: 'idle', casual: true, openIdx: 1 },
+    { id: 's4', a: 'dev', title: '验证 iPhone 宋体与行高', node: '', preview: '正文 17 pt 行高 1.65 读起来最舒展', time: '昨天', status: 'idle', openIdx: -1 },
+    { id: 's5', a: 'ops', title: 'Headscale 中转连通性检查', node: '香港 VPS', preview: '局域网直连延迟 4 ms，已记录', time: '周三', status: 'idle', openIdx: -1 }
+  ];
+
+  function getAssistant(id) {
+    return ASSISTANTS.find(x => x.id === id) || ASSISTANTS[0];
+  }
+
+  /* Geometry calculation helper matching ADR-0010 & DESIGN.md */
+  function calcMetrics(containerW, safeLeft, safeRight, compactInputCap) {
+    const usableW = containerW - safeLeft - safeRight;
+    const proseW = usableW >= 712 ? 680 : Math.max(120, usableW - 32);
+    const inputSideGap = (proseW < 348 && compactInputCap) ? 16 : 30;
+    const inputW = usableW >= 712 ? 652 : Math.max(120, usableW - inputSideGap * 2);
+    const textAreaW = Math.max(40, inputW - 100);
+    return { usableW, proseW, inputW, textAreaW };
+  }
+
+  /* Render session body content for a given page state */
+  function renderSessionBody(pageState, opts) {
+    const { isFocused, showSeal, proseW, isNarrow } = opts;
+    const sealCls = showSeal ? (isFocused ? 'seal seal-sm' : 'seal seal-sm seal-muted') : '';
+
+    if (pageState === 'empty') {
+      return `
+        <div class="empty-wrap">
+          <span class="seal seal-lg">克</span>
+          <h1 class="empty-greeting">今天要交代什么事？</h1>
+          <div class="empty-sub">代码助手 · 本机节点（不依赖远端节点即可使用）</div>
+          <div class="empty-sub" style="color:var(--text-muted); border-top:1px solid var(--border-hairline); padding-top:10px; margin-top:4px;">
+            提示：本机节点不支持运行命令；需要执行命令时，可在「新对话」中选择香港 VPS。
+          </div>
+        </div>`;
+    }
+
+    if (pageState === 'casual') {
+      return `
+        <div class="user-row">
+          <div class="user-bubble-wrap">
+            <div class="user-bubble">帮我看一眼刚才那份交接说明里，还有没有漏掉回退步骤？</div>
+          </div>
+          <span class="avatar avatar-user" style="width:28px;height:28px;font-size:12px;">我</span>
+        </div>
+
+        <div class="casual-group">
+          <span class="avatar" style="width:30px;height:30px;font-size:13px;">文</span>
+          <div class="casual-stack">
+            <div class="casual-bubble">我这就开一个做事会话去帮你查一下。</div>
+            <div class="casual-bubble">翻完把核对结果带回来给你。</div>
+          </div>
+        </div>
+
+        <div class="cross-event">收到了「交接说明核对」会话的消息 ›</div>
+
+        <div class="casual-group">
+          <span class="avatar" style="width:30px;height:30px;font-size:13px;">文</span>
+          <div class="casual-stack">
+            <div class="casual-bubble">看过了，回退步骤还在，不过缺了一条备份校验命令。</div>
+          </div>
+        </div>
+
+        <div class="code-block" title="长内容破出短气泡，按正文栏全宽排布">
+          <div class="code-head">
+            <span>sh · 破出气泡全宽展示</span>
+            <span class="code-tools"><span>行号</span><span>复制</span></span>
+          </div>
+          <pre class="code-pre">sha256sum backup-2026-12-11.sqlite3 &gt; backup.sha256</pre>
+        </div>
+
+        <div class="inline-card">
+          <div class="card-row-between">
+            <div>
+              <div class="file-name">交接说明.md</div>
+              <div class="file-meta">Markdown · 18 KB · 香港 VPS › 主文件夹</div>
+            </div>
+            <div style="display:flex;align-items:center;gap:6px;">
+              <button class="btn-secondary btn-compact">预览</button>
+              <button class="icon-btn">${ICONS.more}</button>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    if (pageState === 'working') {
+      const thinkBlock = state.thinkingOpen ? `
+        <div class="thinking-box">
+          正在核对 docs/adr/0010 与 0012 的浮层高度规则。先读取 DESIGN.md 第 6 节的 ScrollEdge 长度，再比对 900 pt 断点下 3 张并排卡片的可用正文栏宽……
+        </div>` : '';
+
+      return `
+        <div class="user-row">
+          <div class="user-bubble-wrap">
+            <div class="user-bubble">把第一期所有界面在 900 pt 和 1280 pt 下的宽度重新算一遍。</div>
+          </div>
+          <span class="avatar avatar-user" style="width:28px;height:28px;font-size:12px;">我</span>
+        </div>
+
+        <div class="byline">
+          <span class="avatar" style="width:22px;height:22px;font-size:11px;">码</span>
+          <span class="byline-name">代码助手</span>
+        </div>
+
+        <div class="prose" style="margin-bottom:12px;">
+          <p>我先把现有设计文档里的栏宽、边距和断点汇总出来，再逐项验算单卡最小宽度。</p>
+        </div>
+
+        <div class="status-line" data-action="toggle-thinking">
+          ${orbSVG('working', false)}
+          <span class="status-obj">读 <span class="code-inline">docs/adr/0012-desktop-card-layout.md</span></span>
+          <span class="status-timer">· 12 秒 ${state.thinkingOpen ? '⌄' : '›'}</span>
+        </div>
+        ${thinkBlock}
+
+        <div class="user-row" style="margin-top:16px;margin-bottom:8px;">
+          <div class="user-bubble-wrap">
+            <div class="user-bubble">对了，顺便把 iPhone SE 弹键盘的高度也算进去。</div>
+            <span class="steer-caption">插话 · 这一步做完马上看</span>
+          </div>
+          <span class="avatar avatar-user" style="width:28px;height:28px;font-size:12px;">我</span>
+        </div>`;
+    }
+
+    if (pageState === 'approval') {
+      const approveBtnCls = isFocused ? 'btn-primary' : 'btn-secondary';
+      return `
+        <div class="user-row">
+          <div class="user-bubble-wrap">
+            <div class="user-bubble">帮我清理旧的构建缓存，然后跑一遍完整测试。</div>
+          </div>
+          <span class="avatar avatar-user" style="width:28px;height:28px;font-size:12px;">我</span>
+        </div>
+
+        <div class="byline">
+          <span class="avatar" style="width:22px;height:22px;font-size:11px;">维</span>
+          <span class="byline-name">运维助手</span>
+        </div>
+
+        <div class="inline-card approval">
+          <div class="card-row-between" style="margin-bottom:6px;">
+            <div style="display:flex;align-items:center;gap:8px;font-size:calc(13px * var(--fs));font-weight:500;">
+              ${orbSVG('pause', false)}
+              <span>等你批准 · 运行命令</span>
+            </div>
+            <span class="node-tag">香港 VPS</span>
+          </div>
+          <div style="font-size:calc(12px * var(--fs));color:var(--text-muted);">运维助手 · 档位：每次问（一直等待，不自动拒绝）</div>
+          <div class="approval-cmd">rm -rf build/cache &amp;&amp; go test ./...</div>
+          <div class="approval-actions" style="${proseW < 310 ? 'flex-direction:column;' : ''}">
+            <button class="btn-secondary" style="${proseW < 310 ? 'width:100%;' : ''}">拒绝</button>
+            <button class="${approveBtnCls}" style="${proseW < 310 ? 'width:100%;' : ''}">批准</button>
+          </div>
+        </div>
+
+        <div style="font-size:calc(12px * var(--fs));color:var(--text-muted);margin-top:8px;">
+          注：此状态下审批卡「批准」占用唯一实心主按钮，建议底部空输入框的「停止」键降级为描边次级钮，避免单屏双主钮冲突。
+        </div>`;
+    }
+
+    if (pageState === 'error') {
+      return `
+        <div class="user-row">
+          <div class="user-bubble-wrap">
+            <div class="user-bubble">把刚才那版发布说明同步检查一下。</div>
+          </div>
+          <span class="avatar avatar-user" style="width:28px;height:28px;font-size:12px;">我</span>
+        </div>
+
+        <div class="byline">
+          <span class="avatar" style="width:22px;height:22px;font-size:11px;">码</span>
+          <span class="byline-name">代码助手</span>
+        </div>
+
+        <div class="prose" style="margin-bottom:12px;">
+          <p>已完成前两节文字核对，正准备拉取远端文件版本信息——</p>
+        </div>
+
+        <div class="status-line" style="color:var(--text-ui);margin-bottom:16px;">
+          ${orbSVG('error', false)}
+          <span>网络断了，连不上香港 VPS · <span class="text-action">重试</span></span>
+        </div>
+
+        <div class="status-line" style="color:var(--text-secondary);">
+          ${orbSVG('stopped', false)}
+          <span>上一轮已手动停止 · 已保留前 180 字</span>
+        </div>`;
+    }
+
+    /* Default: 'task' OR 'keyboard' (rich long reply with footprint, prose, table, code, file, diff, transfer, seal) */
+    const footprintDetail = state.footprintOpen ? `
+      <div class="footprint-detail">
+        <div class="footprint-step"><span>读 <span class="code-inline">交接说明.md</span>（第 1–84 行）</span><span>0.2 秒</span></div>
+        <div class="footprint-step"><span>搜索 <span class="code-inline">回退步骤</span>（命中 2 处）</span><span>0.4 秒</span></div>
+        <div class="footprint-step"><span>运行 <span class="code-inline">go test ./...</span>（全部通过）</span><span>1.8 秒</span></div>
+      </div>` : '';
+
+    return `
+      <div class="user-row">
+        <div class="user-bubble-wrap">
+          <div class="user-bubble">把交接说明整理成发布说明，保留回退步骤，并列出各端布局的宽度检查。</div>
+        </div>
+        <span class="avatar avatar-user" style="width:28px;height:28px;font-size:12px;">我</span>
+      </div>
+
+      <div class="byline">
+        <span class="avatar" style="width:22px;height:22px;font-size:11px;">码</span>
+        <span class="byline-name">代码助手</span>
+      </div>
+
+      <button class="footprint-btn" data-action="toggle-footprint">
+        <span>读了 3 个文件、搜索 2 次、运行 1 条命令 ${state.footprintOpen ? '⌄' : '›'}</span>
+      </button>
+      ${footprintDetail}
+
+      <div class="prose">
+        <p>我把「服务启动」和「日志检查」分成两节，保留了原文的回退步骤。正文直接铺在宣纸底色上，中文段落两端对齐、末行左对齐，不加首行缩进。</p>
+        <h2>各端栏宽核验</h2>
+        <p>超宽表格在容器内横向滚动，不会撑破正文栏的左右两条基准线。下面这张表可直接左右滑动测试：</p>
+      </div>
+
+      <div class="table-wrap">
+        <table class="clio-table">
+          <thead>
+            <tr>
+              <th>屏幕形态</th>
+              <th class="num">容器宽</th>
+              <th class="num">正文栏</th>
+              <th class="num">输入框</th>
+              <th class="num">纯字区</th>
+              <th>判定</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td>iPhone 17 Pro</td><td class="num">402 pt</td><td class="num">370 pt</td><td class="num">342 pt</td><td class="num">242 pt</td><td>舒适</td></tr>
+            <tr><td>iPhone SE</td><td class="num">375 pt</td><td class="num">343 pt</td><td class="num">315 pt</td><td class="num">215 pt</td><td>键盘挤</td></tr>
+            <tr><td>电脑 900 · 3卡开侧栏</td><td class="num">212 pt</td><td class="num">180 pt</td><td class="num">180 pt</td><td class="num">80 pt</td><td>崩坏</td></tr>
+            <tr><td>电脑 1280 · 3卡收侧栏</td><td class="num">426 pt</td><td class="num">394 pt</td><td class="num">366 pt</td><td class="num">266 pt</td><td>可用</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="code-block">
+        <div class="code-head">
+          <span>go · 宽度计算规则</span>
+          <span class="code-tools"><span>换行</span><span>行号</span><span>复制</span></span>
+        </div>
+        <pre class="code-pre">func maxSplitCards(mainWidth float32) int {
+    if mainWidth &lt; 720 { return 1 }
+    if mainWidth &lt; 1080 { return 2 }
+    return 3
+}</pre>
+      </div>
+
+      <div class="inline-card">
+        <div class="card-row-between">
+          <div>
+            <div class="file-name">交接说明.md</div>
+            <div class="file-meta">Markdown · 18 KB · 香港 VPS › 主文件夹</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn-secondary btn-compact">预览</button>
+            ${!isNarrow ? '<button class="icon-btn" title="取出为卡片">' + ICONS.popout + '</button>' : ''}
+            <button class="icon-btn" title="更多">${ICONS.more}</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="inline-card">
+        <div class="card-row-between">
+          <div>
+            <div class="file-name">发布说明.md</div>
+            <div class="file-meta">香港 VPS › 主文件夹 · 待审阅 · 新增 12 行，删除 3 行</div>
+          </div>
+          <button class="btn-secondary btn-compact">查看差异</button>
+        </div>
+        <div class="diff-lines">
+          <div class="diff-ctx">  ## 回退步骤</div>
+          <div class="diff-del">- 直接覆盖旧版数据库文件</div>
+          <div class="diff-add">+ 应用前自动保留旧版快照，核对校验值后再切换</div>
+        </div>
+      </div>
+
+      <div class="transfer-row">
+        <span>香港 VPS → 本机 · 已保存</span>
+        <span class="text-action">查看位置</span>
+      </div>
+
+      <div class="reply-footer">
+        <span class="source-chip">交接说明.md · 第 12–27 行</span>
+        <div class="reply-icons">
+          <span>${ICONS.copy}</span>
+          <span>${ICONS.retry}</span>
+          <span>${ICONS.more}</span>
+          ${showSeal ? '<span class="' + sealCls + '" title="最新一轮回答落款朱印">克</span>' : ''}
+        </div>
+      </div>`;
+  }
+
+  /* Render Bottom Floating Dock (Input Capsule + Scroll-to-Bottom + Queued Tray + Keyboard) */
+  function renderBottomDock(pageState, cfg) {
+    const { isPhone, isLandscape, isFocused, inputW, kbdH } = cfg;
+    const showKbd = pageState === 'keyboard' && isPhone;
+    const showScrollBtn = pageState === 'keyboard' || pageState === 'working';
+    const showQueued = pageState === 'working';
+    const showOffline = pageState === 'error';
+    const showLongPress = pageState === 'working' && isFocused;
+
+    const bottomOffset = showKbd ? (kbdH + 8) : (isPhone ? 24 : 20);
+    const multiline = pageState === 'keyboard';
+
+    /* Determine send button state per ADR-0011 & single-primary-button proposal */
+    let sendBtnHtml = '';
+    if (pageState === 'working') {
+      sendBtnHtml = `<button class="input-circle-btn ${isFocused ? 'input-send-primary' : 'input-send-secondary'}" title="点一下插话，长按或右键选排队">${ICONS.arrowUp}</button>`;
+    } else if (pageState === 'approval') {
+      /* Proposal: demote Stop square to secondary outline while Approval Card holds the single primary solid button */
+      sendBtnHtml = `<button class="input-circle-btn input-send-secondary" title="停止当前回合（等待审批时退为次级钮）">${ICONS.stop}</button>`;
+    } else if (pageState === 'keyboard') {
+      sendBtnHtml = `<button class="input-circle-btn ${isFocused ? 'input-send-primary' : 'input-send-secondary'}" title="发送">${ICONS.arrowUp}</button>`;
+    } else if (pageState === 'error') {
+      sendBtnHtml = `<button class="input-circle-btn input-send-disabled" title="等待节点重连">${ICONS.arrowUp}</button>`;
+    } else {
+      sendBtnHtml = `<button class="input-circle-btn input-send-disabled" title="发送">${ICONS.arrowUp}</button>`;
+    }
+
+    /* Multiline sample text (respecting 35-40% cap visually) */
+    const maxInputH = showKbd ? (isLandscape ? 58 : 112) : 140;
+    const fieldHtml = multiline
+      ? `<div class="input-field" style="max-height:${maxInputH - 12}px;">这是多行输入撑高的测试文案：胶囊底边不动、顶边向上撑高，圆角保持 24 pt，左右按钮锚定底部不跳动。超出行数或 35%–40% 可用高度上限后转为框内滚动。</div>`
+      : (pageState === 'working'
+        ? `<div class="input-field">顺便核对一下纯黑模式的对比度</div>`
+        : `<div class="input-field input-placeholder">交代一件事，或随便聊聊…</div>`);
+
+    const kbdHtml = showKbd ? `
+      <div class="ios-keyboard" style="height:${kbdH}px;">
+        <div class="kbd-bar"><span>布局</span><span>卡片</span><span>输入框</span><span>审批</span><span>纸墨</span></div>
+        <div class="kbd-row">${'QWERTYUIOP'.split('').map(k => '<span class="kbd-key">' + k + '</span>').join('')}</div>
+        <div class="kbd-row">${'ASDFGHJKL'.split('').map(k => '<span class="kbd-key">' + k + '</span>').join('')}</div>
+        <div class="kbd-row">${'ZXCVBNM'.split('').map(k => '<span class="kbd-key">' + k + '</span>').join('')}</div>
+        ${kbdH > 230 ? '<div class="kbd-row"><span class="kbd-key">123</span><span class="kbd-key kbd-space">空格</span><span class="kbd-key">发送</span></div>' : ''}
+      </div>` : '';
+
+    return `
+      <div class="bottom-dock" style="bottom:${bottomOffset}px;">
+        ${showScrollBtn ? `
+          <div class="scroll-bottom-btn glass" title="回到底部（干活中缩进墨点球）">
+            ${pageState === 'working' ? orbSVG('working', true) : ''}
+            ${ICONS.arrowDown}
+          </div>` : ''}
+        ${showQueued ? `
+          <div class="queued-tray" style="width:${inputW}px;">
+            <span class="queued-text"><strong>排队中</strong> · 等这一轮做完再帮我导出 PDF 摘要</span>
+            <span class="queued-ops"><span>改插话</span><span>改</span><span>撤</span></span>
+          </div>` : ''}
+        ${showOffline ? `
+          <div class="offline-strip" style="width:${inputW}px;">
+            ${ICONS.alert}
+            <span>香港 VPS 离线 · 正在重连（可继续编辑草稿）</span>
+          </div>` : ''}
+        <div class="input-capsule glass" style="width:${inputW}px;">
+          <button class="input-circle-btn input-plus" title="添加文件或授权文件夹">${ICONS.plus}</button>
+          ${fieldHtml}
+          ${sendBtnHtml}
+          ${showLongPress ? `
+            <div class="longpress-menu">
+              <div class="lp-item active"><span>插话（马上看）</span><span class="lp-sub">做完这一步就读 · 默认</span></div>
+              <div class="lp-item"><span>排队（等它说完）</span><span class="lp-sub">本轮结束再处理 · Alt+Enter</span></div>
+            </div>` : ''}
+        </div>
+      </div>
+      ${kbdHtml}`;
+  }
+
+  /* Render Session List Panel (used in both phone 'list' page and desktop sidebar) */
+  function renderSessionList(isDesktopSidebar) {
+    const filtered = state.filterAssistant
+      ? SESSIONS.filter(s => s.a === state.filterAssistant)
+      : SESSIONS;
+
+    const filterAvatars = ASSISTANTS.map(a => `
+      <div class="af-item ${state.filterAssistant === a.id ? 'selected' : ''}" data-action="filter-assistant" data-aid="${a.id}" title="筛选 ${a.name}（再点取消）">
+        <span class="avatar" style="width:36px;height:36px;font-size:14px;">${a.short}</span>
+      </div>`).join('');
+
+    const casualShortcut = state.filterAssistant ? (() => {
+      const asst = getAssistant(state.filterAssistant);
+      return `
+        <div class="session-row" data-action="goto-casual" style="background:var(--surface-interactive);">
+          <span class="avatar" style="width:36px;height:36px;font-size:14px;">${asst.short}</span>
+          <div class="sr-mid">
+            <div class="sr-title">与 ${asst.name} 闲聊</div>
+            <div class="sr-preview">长期闲聊窗口 · 需要做事时自动开做事会话</div>
+          </div>
+          <div class="sr-right"><span class="node-tag">闲聊</span></div>
+        </div>`;
+    })() : '';
+
+    const rows = filtered.map(s => {
+      const asst = getAssistant(s.a);
+      const isOpen = isDesktopSidebar && s.openIdx >= 0 && s.openIdx < state.desktopCards;
+      const isFocused = isOpen && s.openIdx === state.focusedCard;
+      const statusOrb = s.status === 'pause' ? orbSVG('pause', true) : (s.status === 'working' ? orbSVG('working', true) : '');
+      const rowAction = isOpen
+        ? 'data-action="focus-card" data-card="' + s.openIdx + '"'
+        : (!isDesktopSidebar ? 'data-action="open-session" data-target-state="' + (s.casual ? 'casual' : (s.status === 'pause' ? 'approval' : 'task')) + '"' : '');
+      return `
+        <div class="session-row ${isOpen ? 'open-card' : ''} ${isFocused ? 'focused-card' : ''}" ${rowAction}>
+          <span class="avatar" style="width:40px;height:40px;font-size:15px;">${asst.short}</span>
+          <div class="sr-mid">
+            <div class="sr-title">${s.title}</div>
+            ${s.node ? '<div class="sr-node">' + s.node + '</div>' : ''}
+            <div class="sr-preview">${s.preview}</div>
+          </div>
+          <div class="sr-right">
+            <span class="sr-time">${s.time}</span>
+            <div style="display:flex;align-items:center;gap:5px;">
+              ${isOpen ? '<span class="card-num-badge">' + (s.openIdx + 1) + '</span>' : ''}
+              ${statusOrb}
+            </div>
+          </div>
+        </div>`;
+    }).join('');
+
+    return `
+      <div class="list-panel">
+        <div class="list-top">
+          <div class="assistant-filter">${filterAvatars}</div>
+          <button class="btn-secondary btn-compact" title="先选助手与执行节点">+ 新对话</button>
+        </div>
+        <div class="list-pending-banner">
+          <span style="display:flex;align-items:center;gap:6px;">${orbSVG('pause', true)} 待确认（1）</span>
+          <span style="font-size:12px;color:var(--text-muted);">香港 VPS ›</span>
+        </div>
+        <div class="list-scroll">
+          ${casualShortcut}
+          ${rows}
+        </div>
+        <div class="list-bottom-nav" title="建议的底部轻导航，统一补齐助手、文件与宽屏设置入口">
+          <span class="nav-item">${ICONS.users} 助手</span>
+          <span class="nav-item">${ICONS.folder} 文件</span>
+          <span class="nav-item ${state.page === 'settings' ? 'active' : ''}" data-action="goto-settings">${ICONS.settings} 设置</span>
+        </div>
+      </div>`;
+  }
+
+  /* Render Settings Page (explicitly showing Session Settings vs App Global Settings separation) */
+  function renderSettingsPage(topPad) {
+    return `
+      <div class="settings-scroll" style="padding-top:${topPad}px;">
+        <div class="settings-inner">
+          <div class="settings-section">
+            <div class="settings-heading">当前会话（建议由顶部名字胶囊 / 卡片 ⋯ 进入）</div>
+            <div class="setting-row">
+              <div><div class="setting-title">所属节点与能力</div><div class="setting-desc">香港 VPS · 在线（读写文件、运行命令、搜索）</div></div>
+              <span class="setting-val">查看 ›</span>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-title">授权文件夹</div><div class="setting-desc">clio-go（读写）· docs（只读）</div></div>
+              <span class="setting-val">管理 ›</span>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-heading">应用全局设置 · 外观与排版</div>
+            <div class="setting-row">
+              <div><div class="setting-title">主题与外观</div><div class="setting-desc">纸墨默认主题 · 跟随系统 · 纯黑 OLED 开关</div></div>
+              <span class="setting-val">浅色 ›</span>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-title">字体与字号</div><div class="setting-desc">正文：思源宋体 · 代码：Maple Mono CN · 17 pt</div></div>
+              <span class="setting-val">调整 ›</span>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-title">动效包</div><div class="setting-desc">跟随主题（安静）/ 灵动 / 尽量少</div></div>
+              <span class="setting-val">安静 ›</span>
+            </div>
+          </div>
+
+          <div class="settings-section">
+            <div class="settings-heading">助手、节点与插件</div>
+            <div class="setting-row">
+              <div><div class="setting-title">助手与助手卡</div><div class="setting-desc">3 位助手 · 性格、专精三档权限与记忆</div></div>
+              <span class="setting-val">管理 ›</span>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-title">节点、节点上限与模型服务</div><div class="setting-desc">主节点：香港 VPS · 各节点独立保存密钥</div></div>
+              <span class="setting-val">2 台在线 ›</span>
+            </div>
+            <div class="setting-row">
+              <div><div class="setting-title">插件与安全模式</div><div class="setting-desc">4 个插槽 · 仅内置功能启动</div></div>
+              <span class="setting-val">已启 3 项 ›</span>
+            </div>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  /* Render Secondary Desktop Card (Card 2: File/Diff Preview, Card 3: Approval Session) */
+  function renderExtraCard(cardIdx, cardW, isFocused) {
+    if (cardIdx === 1) {
+      return `
+        <div class="card-pane ${isFocused ? 'focused' : ''}" data-action="focus-card" data-card="1">
+          <div class="card-header">
+            <div class="card-header-left">
+              ${ICONS.file}
+              <span class="card-header-title">发布说明.md · 改动稿</span>
+              <span class="node-tag">香港 VPS</span>
+            </div>
+            <div class="card-header-actions">
+              <button class="icon-btn" title="拖出成独立窗口">${ICONS.popout}</button>
+              <button class="icon-btn" title="关闭卡片">${ICONS.close}</button>
+            </div>
+          </div>
+          <div class="scroll-edge-top" style="height:54px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.92) 0%, rgba(var(--edge-rgb), 0.85) 81%, rgba(var(--edge-rgb), 0) 100%);"></div>
+          <div class="preview-scroll" style="padding-top:56px;">
+            <div class="prose-col" style="max-width:${Math.min(680, cardW - 32)}px;">
+              ${cardW < 360 ? '<div class="alert-banner">提示：当前卡片仅 ' + Math.round(cardW) + ' pt，建议自动收起左侧列表</div>' : ''}
+              <div style="font-size:calc(12px * var(--fs));color:var(--text-muted);margin-bottom:10px;">
+                取出的正文卡片 · 严格单色差异（卡片宽 ${Math.round(cardW)} pt，${cardW >= 840 ? '可切左右并排' : '采用单栏合并差异'}）
+              </div>
+              <div class="diff-lines">
+                <div class="diff-ctx">  # Clio v2 第一期发布说明</div>
+                <div class="diff-ctx">  ## 1. 客户端与节点</div>
+                <div class="diff-del">- 仅支持在外部机器上执行工具</div>
+                <div class="diff-add">+ 每个客户端内置本机节点，不连远端也能独立使用</div>
+                <div class="diff-ctx">  ## 2. 差异与图表</div>
+                <div class="diff-del">- 差异用红绿颜色和文字标记</div>
+                <div class="diff-add">+ 严格单色，靠纸色深浅、删除线与 + / - 区分</div>
+              </div>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:14px;">
+                <button class="btn-secondary btn-compact">另存为…</button>
+                <button class="${isFocused ? 'btn-primary' : 'btn-secondary'} btn-compact">应用改动</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    /* Card 3: Another Session Card (Approval pending) */
+    const m = calcMetrics(cardW, 0, 0, true);
+    const padX = Math.max(16, Math.floor((cardW - m.proseW) / 2));
+    return `
+      <div class="card-pane ${isFocused ? 'focused' : ''}" data-action="focus-card" data-card="2">
+        <div class="card-header">
+          <div class="card-header-left">
+            <span class="avatar" style="width:22px;height:22px;font-size:11px;">维</span>
+            <span class="card-header-title">运维助手 · 清理构建目录</span>
+            <span class="node-tag">香港 VPS</span>
+          </div>
+          <div class="card-header-actions">
+            <button class="icon-btn" title="拖出成独立窗口">${ICONS.popout}</button>
+            <button class="icon-btn" title="关闭卡片">${ICONS.close}</button>
+          </div>
+        </div>
+        <div class="session-surface">
+          <div class="scroll-edge-top" style="height:54px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.92) 0%, rgba(var(--edge-rgb), 0.85) 81%, rgba(var(--edge-rgb), 0) 100%);"></div>
+          <div class="session-scroll" style="padding:56px ${padX}px 96px;">
+            <div class="prose-col" style="max-width:${m.proseW}px;">
+              ${cardW < 360 ? '<div class="alert-banner">过窄告警：单卡 ' + Math.round(cardW) + ' pt，输入字区仅 ' + Math.round(m.textAreaW) + ' pt（约 ' + Math.max(1, Math.floor(m.textAreaW / 16)) + ' 字/行）</div>' : ''}
+              ${renderSessionBody('approval', { isFocused, showSeal: false, proseW: m.proseW, isNarrow: true })}
+            </div>
+          </div>
+          ${renderBottomDock('approval', { isPhone: false, isLandscape: false, isFocused, inputW: m.inputW, kbdH: 0 })}
+        </div>
+      </div>`;
+  }
+
+  /* Render a Phone or Narrow-Desktop Frame (uses Floating 3-Piece Bar) */
+  function renderFloatingDevice(spec) {
+    const { id, title, w, h, safeTop, safeBottom, safeLeft, safeRight, isPhone, isLandscape, shellClass, kbdH } = spec;
+    const m = calcMetrics(w, safeLeft, safeRight, false);
+    const topGap = safeTop > 0 ? 6 : 12;
+    const topBarH = safeTop + topGap + 46;
+    const scrollEdgeH = topBarH + 10;
+    const padLeft = safeLeft + Math.max(16, Math.floor((m.usableW - m.proseW) / 2));
+    const padRight = safeRight + Math.max(16, Math.floor((m.usableW - m.proseW) / 2));
+
+    const showKbd = state.page === 'keyboard' && isPhone;
+    const inputEstH = showKbd ? (isLandscape ? 58 : 112) : 48;
+    const visibleChatH = h - topBarH - (showKbd ? (kbdH + 8 + inputEstH + 50) : (24 + inputEstH));
+    const isSqueezed = showKbd && visibleChatH < 140;
+
+    let bodyHtml = '';
+    if (state.page === 'list') {
+      bodyHtml = `<div style="padding-top:${safeTop}px;flex:1;min-height:0;display:flex;flex-direction:column;">${renderSessionList(false)}</div>`;
+    } else if (state.page === 'settings') {
+      bodyHtml = `<div class="scroll-edge-top" style="height:${scrollEdgeH}px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.85) 0%, rgba(var(--edge-rgb), 0.85) ${Math.round(safeTop / scrollEdgeH * 100)}%, rgba(var(--edge-rgb), 0) 100%);"></div>` + renderSettingsPage(topBarH + 6);
+    } else {
+      const bottomPad = showKbd ? (kbdH + inputEstH + 74) : (state.page === 'working' ? 156 : 104);
+      bodyHtml = `
+        <div class="scroll-edge-top" style="height:${scrollEdgeH}px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.85) 0%, rgba(var(--edge-rgb), 0.85) ${Math.round(safeTop / scrollEdgeH * 100)}%, rgba(var(--edge-rgb), 0) 100%);"></div>
+        <div class="session-scroll" style="padding:${topBarH + 12}px ${padRight}px ${bottomPad}px ${padLeft}px;">
+          <div class="prose-col" style="max-width:${m.proseW}px;">
+            ${renderSessionBody(state.page, { isFocused: true, showSeal: state.page === 'task' || state.page === 'keyboard', proseW: m.proseW, isNarrow: w < 500 })}
+          </div>
+        </div>
+        ${renderBottomDock(state.page, { isPhone, isLandscape, isFocused: true, inputW: m.inputW, kbdH })}`;
+    }
+
+    const statusBarHtml = isPhone && !isLandscape ? `
+      <div class="ios-status" style="height:${safeTop}px;">
+        <span>14:22</span>
+        ${safeTop > 40 ? '<div class="dynamic-island"></div>' : ''}
+        <span>5G · 88%</span>
+      </div>` : (isPhone && isLandscape && safeLeft > 0 ? '<div class="dynamic-island-side"></div>' : '');
+
+    const topFloatHtml = state.page !== 'list' ? `
+      <div class="float-top-bar" style="top:${safeTop + topGap}px;padding-left:${safeLeft + 16}px;padding-right:${safeRight + 16}px;">
+        <button class="float-circle glass" data-action="goto-list" title="打开会话列表">${ICONS.menu}</button>
+        <div class="float-capsule glass" title="点击查看当前会话信息（授权文件夹 / 节点）">
+          <span class="avatar" style="width:30px;height:30px;font-size:13px;">${state.page === 'casual' ? '文' : (state.page === 'approval' ? '维' : '码')}</span>
+          <div class="float-capsule-text">
+            <span class="float-capsule-name">${state.page === 'casual' ? '文档助手 · 闲聊' : (state.page === 'approval' ? '运维助手' : '代码助手')}</span>
+            ${state.page !== 'empty' && state.page !== 'casual' ? '<span class="float-capsule-sub">香港 VPS</span>' : ''}
+          </div>
+        </div>
+        <button class="float-circle glass" data-action="goto-settings" title="应用全局设置">${ICONS.settings}</button>
+      </div>` : '';
+
+    const safeGuidesHtml = `
+      ${safeTop > 0 ? '<div class="safe-guide" style="top:0;left:0;right:0;height:' + safeTop + 'px;">SafeTop ' + safeTop + '</div>' : ''}
+      ${safeLeft > 0 ? '<div class="safe-guide" style="top:0;bottom:0;left:0;width:' + safeLeft + 'px;">L ' + safeLeft + '</div>' : ''}
+      ${safeRight > 0 ? '<div class="safe-guide" style="top:0;bottom:0;right:0;width:' + safeRight + 'px;">R ' + safeRight + '</div>' : ''}
+      <div class="safe-guide" style="top:${scrollEdgeH}px;left:0;right:0;height:0;border-bottom:1px dashed var(--guide-color);padding:0 4px;">ScrollEdge ${scrollEdgeH}pt</div>`;
+
+    const winChrome = !isPhone ? `
+      <div class="win-titlebar">
+        <span>Clio · Windows 窄窗口（&lt; 900 pt，自动退回手机浮层）</span>
+        <span class="win-controls"><span>—</span><span>□</span><span>×</span></span>
+      </div>` : '';
+
+    const scale = state.actualScale ? 1 : (isPhone ? (isLandscape ? 0.62 : 0.68) : 0.66);
+    const sw = Math.round(w * scale);
+    const sh = Math.round(h * scale);
+
+    return `
+      <section class="device-wrap" data-device="${id}">
+        <div class="device-meta">
+          <div class="device-title">
+            <span>${title}</span>
+            <span class="device-dim">${w} × ${h} pt</span>
+          </div>
+          <div class="metric-pills">
+            <span class="metric-pill">正文 ${m.proseW}</span>
+            <span class="metric-pill">输入 ${m.inputW}</span>
+            <span class="metric-pill ${m.textAreaW < 220 ? 'warn' : ''}">字区 ${m.textAreaW}</span>
+            ${showKbd ? '<span class="metric-pill ' + (isSqueezed ? 'warn' : '') + '">净对话高 ' + visibleChatH + 'pt' + (visibleChatH < 60 ? ' 撞栏!' : '') + '</span>' : ''}
+          </div>
+        </div>
+        <div class="viewport-scaler ${shellClass}" style="width:${sw}px;height:${sh}px;">
+          <div class="device-viewport" style="width:${w}px;height:${h}px;transform:scale(${scale});">
+            ${winChrome}
+            <div class="session-surface">
+              ${statusBarHtml}
+              ${topFloatHtml}
+              ${safeGuidesHtml}
+              ${bodyHtml}
+              ${isPhone && safeBottom > 0 ? '<div class="home-indicator"></div>' : ''}
+            </div>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  /* Render Desktop Wide Window (>= 900 pt, Sidebar + 1-3 Cards) */
+  function renderDesktopWide() {
+    const w = state.desktopW;
+    const h = 760;
+    const sidebarW = state.sidebarOpen ? 260 : 0;
+    const mainW = w - sidebarW;
+    const cards = state.desktopCards;
+    const cardW = (mainW - (cards - 1)) / cards;
+    const m = calcMetrics(cardW, 0, 0, true);
+    const padX = Math.max(16, Math.floor((cardW - m.proseW) / 2));
+
+    const focused0 = state.focusedCard === 0 || cards === 1;
+    const card0Html = `
+      <div class="card-pane ${focused0 ? 'focused' : ''}" data-action="focus-card" data-card="0">
+        <div class="card-header">
+          <div class="card-header-left">
+            ${!state.sidebarOpen ? '<button class="icon-btn" data-action="toggle-sidebar-inline" title="展开左侧列表">' + ICONS.menu + '</button>' : ''}
+            <span class="avatar" style="width:22px;height:22px;font-size:11px;">${state.page === 'casual' ? '文' : '码'}</span>
+            <span class="card-header-title">${state.page === 'settings' ? '应用全局设置' : (state.page === 'casual' ? '文档助手 · 闲聊' : '代码助手 · 梳理发布说明与布局规范')}</span>
+            ${state.page !== 'empty' && state.page !== 'casual' && state.page !== 'settings' ? '<span class="node-tag">香港 VPS</span>' : ''}
+          </div>
+          <div class="card-header-actions">
+            <button class="icon-btn" title="当前会话信息与设置">${ICONS.more}</button>
+            <button class="icon-btn" title="拖出成独立窗口">${ICONS.popout}</button>
+            <button class="icon-btn" title="关闭卡片">${ICONS.close}</button>
+          </div>
+        </div>
+        ${state.page === 'settings' ? '<div class="scroll-edge-top" style="height:54px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.92) 0%, rgba(var(--edge-rgb), 0.85) 81%, rgba(var(--edge-rgb), 0) 100%);"></div>' + renderSettingsPage(56) : `
+          <div class="session-surface">
+            <div class="scroll-edge-top" style="height:54px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.92) 0%, rgba(var(--edge-rgb), 0.85) 81%, rgba(var(--edge-rgb), 0) 100%);"></div>
+            <div class="session-scroll" style="padding:56px ${padX}px ${state.page === 'working' ? 156 : 104}px;">
+              <div class="prose-col" style="max-width:${m.proseW}px;">
+                ${cardW < 360 ? '<div class="alert-banner">过窄告警：当前单卡仅 ' + Math.round(cardW) + ' pt（正文 ' + Math.round(m.proseW) + ' pt，输入字区 ' + Math.round(m.textAreaW) + ' pt ≈ ' + Math.max(1, Math.floor(m.textAreaW / 16)) + ' 字/行）。建议自动收起侧栏或限制并排数！</div>' : ''}
+                ${renderSessionBody(state.page === 'list' ? 'task' : state.page, { isFocused: focused0, showSeal: state.page === 'task' || state.page === 'keyboard' || state.page === 'list', proseW: m.proseW, isNarrow: cardW < 420 })}
+              </div>
+            </div>
+            ${renderBottomDock(state.page === 'list' ? 'task' : state.page, { isPhone: false, isLandscape: false, isFocused: focused0, inputW: m.inputW, kbdH: 0 })}
+          </div>`}
+      </div>`;
+
+    let extraCardsHtml = '';
+    if (cards >= 2) extraCardsHtml += renderExtraCard(1, cardW, state.focusedCard === 1);
+    if (cards >= 3) extraCardsHtml += renderExtraCard(2, cardW, state.focusedCard === 2);
+
+    const scale = state.actualScale ? 1 : Math.min(0.86, Math.max(0.54, 1120 / w));
+    const sw = Math.round(w * scale);
+    const sh = Math.round(h * scale);
+
+    return `
+      <section class="device-wrap" data-device="desktop-wide">
+        <div class="device-meta">
+          <div class="device-title">
+            <span>电脑宽窗口（${cards} 张卡片并排 · ${state.sidebarOpen ? '侧栏展开 260 pt' : '侧栏收起'}）</span>
+            <span class="device-dim">${w} × ${h} pt</span>
+          </div>
+          <div class="metric-pills">
+            <span class="metric-pill ${cardW < 360 ? 'warn' : ''}">单卡 ${Math.round(cardW)} pt</span>
+            <span class="metric-pill ${m.proseW < 320 ? 'warn' : ''}">正文 ${Math.round(m.proseW)}</span>
+            <span class="metric-pill">输入 ${Math.round(m.inputW)}</span>
+            <span class="metric-pill ${m.textAreaW < 180 ? 'warn' : ''}">字区 ${Math.round(m.textAreaW)} (≈${Math.max(1, Math.floor(m.textAreaW / 16))}字)</span>
+            ${cardW < 360 ? '<span class="metric-pill warn">低于最小卡宽 360 pt!</span>' : ''}
+          </div>
+        </div>
+        <div class="viewport-scaler" style="width:${sw}px;height:${sh}px;">
+          <div class="device-viewport" style="width:${w}px;height:${h}px;transform:scale(${scale});">
+            <div class="win-titlebar">
+              <span>Clio · Windows 主窗口（点任意卡片切换焦点；可从左侧列表拖入会话）</span>
+              <span class="win-controls"><span>—</span><span>□</span><span>×</span></span>
+            </div>
+            <div class="desktop-shell">
+              ${state.sidebarOpen ? '<aside class="desktop-sidebar">' + renderSessionList(true) + '</aside>' : ''}
+              <div class="desktop-main">
+                ${card0Html}
+                ${extraCardsHtml}
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  /* Render Detached Standalone Window */
+  function renderDetachedWindow() {
+    const w = 460;
+    const h = 660;
+    const m = calcMetrics(w, 0, 0, true);
+    const padX = Math.max(16, Math.floor((w - m.proseW) / 2));
+    const scale = state.actualScale ? 1 : 0.72;
+    const sw = Math.round(w * scale);
+    const sh = Math.round(h * scale);
+
+    return `
+      <section class="device-wrap" data-device="detached">
+        <div class="device-meta">
+          <div class="device-title">
+            <span>拖出成独立窗口</span>
+            <span class="device-dim">${w} × ${h} pt（最小建议 380 × 520）</span>
+          </div>
+          <div class="metric-pills">
+            <span class="metric-pill">正文 ${m.proseW}</span>
+            <span class="metric-pill">输入 ${m.inputW}</span>
+            <span class="metric-pill">无侧栏 · 可嵌回主窗</span>
+          </div>
+        </div>
+        <div class="viewport-scaler" style="width:${sw}px;height:${sh}px;">
+          <div class="device-viewport" style="width:${w}px;height:${h}px;transform:scale(${scale});">
+            <div class="win-titlebar" style="height:40px;">
+              <div style="display:flex;align-items:center;gap:8px;min-width:0;">
+                <span class="avatar" style="width:22px;height:22px;font-size:11px;">码</span>
+                <span style="font-weight:500;color:var(--text-ui);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">代码助手 · 独立会话窗</span>
+                <span class="node-tag">香港 VPS</span>
+              </div>
+              <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+                <button class="btn-secondary btn-compact" style="min-height:26px;font-size:11px;padding:0 8px;display:inline-flex;align-items:center;gap:4px;">${ICONS.dock} 嵌回</button>
+                <span class="win-controls" style="margin-left:4px;"><span>—</span><span>×</span></span>
+              </div>
+            </div>
+            <div class="session-surface">
+              <div class="scroll-edge-top" style="height:18px;background:linear-gradient(to bottom, rgba(var(--edge-rgb), 0.85) 0%, rgba(var(--edge-rgb), 0) 100%);"></div>
+              <div class="session-scroll" style="padding:16px ${padX}px 100px;">
+                <div class="prose-col" style="max-width:${m.proseW}px;">
+                  ${renderSessionBody(state.page === 'list' || state.page === 'settings' ? 'task' : state.page, { isFocused: true, showSeal: state.page === 'task' || state.page === 'keyboard', proseW: m.proseW, isNarrow: true })}
+                </div>
+              </div>
+              ${renderBottomDock(state.page === 'list' || state.page === 'settings' ? 'task' : state.page, { isPhone: false, isLandscape: false, isFocused: true, inputW: m.inputW, kbdH: 0 })}
+            </div>
+          </div>
+        </div>
+      </section>`;
+  }
+
+  /* Main Render Pipeline */
+  function render() {
+    const stage = document.getElementById('stage');
+    if (state.focusedCard >= state.desktopCards) {
+      state.focusedCard = 0;
+    }
+
+    const phones = [
+      { id: 'iphone17', title: 'iPhone 17 Pro 竖屏', w: 402, h: 874, safeTop: 62, safeBottom: 34, safeLeft: 0, safeRight: 0, isPhone: true, isLandscape: false, shellClass: 'phone-shell', kbdH: 340 },
+      { id: 'iphonese', title: 'iPhone SE 竖屏', w: 375, h: 667, safeTop: 20, safeBottom: 0, safeLeft: 0, safeRight: 0, isPhone: true, isLandscape: false, shellClass: 'se-shell', kbdH: 295 },
+      { id: 'iphone-land', title: 'iPhone 17 Pro 横屏', w: 874, h: 402, safeTop: 0, safeBottom: 21, safeLeft: 62, safeRight: 62, isPhone: true, isLandscape: true, shellClass: 'phone-shell', kbdH: 215 }
+    ];
+
+    const narrowDesktop = {
+      id: 'desktop-narrow',
+      title: '电脑窄窗口（< 900 pt）',
+      w: state.narrowW,
+      h: 700,
+      safeTop: 0,
+      safeBottom: 0,
+      safeLeft: 0,
+      safeRight: 0,
+      isPhone: false,
+      isLandscape: false,
+      shellClass: '',
+      kbdH: 0
+    };
+
+    const tips = {
+      task: '检查重点：正文栏双基准线、表格与代码横向滚动、严格单色差异、最新回答落款朱印与多卡并排宽度（试试切换「900 + 3卡」和「基准线」）。',
+      empty: '检查重点：居中方形朱印「克」、欢迎导语，以及 iPhone 本机节点「不能跑命令」的能力缺口提示。',
+      casual: '检查重点：闲聊短气泡用黑体 + 首条头像分组、跨会话居中灰字事件、代码与文件卡破出气泡按正文栏全宽排布。',
+      working: '检查重点：点状态行可展开 / 收起 3 行思考区；「插话」气泡与停靠在输入框上方的「排队中」紧凑条；长按 / 右键发消息选单。',
+      approval: '检查重点：行内审批卡无二级嵌套卡片；审批卡「批准」占唯一墨黑实心主按钮，底部空输入停止键退为描边次级钮。',
+      error: '检查重点：出错与停止全单色墨色（不用红），紧贴落笔处给出原因与重试；远端节点离线在输入框上方轻提示且保留草稿。',
+      keyboard: '检查重点：对比 iPhone 17 Pro 竖屏、SE 竖屏与横屏在中文键盘弹起 + 多行输入撑高 + 回到底部出现时的剩余可视对话高度！',
+      list: '检查重点：点顶部助手头像可实时筛选列表并露出「与 XX 闲聊」；置顶「待确认」条与底部「助手 · 文件 · 设置」轻导航；电脑侧栏标出已打开卡号。',
+      settings: '检查重点：将「当前会话设置（节点 / 授权文件夹）」与「应用全局设置（主题 / 字体 / 动效 / 助手 / 节点 / 插件）」解耦。'
+    };
+
+    let html = `
+      <div class="wb-note-bar">
+        <span><strong>当前检视：</strong>${tips[state.page] || ''}</span>
+        <span>可点击画面中的「足迹行」「思考状态行」「助手筛选头像」「并排卡片」进行交互试看</span>
+      </div>`;
+
+    if (state.view === 'all' || state.view === 'phones') {
+      html += phones.map(renderFloatingDevice).join('');
+    }
+    if (state.view === 'all' || state.view === 'desktops') {
+      html += renderDesktopWide();
+      html += renderFloatingDevice(narrowDesktop);
+      html += renderDetachedWindow();
+    }
+
+    stage.innerHTML = html;
+  }
+
+  /* Bind Toolbar Events */
+  document.getElementById('state-tabs').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-state]');
+    if (!btn) return;
+    state.page = btn.dataset.state;
+    this.querySelectorAll('.wb-btn').forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  });
+
+  document.getElementById('view-tabs').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-view]');
+    if (!btn) return;
+    state.view = btn.dataset.view;
+    this.querySelectorAll('.wb-btn').forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  });
+
+  document.getElementById('desktop-width-tabs').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-dw]');
+    if (!btn) return;
+    state.desktopW = Number(btn.dataset.dw);
+    this.querySelectorAll('.wb-btn').forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  });
+
+  document.getElementById('desktop-card-tabs').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-cards]');
+    if (!btn) return;
+    state.desktopCards = Number(btn.dataset.cards);
+    this.querySelectorAll('[data-cards]').forEach(b => b.classList.toggle('active', b === btn));
+    render();
+  });
+
+  document.getElementById('toggle-sidebar').addEventListener('click', function () {
+    state.sidebarOpen = !state.sidebarOpen;
+    this.classList.toggle('active', state.sidebarOpen);
+    this.textContent = state.sidebarOpen ? '侧栏开' : '侧栏收';
+    render();
+  });
+
+  document.getElementById('toggle-narrow').addEventListener('click', function () {
+    state.narrowW = state.narrowW === 840 ? 560 : 840;
+    this.textContent = '窄窗 ' + state.narrowW;
+    render();
+  });
+
+  document.getElementById('theme-tabs').addEventListener('click', function (e) {
+    const btn = e.target.closest('[data-theme]');
+    if (!btn) return;
+    document.documentElement.setAttribute('data-theme', btn.dataset.theme);
+    this.querySelectorAll('.wb-btn').forEach(b => b.classList.toggle('active', b === btn));
+  });
+
+  function bindRootToggle(id, attr, onVal, offVal) {
+    const el = document.getElementById(id);
+    el.addEventListener('click', function () {
+      const cur = document.documentElement.getAttribute(attr);
+      const next = cur === onVal ? offVal : onVal;
+      document.documentElement.setAttribute(attr, next);
+      el.classList.toggle('active', next === onVal);
+    });
+  }
+
+  bindRootToggle('toggle-guides', 'data-guides', 'on', 'off');
+  bindRootToggle('toggle-rt', 'data-reduce-transparency', 'on', 'off');
+  bindRootToggle('toggle-font', 'data-font-scale', 'large', 'normal');
+  bindRootToggle('toggle-gray', 'data-grayscale', 'on', 'off');
+
+  document.getElementById('toggle-scale').addEventListener('click', function () {
+    state.actualScale = !state.actualScale;
+    this.classList.toggle('active', state.actualScale);
+    this.textContent = state.actualScale ? '缩放：1:1 原尺寸' : '缩放：并排适应';
+    render();
+  });
+
+  /* Delegated Interactive Handlers inside Wireframes */
+  document.getElementById('stage').addEventListener('click', function (e) {
+    const target = e.target.closest('[data-action]');
+    if (!target) return;
+    const action = target.dataset.action;
+
+    if (action === 'toggle-footprint') {
+      state.footprintOpen = !state.footprintOpen;
+      render();
+    } else if (action === 'toggle-thinking') {
+      state.thinkingOpen = !state.thinkingOpen;
+      render();
+    } else if (action === 'filter-assistant') {
+      const aid = target.dataset.aid;
+      state.filterAssistant = state.filterAssistant === aid ? null : aid;
+      render();
+    } else if (action === 'focus-card') {
+      state.focusedCard = Number(target.dataset.card);
+      render();
+    } else if (action === 'toggle-sidebar-inline') {
+      e.stopPropagation();
+      state.sidebarOpen = true;
+      const sbBtn = document.getElementById('toggle-sidebar');
+      sbBtn.classList.add('active');
+      sbBtn.textContent = '侧栏开';
+      render();
+    } else if (action === 'goto-list' || action === 'goto-settings' || action === 'goto-casual' || action === 'open-session') {
+      const nextState = action === 'goto-list' ? 'list'
+        : (action === 'goto-settings' ? 'settings'
+          : (action === 'goto-casual' ? 'casual' : (target.dataset.targetState || 'task')));
+      state.page = nextState;
+      document.querySelectorAll('#state-tabs .wb-btn').forEach(b => {
+        b.classList.toggle('active', b.dataset.state === nextState);
+      });
+      render();
+    }
+  });
+
+  render();
+})();
+</script>
+</body>
+</html>

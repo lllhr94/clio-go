@@ -19,6 +19,7 @@
 ## Consequences
 
 - 第一期要先做一次探路，验证三件事：tsnet 能否编进 MyGo 的 iOS 包；App 在前台时能否连上 Headscale 并访问节点；开着代理 App 时连接是否正常。任何一项不通过，iOS 就退回到官方 Tailscale App。
+- tsnet 让 iOS 包明显变大：#11 实测基线 13.4 MB，单加 tsnet 增加约 16.1 MB，Pi、SQLite、tsnet 全加上共 36.0 MB（见 `probes/ios-deps/README.md`）。这是内嵌方案的代价，第一期接受；以后要瘦身，先看 tsnet 的构建标签能裁掉哪些功能。
 - 手机客户端只在 App 运行时在线。这和 ADR-0001 一致：需要持续执行的任务交给远端节点。
 - 香港 VPS 同时承担主节点、Headscale 和中转三个角色，这台机器宕机时跨网连接和助手同步都会中断，但各节点自己的工作不受影响。
 - Tailscale 负责网络层面的「谁能连到谁」。Clio 自己仍然要做节点配对、设备撤销和审批，不能因为「连得上」就默认「有授权」。

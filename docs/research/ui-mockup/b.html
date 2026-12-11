@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 会话页 · 方向 B</title>
+<style>
+  :root {
+    /* Semantic Tokens — Editorial Bookish Paper & Soft Sumi */
+    --bg-paper: #F7F4EC;
+    --surface-interactive: #FFFDF9;
+    --surface-bubble-user: #F0ECE2;
+    --surface-subtle: #F1EDE3;
+    --border-hairline: #D6CFC0;
+    --border-rule: #C4BCAC;
+
+    /* Slightly softened book-print sumi ink (13.95:1 AAA on #F7F4EC) */
+    --text-prose: #282521;
+    --text-heading: #1F1C18;
+    --text-ui: #23201C;
+    --text-secondary: #5B554D;
+    --text-muted: #686259;
+
+    --action-primary-bg: #1B1916;
+    --action-primary-fg: #FFFDF9;
+
+    --accent-seal: #B82925;
+    --accent-seal-fg: #FFFDF9;
+
+    /* Typography Stacks */
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "Cascadia Mono", "Consolas", monospace;
+    --font-seal: "KaiTi", "STKaiti", "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+
+    /* Layout Metrics — Generous 22pt Book Margins */
+    --margin-x: 22px;
+    --prose-width: 358px;
+    --input-width: 330px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: #E6E4DF;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 24px;
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* Minimal Phone Contour — 1:1 402×874 inner screen */
+  .device-frame {
+    padding: 5px;
+    border-radius: 56px;
+    background: #D8D5CE;
+    box-shadow:
+      0 26px 68px rgba(27, 25, 22, 0.14),
+      0 4px 16px rgba(27, 25, 22, 0.06),
+      inset 0 0 0 1px rgba(255, 253, 249, 0.65);
+  }
+
+  .screen {
+    position: relative;
+    width: 402px;
+    height: 874px;
+    flex: none;
+    overflow: hidden;
+    border-radius: 51px;
+    background-color: var(--bg-paper);
+    box-shadow: inset 0 0 0 0.5px rgba(27, 25, 22, 0.08);
+  }
+
+  /* Pure-CSS Traditional Laid Xuan Paper Grain (帘纹与纸纤维) */
+  .screen::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 1;
+    background-image:
+      radial-gradient(ellipse 96% 58% at 50% 24%, rgba(255, 253, 249, 0.48), rgba(247, 244, 236, 0) 72%),
+      radial-gradient(ellipse 90% 42% at 50% 98%, rgba(210, 200, 182, 0.18), rgba(247, 244, 236, 0) 68%),
+      repeating-linear-gradient(
+        0deg,
+        rgba(122, 102, 74, 0.020) 0px,
+        rgba(122, 102, 74, 0.020) 1px,
+        transparent 1px,
+        transparent 4px
+      ),
+      repeating-linear-gradient(
+        90deg,
+        rgba(122, 102, 74, 0.011) 0px,
+        rgba(122, 102, 74, 0.011) 1px,
+        transparent 1px,
+        transparent 17px
+      ),
+      repeating-linear-gradient(
+        41deg,
+        rgba(255, 253, 249, 0.036) 0px,
+        rgba(255, 253, 249, 0.036) 1px,
+        transparent 1px,
+        transparent 9px
+      ),
+      repeating-linear-gradient(
+        -49deg,
+        rgba(108, 94, 74, 0.013) 0px,
+        rgba(108, 94, 74, 0.013) 1px,
+        transparent 1px,
+        transparent 11px
+      );
+  }
+
+  /* iPhone 17 Pro Status Bar & Dynamic Island */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 59px;
+    z-index: 30;
+    pointer-events: none;
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    padding: 17px 26px 0 32px;
+  }
+
+  .status-time {
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-ui);
+    line-height: 20px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 18px;
+    background: #141311;
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 20px;
+    color: var(--text-ui);
+  }
+
+  /* Top Two-Segment Safe-Area Scroll Edge Fade (No Blur) */
+  .top-scroll-edge {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 124px;
+    z-index: 12;
+    pointer-events: none;
+    background: linear-gradient(
+      to bottom,
+      rgba(247, 244, 236, 0.95) 0px,
+      rgba(247, 244, 236, 0.89) 59px,
+      rgba(247, 244, 236, 0.70) 73px,
+      rgba(247, 244, 236, 0.36) 91px,
+      rgba(247, 244, 236, 0.10) 111px,
+      rgba(247, 244, 236, 0) 124px
+    );
+  }
+
+  /* Gossamer Ultra-Light Glass — recedes softly into paper */
+  .glass {
+    background: rgba(247, 244, 236, 0.44);
+    -webkit-backdrop-filter: blur(22px) saturate(1.12) brightness(1.015);
+    backdrop-filter: blur(22px) saturate(1.12) brightness(1.015);
+    box-shadow:
+      0 4px 16px rgba(27, 25, 22, 0.055),
+      0 1px 2px rgba(27, 25, 22, 0.03),
+      inset 0 0.75px 0 rgba(255, 253, 249, 0.74),
+      inset 0 0 0 0.5px rgba(27, 25, 22, 0.055);
+  }
+
+  /* Top Floating Controls */
+  .top-floating {
+    position: absolute;
+    top: 65px;
+    left: 18px;
+    right: 18px;
+    height: 46px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    pointer-events: none;
+  }
+
+  .glass-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    pointer-events: auto;
+  }
+
+  .assistant-capsule {
+    height: 46px;
+    padding: 0 18px 0 8px;
+    border-radius: 999px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    pointer-events: auto;
+  }
+
+  .assistant-capsule .avatar-top {
+    width: 30px;
+    height: 30px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex: none;
+  }
+
+  .assistant-capsule .assistant-name {
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    font-weight: 500;
+    line-height: 1.35;
+    color: var(--text-ui);
+    letter-spacing: 0.02em;
+  }
+
+  /* Scrollable Conversation Canvas */
+  .conversation {
+    position: relative;
+    z-index: 2;
+    height: 100%;
+    overflow-y: auto;
+    scrollbar-width: none;
+    padding: 38px var(--margin-x) 92px;
+  }
+
+  .conversation::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* Prior Turn Tail behind top fade & gossamer glass */
+  .prior-fragment {
+    font-family: var(--font-serif);
+    font-size: 16px;
+    line-height: 1.72;
+    letter-spacing: 0.015em;
+    color: var(--text-prose);
+    text-align: justify;
+    text-align-last: left;
+    margin-bottom: 24px;
+  }
+
+  /* User Message Row: Borderless soft paper note + 26px avatar, flush right, top-aligned */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .user-bubble {
+    max-width: 248px;
+    padding: 8px 13px;
+    border-radius: 14px;
+    background: var(--surface-bubble-user);
+    font-family: var(--font-sans);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.5;
+    color: var(--text-ui);
+    text-align: justify;
+    text-align-last: left;
+  }
+
+  .user-bubble.single-line {
+    text-align: left;
+  }
+
+  .user-avatar {
+    width: 26px;
+    height: 26px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex: none;
+    margin-top: 1px;
+  }
+
+  /* Generous Editorial Turn Rhythm */
+  .turn-gap {
+    height: 24px;
+  }
+
+  .turn-gap-working {
+    height: 18px;
+  }
+
+  /* Assistant Reply */
+  .assistant-turn {
+    width: 100%;
+  }
+
+  .byline {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 5px;
+  }
+
+  .avatar-byline {
+    width: 22px;
+    height: 22px;
+    border-radius: 999px;
+    overflow: hidden;
+    flex: none;
+  }
+
+  .byline-name {
+    font-family: var(--font-sans);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    letter-spacing: 0.02em;
+  }
+
+  .footprint {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    font-weight: 400;
+    line-height: 1.4;
+    color: var(--text-muted);
+    margin-bottom: 11px;
+  }
+
+  .footprint svg {
+    color: var(--text-muted);
+    opacity: 0.85;
+    margin-top: 0.5px;
+  }
+
+  /* Bookish Airy Songti Prose */
+  .prose-p {
+    font-family: var(--font-serif);
+    font-size: 16px;
+    font-weight: 400;
+    line-height: 1.72;
+    letter-spacing: 0.015em;
+    color: var(--text-prose);
+    text-align: justify;
+    text-align-last: left;
+    hanging-punctuation: allow-end;
+  }
+
+  .prose-p + .prose-h3 {
+    margin-top: 14px;
+  }
+
+  .prose-h3 {
+    font-family: var(--font-serif);
+    font-size: 17px;
+    font-weight: 700;
+    line-height: 1.4;
+    letter-spacing: 0.02em;
+    color: var(--text-heading);
+    margin-bottom: 7px;
+  }
+
+  .code-inline {
+    font-family: var(--font-mono);
+    font-size: 13.5px;
+    line-height: 1;
+    color: var(--text-ui);
+    background: rgba(214, 207, 192, 0.34);
+    padding: 1px 4px;
+    border-radius: 3px;
+  }
+
+  /* Classic Booktabs Three-Line Table (三线表 — zero outer box, zero shaded header slab) */
+  .table-wrap {
+    margin: 0 0 14px;
+  }
+
+  table.data-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--text-prose);
+    border-top: 1px solid var(--border-rule);
+    border-bottom: 1px solid var(--border-rule);
+  }
+
+  table.data-table thead th {
+    background: transparent;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-muted);
+    padding: 4.5px 4px;
+    text-align: left;
+    border-bottom: 0.75px solid var(--border-hairline);
+  }
+
+  table.data-table thead th.num,
+  table.data-table tbody td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  table.data-table tbody td {
+    padding: 4.5px 4px;
+    border-bottom: 0.5px solid rgba(214, 207, 192, 0.42);
+  }
+
+  table.data-table tbody tr:last-child td {
+    border-bottom: none;
+  }
+
+  table.data-table th:first-child,
+  table.data-table td:first-child {
+    padding-left: 0;
+  }
+
+  table.data-table th:last-child,
+  table.data-table td:last-child {
+    padding-right: 0;
+    padding-left: 14px;
+  }
+
+  table.data-table td.mono-cell {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-ui);
+  }
+
+  table.data-table td.muted-cell {
+    color: var(--text-secondary);
+  }
+
+  /* Borderless Recessed Code Block with Quiet Left Rule */
+  .code-block {
+    margin: 12px 0 12px;
+    padding: 8px 13px;
+    border-radius: 6px;
+    background: var(--surface-subtle);
+    box-shadow: inset 2px 0 0 #CBC3B3;
+    font-family: var(--font-mono);
+    font-size: 13px;
+    line-height: 1.54;
+    color: var(--text-ui);
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  .code-block .kw {
+    color: var(--text-heading);
+    font-weight: 600;
+  }
+
+  .code-block .str {
+    color: var(--text-secondary);
+  }
+
+  /* Answer Footer: Borderless Citation + Whisper Line Icons + Small Seal */
+  .reply-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 2px;
+    min-height: 24px;
+  }
+
+  .footer-left {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .source-tag {
+    display: inline-flex;
+    align-items: center;
+    padding: 2px 7px;
+    border-radius: 5px;
+    background: rgba(229, 223, 210, 0.56);
+    font-family: var(--font-sans);
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: var(--text-muted);
+  }
+
+  .action-icons {
+    display: inline-flex;
+    align-items: center;
+    gap: 13px;
+    color: var(--text-muted);
+  }
+
+  .action-icons svg {
+    display: block;
+  }
+
+  /* Exquisite Stone Seal「克」 */
+  .seal {
+    width: 19px;
+    height: 19px;
+    border-radius: 2px;
+    background: var(--accent-seal);
+    color: var(--accent-seal-fg);
+    font-family: var(--font-seal);
+    font-size: 12.5px;
+    font-weight: 700;
+    line-height: 19px;
+    text-align: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    user-select: none;
+    flex: none;
+  }
+
+  /* Working State */
+  .working-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-top: 1px;
+  }
+
+  .ink-orb {
+    width: 17px;
+    height: 17px;
+    flex: none;
+    display: block;
+    animation: orb-spin 12.8s linear infinite;
+  }
+
+  @keyframes orb-spin {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ink-orb {
+      animation: none;
+    }
+  }
+
+  .status-line {
+    font-family: var(--font-sans);
+    font-size: 12.5px;
+    line-height: 1.4;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: baseline;
+    gap: 4px;
+  }
+
+  .status-line .status-cmd {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    color: var(--text-ui);
+  }
+
+  .status-line .status-timer {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Bottom Floating Gossamer Input Capsule (330px = prose 358 - 28) */
+  .input-capsule {
+    position: absolute;
+    bottom: 24px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: var(--input-width);
+    height: 48px;
+    border-radius: 24px;
+    z-index: 20;
+    display: flex;
+    align-items: center;
+    padding: 0 6px 0 8px;
+    gap: 6px;
+  }
+
+  .input-plus {
+    width: 34px;
+    height: 34px;
+    border-radius: 999px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-secondary);
+    flex: none;
+  }
+
+  .input-placeholder {
+    flex: 1;
+    font-family: var(--font-sans);
+    font-size: 14.5px;
+    line-height: 1.35;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .stop-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 999px;
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .stop-square {
+    width: 10.5px;
+    height: 10.5px;
+    border-radius: 2.5px;
+    background: var(--action-primary-fg);
+  }
+
+  /* Subtle Home Indicator */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(27, 25, 22, 0.16);
+    z-index: 30;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="device-frame">
+    <div class="screen">
+
+      <!-- Status Bar & Dynamic Island -->
+      <div class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="11" viewBox="0 0 17 11" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7" width="2.6" height="3.5" rx="0.8"/>
+            <rect x="4.6" y="5" width="2.6" height="5.5" rx="0.8"/>
+            <rect x="8.7" y="2.8" width="2.6" height="7.7" rx="0.8"/>
+            <rect x="12.8" y="0.5" width="2.6" height="10" rx="0.8"/>
+          </svg>
+          <svg width="15" height="11" viewBox="0 0 15 11" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.4 3.4C4.8 0.4 10.2 0.4 13.6 3.4"/>
+            <path d="M3.7 6.0C5.9 4.1 9.1 4.1 11.3 6.0"/>
+            <circle cx="7.5" cy="9.2" r="1.1" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="24" height="11.5" viewBox="0 0 24 11.5" fill="none" aria-hidden="true">
+            <rect x="0.75" y="0.75" width="19.5" height="10" rx="2.8" stroke="currentColor" stroke-width="1.1" opacity="0.45"/>
+            <rect x="2.5" y="2.5" width="14.5" height="6.5" rx="1.4" fill="currentColor"/>
+            <path d="M22 4.1V7.4" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" opacity="0.45"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Top Two-Segment Safe-Area Scroll Edge Fade -->
+      <div class="top-scroll-edge"></div>
+
+      <!-- Top Floating Gossamer Glass Controls -->
+      <div class="top-floating">
+        <div class="glass glass-circle" aria-label="菜单">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="15" y2="17"/>
+          </svg>
+        </div>
+
+        <div class="glass assistant-capsule">
+          <span class="avatar-top">
+            <svg width="30" height="30" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+              <circle cx="15" cy="15" r="15" fill="#E8E2D4"/>
+              <circle cx="10.2" cy="10.2" r="2.7" fill="#FAF7F0"/>
+              <path d="M2 23.5C7 17.5 11.5 16.5 16.5 19.5C21 22.2 24.5 18.8 29 15.8V30H2V23.5Z" fill="#9E9687" opacity="0.62"/>
+              <path d="M0 26C5.5 21.8 10 20.6 15.4 22.2C20.2 23.6 25 21.2 30 19.2V30H0V26Z" fill="#413D37"/>
+              <circle cx="15" cy="15" r="14.5" stroke="#1B1916" stroke-opacity="0.08"/>
+            </svg>
+          </span>
+          <span class="assistant-name">林序</span>
+        </div>
+
+        <div class="glass glass-circle" aria-label="设置">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.604.852.997 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+        </div>
+      </div>
+
+      <!-- Main Conversation Content -->
+      <main class="conversation">
+        <p class="prior-fragment">旧归档里的 1,420 篇笔记已扫完，索引体量控制在 15 MB 以内最合适。</p>
+
+        <!-- User Message 1 -->
+        <div class="user-row">
+          <div class="user-bubble">帮我对比下这三种中文分词方案，顺便给出最省心的建表语句。</div>
+          <span class="user-avatar">
+            <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="14" fill="#E3DDD0"/>
+              <circle cx="14" cy="10.8" r="4.1" fill="#6D665C"/>
+              <path d="M6.4 24.4C7.5 19.8 10.4 17.6 14 17.6C17.6 17.6 20.5 19.8 21.6 24.4" fill="#6D665C"/>
+              <circle cx="14" cy="14" r="13.5" stroke="#1B1916" stroke-opacity="0.06"/>
+            </svg>
+          </span>
+        </div>
+
+        <div class="turn-gap"></div>
+
+        <!-- Assistant Reply -->
+        <section class="assistant-turn">
+          <div class="byline">
+            <span class="avatar-byline">
+              <svg width="22" height="22" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+                <circle cx="15" cy="15" r="15" fill="#E8E2D4"/>
+                <circle cx="10.2" cy="10.2" r="2.7" fill="#FAF7F0"/>
+                <path d="M2 23.5C7 17.5 11.5 16.5 16.5 19.5C21 22.2 24.5 18.8 29 15.8V30H2V23.5Z" fill="#9E9687" opacity="0.62"/>
+                <path d="M0 26C5.5 21.8 10 20.6 15.4 22.2C20.2 23.6 25 21.2 30 19.2V30H0V26Z" fill="#413D37"/>
+                <circle cx="15" cy="15" r="14.5" stroke="#1B1916" stroke-opacity="0.08"/>
+              </svg>
+            </span>
+            <span class="byline-name">林序</span>
+          </div>
+
+          <div class="footprint">
+            <span>读了 3 个文件、搜索 2 次</span>
+            <svg width="12.5" height="12.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="9 18 15 12 9 6"/>
+            </svg>
+          </div>
+
+          <p class="prose-p">读完了脚本和样本库。自带的 <code class="code-inline">trigram</code> 最省心，不引额外依赖，中英文混查也能命中。</p>
+
+          <h3 class="prose-h3">三种分词方案对比</h3>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th>方案</th>
+                  <th class="num">体积</th>
+                  <th class="num">耗时</th>
+                  <th>依赖</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="mono-cell">trigram</td>
+                  <td class="num">6.4 MB</td>
+                  <td class="num">18 ms</td>
+                  <td class="muted-cell">无</td>
+                </tr>
+                <tr>
+                  <td class="mono-cell">simple</td>
+                  <td class="num">4.1 MB</td>
+                  <td class="num">11 ms</td>
+                  <td class="muted-cell">外置词库</td>
+                </tr>
+                <tr>
+                  <td class="mono-cell">jieba</td>
+                  <td class="num">14.8 MB</td>
+                  <td class="num">24 ms</td>
+                  <td class="muted-cell">CGO</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <p class="prose-p">笔记在一万篇以内时，用 <code class="code-inline">fts5</code> 建一张虚拟表就够，查词和增量更新都在同库里完成：</p>
+
+          <pre class="code-block"><span class="kw">CREATE VIRTUAL TABLE</span> notes_fts
+<span class="kw">USING</span> fts5(title, body,
+  tokenize = <span class="str">'trigram'</span>);</pre>
+
+          <div class="reply-footer">
+            <div class="footer-left">
+              <span class="source-tag">归档脚本.md · 第 24 行</span>
+              <div class="action-icons" aria-label="操作">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="9" width="13" height="13" rx="2"/>
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+                </svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12a9 9 0 1 1-2.64-6.36"/>
+                  <polyline points="21 3 21 9 15 9"/>
+                </svg>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="5" cy="12" r="1"/>
+                  <circle cx="12" cy="12" r="1"/>
+                  <circle cx="19" cy="12" r="1"/>
+                </svg>
+              </div>
+            </div>
+            <span class="seal" aria-label="克">克</span>
+          </div>
+        </section>
+
+        <div class="turn-gap"></div>
+
+        <!-- User Message 2 -->
+        <div class="user-row">
+          <div class="user-bubble single-line">按 trigram 改好并跑下测试。</div>
+          <span class="user-avatar">
+            <svg width="26" height="26" viewBox="0 0 28 28" fill="none" aria-hidden="true">
+              <circle cx="14" cy="14" r="14" fill="#E3DDD0"/>
+              <circle cx="14" cy="10.8" r="4.1" fill="#6D665C"/>
+              <path d="M6.4 24.4C7.5 19.8 10.4 17.6 14 17.6C17.6 17.6 20.5 19.8 21.6 24.4" fill="#6D665C"/>
+              <circle cx="14" cy="14" r="13.5" stroke="#1B1916" stroke-opacity="0.06"/>
+            </svg>
+          </span>
+        </div>
+
+        <div class="turn-gap-working"></div>
+
+        <!-- Assistant Working State -->
+        <section class="assistant-turn">
+          <div class="byline">
+            <span class="avatar-byline">
+              <svg width="22" height="22" viewBox="0 0 30 30" fill="none" aria-hidden="true">
+                <circle cx="15" cy="15" r="15" fill="#E8E2D4"/>
+                <circle cx="10.2" cy="10.2" r="2.7" fill="#FAF7F0"/>
+                <path d="M2 23.5C7 17.5 11.5 16.5 16.5 19.5C21 22.2 24.5 18.8 29 15.8V30H2V23.5Z" fill="#9E9687" opacity="0.62"/>
+                <path d="M0 26C5.5 21.8 10 20.6 15.4 22.2C20.2 23.6 25 21.2 30 19.2V30H0V26Z" fill="#413D37"/>
+                <circle cx="15" cy="15" r="14.5" stroke="#1B1916" stroke-opacity="0.08"/>
+              </svg>
+            </span>
+            <span class="byline-name">林序</span>
+          </div>
+
+          <div class="working-row">
+            <svg class="ink-orb" viewBox="0 0 24 24" aria-hidden="true">
+              <g fill="#686259" opacity="0.55">
+                <circle cx="9.7" cy="6.3" r="0.46"/>
+                <circle cx="11.6" cy="6.5" r="0.46"/>
+                <circle cx="13.8" cy="9.3" r="0.44"/>
+                <circle cx="16.5" cy="8.9" r="0.46"/>
+                <circle cx="5.1" cy="7.4" r="0.48"/>
+                <circle cx="19.2" cy="10.8" r="0.46"/>
+                <circle cx="4.8" cy="10.8" r="0.46"/>
+                <circle cx="6.9" cy="11.6" r="0.44"/>
+                <circle cx="9.7" cy="14.9" r="0.44"/>
+                <circle cx="13.2" cy="15.0" r="0.44"/>
+                <circle cx="16.2" cy="17.1" r="0.46"/>
+                <circle cx="18.7" cy="16.3" r="0.48"/>
+                <circle cx="7.0" cy="18.7" r="0.48"/>
+                <circle cx="9.6" cy="19.2" r="0.46"/>
+              </g>
+              <g fill="#524D46" opacity="0.80">
+                <circle cx="16.6" cy="5.0" r="0.62"/>
+                <circle cx="9.7" cy="3.6" r="0.66"/>
+                <circle cx="16.2" cy="4.3" r="0.64"/>
+                <circle cx="8.2" cy="4.0" r="0.66"/>
+                <circle cx="5.2" cy="6.4" r="0.66"/>
+                <circle cx="20.3" cy="9.8" r="0.62"/>
+                <circle cx="20.5" cy="11.2" r="0.68"/>
+                <circle cx="3.7" cy="14.7" r="0.66"/>
+                <circle cx="4.4" cy="15.8" r="0.62"/>
+                <circle cx="18.8" cy="17.6" r="0.66"/>
+                <circle cx="12.0" cy="20.6" r="0.62"/>
+                <circle cx="14.0" cy="20.5" r="0.64"/>
+                <circle cx="9.2" cy="12.2" r="0.64"/>
+                <circle cx="15.6" cy="8.2" r="0.66"/>
+              </g>
+              <g fill="#23201C" opacity="0.95">
+                <circle cx="17.0" cy="5.3" r="0.80"/>
+                <circle cx="14.4" cy="4.8" r="0.84"/>
+                <circle cx="12.0" cy="6.5" r="0.90"/>
+                <circle cx="8.9" cy="6.7" r="0.88"/>
+                <circle cx="11.6" cy="8.9" r="0.88"/>
+                <circle cx="5.8" cy="9.9" r="0.86"/>
+                <circle cx="3.8" cy="10.9" r="0.80"/>
+                <circle cx="18.9" cy="10.2" r="0.86"/>
+                <circle cx="16.2" cy="12.2" r="0.92"/>
+                <circle cx="12.9" cy="11.8" r="0.94"/>
+                <circle cx="14.2" cy="13.8" r="0.90"/>
+                <circle cx="10.2" cy="14.6" r="0.92"/>
+                <circle cx="7.5" cy="15.1" r="0.88"/>
+                <circle cx="18.9" cy="16.6" r="0.80"/>
+                <circle cx="8.0" cy="18.2" r="0.84"/>
+                <circle cx="7.4" cy="18.9" r="0.78"/>
+                <circle cx="16.0" cy="18.2" r="0.84"/>
+                <circle cx="14.7" cy="17.7" r="0.88"/>
+              </g>
+            </svg>
+            <div class="status-line">
+              <span>运行</span>
+              <span class="status-cmd">go test ./...</span>
+              <span class="status-timer">· 6 秒</span>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Floating Gossamer Glass Input Capsule -->
+      <div class="glass input-capsule">
+        <div class="input-plus" aria-label="添加">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </div>
+        <span class="input-placeholder">随时插话，或继续交代…</span>
+        <div class="stop-btn" aria-label="停止">
+          <span class="stop-square"></span>
+        </div>
+      </div>
+
+      <!-- Home Indicator -->
+      <div class="home-indicator"></div>
+
+    </div>
+  </div>
+</body>
+</html>
