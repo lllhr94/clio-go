@@ -103,16 +103,23 @@ func TestOpenAIFailuresReopenAndReplay(t *testing.T) {
 		status int
 		detail error
 		reply  string
+		html   bool
 	}{
-		{"unauthorized", 401, agent.ErrInvalidKey, ""}, {"limited", 429, agent.ErrRateLimit, ""},
-		{"offline", 0, agent.ErrNetwork, ""}, {"truncated", 200, agent.ErrStream, "部分"},
-		{"completed", 200, nil, "部分回复"},
+		{"unauthorized", 401, agent.ErrInvalidKey, "", false}, {"forbidden", 403, agent.ErrForbidden, "", false},
+		{"limited", 429, agent.ErrRateLimit, "", false},
+		{"offline", 0, agent.ErrNetwork, "", false}, {"truncated", 200, agent.ErrStream, "部分", false},
+		{"html", 200, agent.ErrModel, "", true}, {"completed", 200, nil, "部分回复", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				if tc.status != 200 {
 					w.WriteHeader(tc.status)
 					io.WriteString(w, `{"error":{"message":"Authorization: Bearer fixture-only https://example.invalid/?token=fixture-query"}}`)
+					return
+				}
+				if tc.html {
+					w.Header().Set("Content-Type", "text/html")
+					io.WriteString(w, "<html><body>fixture-proxy</body></html>")
 					return
 				}
 				w.Header().Set("Content-Type", "text/event-stream")

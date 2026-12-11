@@ -67,7 +67,9 @@ func (e openAI) Run(ctx context.Context, history []agent.Exchange, prompt string
 		return providers.StreamSimpleOpenAICompletions(ctx, model, req, opts)
 	}
 	var emitErr error
+	emitted := false
 	err = runLoop(ctx, model, stream, history, prompt, func(text string) error {
+		emitted = emitted || text != ""
 		emitErr = emit(text)
 		return emitErr
 	})
@@ -83,12 +85,19 @@ func (e openAI) Run(ctx context.Context, history []agent.Exchange, prompt string
 	switch request.status.Load() {
 	case 0:
 		return agent.ErrNetwork
-	case http.StatusUnauthorized, http.StatusForbidden:
+	case http.StatusUnauthorized:
 		return agent.ErrInvalidKey
+	case http.StatusForbidden:
+		return agent.ErrForbidden
 	case http.StatusTooManyRequests:
 		return agent.ErrRateLimit
 	case http.StatusOK:
-		return agent.ErrStream
+		// A 200 can still carry an HTML page, a non-SSE body or an SSE error
+		// event. Only promise kept text when some text was actually kept.
+		if emitted {
+			return agent.ErrStream
+		}
+		return agent.ErrModel
 	default:
 		return agent.ErrModel
 	}
