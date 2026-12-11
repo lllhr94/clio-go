@@ -12,11 +12,14 @@
 
     /* 背景与表面（陶土 · 浅色） */
     --bg-canvas: #F9F7F1;
+    --bg-canvas-clear: rgba(249, 247, 241, 0);
+    --bg-canvas-soft: rgba(249, 247, 241, 0.76);
     --surface-elevated: #FFFEFB;
     --surface-glass: rgba(255, 254, 251, 0.72);
     --surface-sunk: #F1EEE5;
     --surface-sunk-deep: #E8E4D8;
     --surface-hover: rgba(28, 26, 23, 0.036);
+    --top-specular: rgba(255, 255, 255, 0.92);
 
     /* 边框与发丝线 */
     --border-hairline: #E4DFD4;
@@ -46,6 +49,24 @@
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
     --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
 
+    /* 字号阶梯（DESIGN 3.3；30px 字标与 17px 行标题为侧边栏专用例外，待校准） */
+    --type-sidebar-brand: 30px;
+    --type-sidebar-row: 16px; /* 电脑侧栏较窄，用 16（正文行档）；手机 17 */
+    --type-ui-input-lg: 17px;
+    --type-ui-bubble: 16px;
+    --type-prose-body: 15.5px;
+    --type-ui-meta: 14px;
+    --type-ui-note: 13px;
+    --type-code: 12.5px;
+    --type-ui-caption: 12px;
+
+    /* 间距基准（DESIGN 4.4，8pt 倍数为主） */
+    --space-xs: 4px;
+    --space-sm: 8px;
+    --space-md: 12px;
+    --space-lg: 16px;
+    --space-xl: 24px;
+
     /* 圆角体系（DESIGN 5.1） */
     --r-card: 24px;
     --r-inner: 14px;
@@ -55,8 +76,17 @@
     /* 电脑侧栏与正文布局变量（DESIGN 0 / 4.1 / 4.5，待校准） */
     --sidebar-width: 292px;
     --sidebar-row-h: 50px;
+    --sidebar-row-inset: 8px;
+    --sidebar-row-pad-x: 10px;
+    --sidebar-row-avatar: 24px;
     --sidebar-group-gap: 24px;
+    --sidebar-action-size: 36px;
+    --sidebar-filter-h: 32px;
+    --sidebar-footer-avatar: 40px;
+    --sidebar-pill-h: 40px;
+    --sidebar-footer-clearance: 100px;
     --sidebar-toggle-ms: 260ms;
+    --sidebar-search-ms: 240ms;
     --prose-col-width: 680px;
     --composer-width: 652px;
   }
@@ -104,7 +134,21 @@
     position: relative;
   }
 
-  /* ==================== 左侧固定可收起侧栏（宽 292px） ==================== */
+  /* Liquid Glass 悬浮材质模拟（共用：侧栏顶部圆钮/搜索胶囊/筛选胶囊与正文输入框） */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 var(--top-specular),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  /* ==================== 左侧固定可收起侧栏（宽 292px，右缘竖向发丝线为区域边界） ==================== */
   .sidebar-wrap {
     width: var(--sidebar-width);
     flex: none;
@@ -138,24 +182,6 @@
     pointer-events: none;
   }
 
-  /* 侧栏顶行：与右侧会话标题栏等高（46px），左侧柔和品牌字 + 右侧收起按钮 */
-  .sidebar-topbar {
-    flex: none;
-    height: 46px;
-    padding: 0 12px 0 16px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-  }
-
-  .brand-word {
-    font-size: 14px;
-    font-weight: 500;
-    letter-spacing: 0.02em;
-    color: var(--text-secondary);
-    user-select: none;
-  }
-
   .icon-btn {
     width: 32px;
     height: 32px;
@@ -181,112 +207,255 @@
     outline-offset: 2px;
   }
 
-  /* 侧栏头部：顶部只留搜索胶囊 + 下一行「全部助手 ⌄」筛选胶囊 */
+  /* 侧栏头部：无水平分割线；上行左为 30pt 衬线字标「Clio」，右为圆形玻璃搜索钮 + 收起圆钮，下行玻璃筛选胶囊 */
   .sidebar-head {
     flex: none;
-    padding: 4px 16px 12px;
+    padding: 18px var(--space-lg) var(--space-md);
     position: relative;
-    z-index: 8;
+    z-index: 12;
   }
 
-  .search-box {
-    width: 100%;
-    height: 36px;
-    border-radius: var(--r-pill);
-    background: var(--surface-sunk);
-    padding: 0 10px 0 12px;
+  .sidebar-brand-row {
+    position: relative;
+    height: var(--sidebar-action-size);
     display: flex;
     align-items: center;
-    gap: 8px;
-    transition: box-shadow 140ms ease;
+    justify-content: space-between;
+    gap: var(--space-sm);
   }
 
-  .search-box:focus-within {
-    box-shadow: inset 0 0 0 1px var(--border-strong);
+  .brand-wordmark {
+    font-family: var(--font-serif);
+    font-size: var(--type-sidebar-brand);
+    font-weight: 400;
+    line-height: 1.05;
+    letter-spacing: -0.02em;
+    color: var(--text-prose);
+    padding-left: 2px;
+    user-select: none;
+    transition:
+      opacity 180ms ease,
+      transform var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1);
   }
 
-  .search-icon {
-    color: var(--text-muted);
-    flex: none;
+  .sidebar-brand-row.is-searching .brand-wordmark {
+    opacity: 0;
+    transform: translate3d(-8px, 0, 0);
+    pointer-events: none;
+  }
+
+  /* 圆形玻璃搜索按钮 ↔ 全圆角玻璃搜索胶囊（展开时向左铺满至字标位，右侧仍留收起按钮） */
+  .search-morph {
+    position: absolute;
+    right: calc(var(--sidebar-action-size) + var(--space-sm));
+    top: 0;
+    width: var(--sidebar-action-size);
+    height: var(--sidebar-action-size);
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    overflow: hidden;
+    box-shadow:
+      0 5px 16px rgba(28, 26, 23, 0.055),
+      0 1px 3px rgba(28, 26, 23, 0.03),
+      inset 0 1px 0 var(--top-specular),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.05),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+    transition:
+      width var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1),
+      box-shadow 160ms ease,
+      transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-brand-row:not(.is-searching) .search-morph:active {
+    transform: scale(0.95);
+  }
+
+  .sidebar-brand-row.is-searching .search-morph {
+    width: calc(100% - var(--sidebar-action-size) - var(--space-sm));
+    padding-right: 4px;
+  }
+
+  .search-morph:focus-within {
+    box-shadow:
+      0 6px 18px rgba(28, 26, 23, 0.075),
+      0 1.5px 4px rgba(28, 26, 23, 0.038),
+      inset 0 1px 0 var(--top-specular),
+      0 0 0 1px var(--border-strong);
+  }
+
+  .search-trigger {
+    width: var(--sidebar-action-size);
+    height: var(--sidebar-action-size);
+    border: none;
+    border-radius: var(--r-pill);
+    background: transparent;
+    color: var(--text-ui);
     display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: none;
+    transition: color 140ms ease, width var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .search-trigger:hover {
+    color: var(--text-prose);
+  }
+
+  .search-trigger:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: -2px;
+  }
+
+  .sidebar-brand-row.is-searching .search-trigger {
+    width: 34px;
+    padding-left: 4px;
+    color: var(--text-muted);
+    cursor: default;
   }
 
   .search-input {
-    flex: 1;
+    width: 0;
     min-width: 0;
+    flex: 0 1 0%;
     border: none;
     background: transparent;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--type-ui-meta);
     font-weight: 400;
     color: var(--text-ui);
     outline: none;
     text-align: left;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease;
   }
 
   .search-input::placeholder {
     color: var(--text-muted);
   }
 
-  .search-clear {
-    width: 20px;
-    height: 20px;
+  .sidebar-brand-row.is-searching .search-input {
+    flex: 1 1 auto;
+    opacity: 1;
+    pointer-events: auto;
+  }
+
+  .search-close {
+    width: 0;
+    height: 26px;
     border: none;
     border-radius: var(--r-pill);
     background: transparent;
     color: var(--text-muted);
-    display: none;
+    display: inline-flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
     flex: none;
+    overflow: hidden;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 160ms ease, background-color 140ms ease, color 140ms ease;
   }
 
-  .search-clear.is-visible {
-    display: inline-flex;
+  .sidebar-brand-row.is-searching .search-close {
+    width: 26px;
+    opacity: 1;
+    pointer-events: auto;
   }
 
-  .search-clear:hover {
-    background: var(--surface-sunk-deep);
+  .search-close:hover {
+    background: var(--surface-sunk);
     color: var(--text-ui);
   }
 
+  .search-close:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 1px;
+  }
+
+  /* 侧栏收起圆钮（与搜索圆钮同款玻璃圆钮） */
+  .sidebar-collapse-btn {
+    width: var(--sidebar-action-size);
+    height: var(--sidebar-action-size);
+    border-radius: var(--r-pill);
+    color: var(--text-ui);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex: none;
+    box-shadow:
+      0 5px 16px rgba(28, 26, 23, 0.055),
+      0 1px 3px rgba(28, 26, 23, 0.03),
+      inset 0 1px 0 var(--top-specular),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.05),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+    transition: color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-collapse-btn:hover {
+    color: var(--text-prose);
+  }
+
+  .sidebar-collapse-btn:active {
+    transform: scale(0.95);
+  }
+
+  .sidebar-collapse-btn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* 第二行：「全部助手 ⌄」玻璃筛选胶囊（与搜索胶囊风格一致） */
   .filter-row {
-    margin-top: 10px;
+    margin-top: var(--space-md);
     position: relative;
     display: flex;
     align-items: center;
   }
 
   .filter-pill {
-    height: 30px;
-    padding: 0 10px 0 12px;
+    height: var(--sidebar-filter-h);
+    padding: 0 11px 0 13px;
     border-radius: var(--r-pill);
-    border: 0.5px solid var(--border-hairline);
-    background: var(--surface-elevated);
     color: var(--text-secondary);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: var(--type-ui-note);
     font-weight: 400;
     line-height: 1;
     display: inline-flex;
     align-items: center;
     gap: 6px;
     cursor: pointer;
-    transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
+    box-shadow:
+      0 5px 16px rgba(28, 26, 23, 0.055),
+      0 1px 3px rgba(28, 26, 23, 0.03),
+      inset 0 1px 0 var(--top-specular),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.05),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+    transition: color 140ms ease, box-shadow 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .filter-pill:hover {
-    background: var(--surface-sunk);
-    color: var(--text-ui);
+    color: var(--text-prose);
+  }
+
+  .filter-pill:active {
+    transform: scale(0.97);
   }
 
   .filter-pill.is-filtered {
     padding-left: 6px;
-    background: var(--surface-sunk);
-    border-color: var(--border-strong);
     color: var(--text-prose);
     font-weight: 500;
+    box-shadow:
+      0 5px 16px rgba(28, 26, 23, 0.068),
+      0 1px 3px rgba(28, 26, 23, 0.036),
+      inset 0 1px 0 var(--top-specular),
+      0 0 0 0.75px var(--border-strong);
   }
 
   .filter-pill:focus-visible {
@@ -317,10 +486,10 @@
     transform: rotate(180deg);
   }
 
-  /* 助手筛选浮层（外圆角 --r-bubble 20px，内边距 6px，内项 --r-inner 14px 同心） */
+  /* 助手筛选浮层（外圆角 --r-bubble 20px，内边距 6px，内项 --r-inner 14px 同心，无分割线） */
   .filter-popover {
     position: absolute;
-    top: 36px;
+    top: 38px;
     left: 0;
     width: 204px;
     padding: 6px;
@@ -340,12 +509,6 @@
     display: flex;
   }
 
-  .filter-divider {
-    height: 0.5px;
-    background: var(--border-hairline);
-    margin: 4px 8px;
-  }
-
   .filter-option {
     height: 36px;
     padding: 0 10px;
@@ -353,15 +516,19 @@
     border-radius: var(--r-inner);
     background: transparent;
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--type-ui-meta);
     font-weight: 400;
     color: var(--text-ui);
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: var(--space-sm);
     cursor: pointer;
     text-align: left;
     transition: background-color 120ms ease;
+  }
+
+  .filter-option[data-assistant="all"] {
+    margin-bottom: var(--space-xs);
   }
 
   .filter-option:hover {
@@ -392,7 +559,7 @@
   }
 
   .filter-count {
-    font-size: 13px;
+    font-size: var(--type-ui-note);
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
@@ -411,12 +578,35 @@
     display: none;
   }
 
-  /* 侧栏滚动列表（底部留出 80px 净空给悬浮底栏与「新对话」胶囊） */
+  /* 侧栏滚动列表容器：无上下分割线，顶缘极淡纸面柔隐，底部留足净空并渐隐到纸面色 */
+  .sidebar-scroll-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+
+  .scroll-top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 14px;
+    background: linear-gradient(
+      to bottom,
+      var(--bg-canvas) 0%,
+      var(--bg-canvas-clear) 100%
+    );
+    pointer-events: none;
+    z-index: 4;
+  }
+
   .sidebar-scroll {
     flex: 1;
     min-height: 0;
     overflow-y: auto;
-    padding: 8px 0 80px;
+    padding: var(--space-md) 0 var(--sidebar-footer-clearance);
     scrollbar-width: thin;
     scrollbar-color: var(--border-strong) transparent;
   }
@@ -426,7 +616,7 @@
   }
 
   .conv-group:last-of-type {
-    margin-bottom: 8px;
+    margin-bottom: var(--space-sm);
   }
 
   .conv-group[hidden] {
@@ -437,11 +627,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 16px 6px;
+    padding: 0 18px 6px;
   }
 
   .group-label {
-    font-size: 13px;
+    font-size: var(--type-ui-note);
     font-weight: 400;
     line-height: 1.35;
     color: var(--text-muted);
@@ -452,7 +642,7 @@
     width: 100%;
     border: none;
     background: transparent;
-    padding: 0 16px 6px;
+    padding: 0 18px 6px;
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -494,10 +684,10 @@
     gap: 2px;
   }
 
-  /* 单行会话（与手机版完全一致：行高 50px，左右缩 8px，高亮圆角 20px） */
+  /* 单行会话：与手机一致，行高 50px，17pt Regular 标题，无行间线，右侧保留 13pt muted 等宽时间 */
   .conv-row {
-    margin: 0 8px;
-    padding: 0 8px;
+    margin: 0 var(--sidebar-row-inset);
+    padding: 0 var(--sidebar-row-pad-x);
     height: var(--sidebar-row-h);
     border-radius: var(--r-bubble);
     display: flex;
@@ -530,8 +720,8 @@
   }
 
   .row-avatar {
-    width: 24px;
-    height: 24px;
+    width: var(--sidebar-row-avatar);
+    height: var(--sidebar-row-avatar);
     border-radius: var(--r-pill);
     overflow: hidden;
     flex: none;
@@ -547,7 +737,7 @@
   }
 
   .row-title {
-    font-size: 16px;
+    font-size: var(--type-sidebar-row);
     font-weight: 400;
     line-height: 1.35;
     color: var(--text-prose);
@@ -572,11 +762,11 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    margin-left: 4px;
+    margin-left: var(--space-sm);
   }
 
   .row-time {
-    font-size: 13px;
+    font-size: var(--type-ui-note);
     font-weight: 400;
     line-height: 1.35;
     color: var(--text-muted);
@@ -585,7 +775,7 @@
   }
 
   .row-approval-tag {
-    font-size: 13px;
+    font-size: var(--type-ui-note);
     font-weight: 500;
     line-height: 1.35;
     color: var(--accent-text);
@@ -618,7 +808,7 @@
   .empty-hint {
     padding: 36px 20px;
     text-align: left;
-    font-size: 14px;
+    font-size: var(--type-ui-meta);
     color: var(--text-muted);
     display: none;
   }
@@ -627,103 +817,74 @@
     display: block;
   }
 
-  /* 侧栏底部悬浮区：左下角用户头像(30)+称呼+齿轮，右下角深色实心胶囊「新对话」 */
+  /* 侧栏底部悬浮区：无分割线，上方渐隐到纸面色（在控件顶缘前即实色不透字）；左下角只留 40pt 圆形头像（点进设置），右下角深色实心「新对话」胶囊 */
   .sidebar-float-footer {
     position: absolute;
     left: 0;
     right: 0;
     bottom: 0;
-    padding: 24px 16px 16px;
+    padding: 38px var(--space-lg) 18px;
     background: linear-gradient(
       to bottom,
-      rgba(249, 247, 241, 0) 0%,
-      var(--bg-canvas) 30%,
-      
+      var(--bg-canvas-clear) 0%,
+      var(--bg-canvas-soft) 24%,
+      var(--bg-canvas) 38%,
       var(--bg-canvas) 100%
     );
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: var(--space-sm);
     z-index: 10;
     pointer-events: none;
   }
 
-  .footer-left {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    min-width: 0;
-    pointer-events: auto;
-  }
-
-  .footer-profile {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    min-width: 0;
-    text-decoration: none;
-    color: inherit;
-    padding: 4px 4px 4px 0;
-    border-radius: var(--r-pill);
-  }
-
-  .footer-avatar {
-    width: 30px;
-    height: 30px;
+  .footer-avatar-link {
+    width: var(--sidebar-footer-avatar);
+    height: var(--sidebar-footer-avatar);
     border-radius: var(--r-pill);
     overflow: hidden;
-    flex: none;
-    display: inline-flex;
-  }
-
-  .footer-name {
-    font-size: 16px;
-    font-weight: 500;
-    line-height: 1.35;
-    color: var(--text-prose);
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
-  .footer-settings {
-    width: 32px;
-    height: 32px;
-    border-radius: var(--r-pill);
-    color: var(--text-muted);
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    text-decoration: none;
     flex: none;
-    transition: background-color 140ms ease, color 140ms ease;
+    pointer-events: auto;
+    text-decoration: none;
+    box-shadow:
+      0 4px 12px rgba(28, 26, 23, 0.08),
+      0 1px 3px rgba(28, 26, 23, 0.04);
+    transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
   }
 
-  .footer-settings:hover {
-    background: var(--surface-sunk);
-    color: var(--text-ui);
+  .footer-avatar-link:hover {
+    box-shadow:
+      0 6px 16px rgba(28, 26, 23, 0.11),
+      0 0 0 1px var(--border-strong);
   }
 
-  .footer-settings:focus-visible {
+  .footer-avatar-link:active {
+    transform: scale(0.95);
+  }
+
+  .footer-avatar-link:focus-visible {
     outline: 2px solid var(--focus-ring);
     outline-offset: 2px;
   }
 
   .new-chat-pill {
-    height: 38px;
-    padding: 0 14px 0 12px;
+    height: var(--sidebar-pill-h);
+    padding: 0 var(--space-lg) 0 13px;
     border: none;
     border-radius: var(--r-pill);
     background: var(--action-primary-bg);
     color: var(--action-primary-fg);
     font-family: var(--font-sans);
-    font-size: 14px;
+    font-size: var(--type-ui-meta);
     font-weight: 500;
     line-height: 1;
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     cursor: pointer;
     flex: none;
     pointer-events: auto;
@@ -1146,19 +1307,6 @@
   }
 
   /* 底部磨砂玻璃输入胶囊（比 680px 正文栏每边窄 14px → 652px 居中，距底 24px） */
-  .glass {
-    background: var(--surface-glass);
-    -webkit-backdrop-filter: blur(20px) saturate(1.24);
-    backdrop-filter: blur(20px) saturate(1.24);
-    border: 0.5px solid rgba(255, 255, 255, 0.86);
-    box-shadow:
-      0 7px 22px rgba(28, 26, 23, 0.068),
-      0 1.5px 4px rgba(28, 26, 23, 0.032),
-      inset 0 1px 0 rgba(255, 255, 255, 0.95),
-      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
-      0 0 0 0.5px rgba(208, 201, 188, 0.52);
-  }
-
   .composer-dock {
     position: absolute;
     left: 28px;
@@ -1226,12 +1374,18 @@
   @media (prefers-reduced-motion: reduce) {
     .sidebar-wrap,
     .sidebar,
+    .brand-wordmark,
+    .search-morph,
+    .search-trigger,
+    .search-input,
+    .search-close,
+    .sidebar-collapse-btn,
     .icon-btn,
     .filter-pill,
     .filter-chevron,
     .group-chevron,
     .conv-row,
-    .footer-settings,
+    .footer-avatar-link,
     .new-chat-pill {
       transition: none;
     }
@@ -1378,38 +1532,39 @@
 
   <main class="desktop-window" id="desktopWindow" aria-label="Clio 陶土主题 电脑会话侧边栏">
 
-    <!-- 左侧固定可收起侧栏（宽 292px，不压暗，内容与手机相同） -->
+    <!-- 左侧固定可收起侧栏（宽 292px，不压暗，内容与手机相同；右缘竖向发丝线为区域边界） -->
     <div class="sidebar-wrap">
       <aside class="sidebar" aria-label="会话侧边栏">
-        <div class="sidebar-topbar">
-          <span class="brand-word">Clio</span>
-          <button type="button" class="icon-btn" id="collapseBtn" title="收起侧栏" aria-label="收起侧栏">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <rect x="3" y="3" width="18" height="18" rx="2"/>
-              <line x1="9" y1="3" x2="9" y2="21"/>
-            </svg>
-          </button>
-        </div>
-
         <div class="sidebar-head">
-          <label class="search-box" aria-label="搜索会话">
-            <span class="search-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="11" cy="11" r="8"/>
-                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
-              </svg>
-            </span>
-            <input class="search-input" id="searchInput" type="text" placeholder="搜索会话" autocomplete="off">
-            <button type="button" class="search-clear" id="searchClear" aria-label="清除搜索">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <line x1="18" y1="6" x2="6" y2="18"/>
-                <line x1="6" y1="6" x2="18" y2="18"/>
+          <div class="sidebar-brand-row" id="brandRow">
+            <h1 class="brand-wordmark">Clio</h1>
+
+            <div class="glass search-morph" id="searchMorph">
+              <button type="button" class="search-trigger" id="searchTrigger" aria-label="搜索会话" aria-expanded="false" aria-controls="searchInput">
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </button>
+              <input class="search-input" id="searchInput" type="text" placeholder="搜索会话" autocomplete="off" tabindex="-1">
+              <button type="button" class="search-close" id="searchClose" aria-label="收起搜索" tabindex="-1">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="18" y1="6" x2="6" y2="18"/>
+                  <line x1="6" y1="6" x2="18" y2="18"/>
+                </svg>
+              </button>
+            </div>
+
+            <button type="button" class="glass sidebar-collapse-btn" id="collapseBtn" title="收起侧栏" aria-label="收起侧栏">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="3" y="3" width="18" height="18" rx="2"/>
+                <line x1="9" y1="3" x2="9" y2="21"/>
               </svg>
             </button>
-          </label>
+          </div>
 
           <div class="filter-row">
-            <button type="button" class="filter-pill" id="filterPill" aria-haspopup="listbox" aria-expanded="false">
+            <button type="button" class="glass filter-pill" id="filterPill" aria-haspopup="listbox" aria-expanded="false">
               <span class="filter-pill-avatar" aria-hidden="true">
                 <svg width="18" height="18" viewBox="0 0 32 32"><use id="filterPillUse" href="#av-zhibai" width="32" height="32"/></svg>
               </span>
@@ -1432,12 +1587,11 @@
                   </svg>
                 </span>
                 <span class="filter-opt-name">全部助手</span>
-                <span class="filter-count">13</span>
+                <span class="filter-count">16</span>
                 <span class="filter-check" aria-hidden="true">
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 </span>
               </button>
-              <div class="filter-divider" role="separator"></div>
               <button type="button" class="filter-option" data-assistant="zhibai" data-label="知白" role="option" aria-selected="false">
                 <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">知白</span>
@@ -1453,7 +1607,7 @@
               <button type="button" class="filter-option" data-assistant="suwen" data-label="素问" role="option" aria-selected="false">
                 <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">素问</span>
-                <span class="filter-count">1</span>
+                <span class="filter-count">2</span>
                 <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="xingzhi" data-label="行之" role="option" aria-selected="false">
@@ -1477,21 +1631,23 @@
               <button type="button" class="filter-option" data-assistant="songsheng" data-label="松声" role="option" aria-selected="false">
                 <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">松声</span>
-                <span class="filter-count">1</span>
+                <span class="filter-count">2</span>
                 <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="jianshan" data-label="见山" role="option" aria-selected="false">
                 <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">见山</span>
-                <span class="filter-count">1</span>
+                <span class="filter-count">2</span>
                 <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
             </div>
           </div>
         </div>
 
-        <!-- 分组会话列表（13 个会话，可折叠进行中组） -->
-        <div class="sidebar-scroll">
+        <!-- 分组会话列表（16 个会话，行高 50px，17pt 标题，无行间线，右侧保留 13pt muted 等宽时间） -->
+        <div class="sidebar-scroll-wrap">
+          <div class="scroll-top-fade" aria-hidden="true"></div>
+          <div class="sidebar-scroll">
           <section class="conv-group" id="activeGroup" data-group="active" aria-label="进行中">
             <button type="button" class="group-toggle" id="activeGroupToggle" aria-expanded="true">
               <span class="group-label">进行中</span>
@@ -1587,7 +1743,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">阅读滑块磁吸与推荐档位</span>
                 </span>
-                <span class="row-right"><span class="row-time">21:14</span></span>
+                <span class="row-right"><span class="row-time">昨天</span></span>
               </li>
 
               <li class="conv-row" data-assistant="chengming" data-assistant-name="澄明" data-title="书房整理与下周备忘" data-node="" tabindex="0">
@@ -1595,7 +1751,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">书房整理与下周备忘</span>
                 </span>
-                <span class="row-right"><span class="row-time">16:30</span></span>
+                <span class="row-right"><span class="row-time">昨天</span></span>
               </li>
             </ul>
           </section>
@@ -1621,20 +1777,20 @@
                 </span>
                 <span class="row-right"><span class="row-time">周三</span></span>
               </li>
+            </ul>
+          </section>
 
+          <section class="conv-group" data-group="last-week" aria-label="上周">
+            <div class="group-head"><h2 class="group-label">上周</h2></div>
+            <ul class="group-list">
               <li class="conv-row" data-assistant="yanqing" data-assistant-name="砚青" data-title="MyGo 列表虚拟化帧率实测" data-node="" tabindex="0">
                 <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
                 <span class="row-title-wrap">
                   <span class="row-title">MyGo 列表虚拟化帧率实测</span>
                 </span>
-                <span class="row-right"><span class="row-time">周二</span></span>
+                <span class="row-right"><span class="row-time">上周</span></span>
               </li>
-            </ul>
-          </section>
 
-          <section class="conv-group" data-group="earlier" aria-label="更早">
-            <div class="group-head"><h2 class="group-label">更早</h2></div>
-            <ul class="group-list">
               <li class="conv-row" data-assistant="xingzhi" data-assistant-name="行之" data-title="香港节点常驻内存巡检" data-node="香港节点" data-node-kind="cloud" tabindex="0">
                 <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
                 <span class="row-title-wrap">
@@ -1643,38 +1799,62 @@
                     <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
                   </span>
                 </span>
-                <span class="row-right"><span class="row-time">12 月 4 日</span></span>
+                <span class="row-right"><span class="row-time">上周</span></span>
               </li>
+            </ul>
+          </section>
 
+          <section class="conv-group" data-group="last-month" aria-label="上个月">
+            <div class="group-head"><h2 class="group-label">上个月</h2></div>
+            <ul class="group-list">
               <li class="conv-row" data-assistant="chengming" data-assistant-name="澄明" data-title="空会话问候词库与防重复" data-node="" tabindex="0">
                 <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
                 <span class="row-title-wrap">
                   <span class="row-title">空会话问候词库与防重复</span>
                 </span>
-                <span class="row-right"><span class="row-time">11 月 29 日</span></span>
+                <span class="row-right"><span class="row-time">上个月</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="suwen" data-assistant-name="素问" data-title="陶土与纸墨主题切换文案" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">陶土与纸墨主题切换文案</span>
+                </span>
+                <span class="row-right"><span class="row-time">上个月</span></span>
+              </li>
+            </ul>
+          </section>
+
+          <section class="conv-group" data-group="earlier" aria-label="更早">
+            <div class="group-head"><h2 class="group-label">更早</h2></div>
+            <ul class="group-list">
+              <li class="conv-row" data-assistant="songsheng" data-assistant-name="松声" data-title="跨端字体打包体积评估" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">跨端字体打包体积评估</span>
+                </span>
+                <span class="row-right"><span class="row-time">2026年9月</span></span>
+              </li>
+
+              <li class="conv-row" data-assistant="jianshan" data-assistant-name="见山" data-title="初始插件骨架接口草稿" data-node="" tabindex="0">
+                <span class="row-avatar" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
+                <span class="row-title-wrap">
+                  <span class="row-title">初始插件骨架接口草稿</span>
+                </span>
+                <span class="row-right"><span class="row-time">2025年3月</span></span>
               </li>
             </ul>
           </section>
 
           <p class="empty-hint" id="emptyHint">没有找到匹配的会话。</p>
+          </div>
         </div>
 
-        <!-- 侧栏底部悬浮区：左下角用户头像 + 称呼 + 设置齿轮，右下角深色实心胶囊「新对话」 -->
+        <!-- 侧栏底部悬浮区：左下角只留 40pt 圆形头像（点进设置），右下角深色实心胶囊「新对话」 -->
         <footer class="sidebar-float-footer">
-          <div class="footer-left">
-            <a href="profile.html" class="footer-profile" aria-label="我的资料">
-              <span class="footer-avatar" aria-hidden="true">
-                <svg width="30" height="30" viewBox="0 0 28 28"><use href="#av-user" width="28" height="28"/></svg>
-              </span>
-              <span class="footer-name">lllhr94</span>
-            </a>
-            <a href="settings.html" class="footer-settings" aria-label="设置">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <circle cx="12" cy="12" r="3"/>
-                <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
-              </svg>
-            </a>
-          </div>
+          <a href="settings.html" class="footer-avatar-link" title="设置" aria-label="设置">
+            <svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"><use href="#av-user" width="28" height="28"/></svg>
+          </a>
 
           <button type="button" class="new-chat-pill" id="newChatBtn" aria-label="新对话">
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -1876,6 +2056,11 @@
       var collapseBtn = document.getElementById("collapseBtn");
       var expandBtn = document.getElementById("expandBtn");
 
+      var brandRow = document.getElementById("brandRow");
+      var searchTrigger = document.getElementById("searchTrigger");
+      var searchInput = document.getElementById("searchInput");
+      var searchClose = document.getElementById("searchClose");
+
       var activeGroup = document.getElementById("activeGroup");
       var activeGroupToggle = document.getElementById("activeGroupToggle");
 
@@ -1885,8 +2070,6 @@
       var filterPopover = document.getElementById("filterPopover");
       var filterOptions = Array.prototype.slice.call(filterPopover.querySelectorAll(".filter-option"));
 
-      var searchInput = document.getElementById("searchInput");
-      var searchClear = document.getElementById("searchClear");
       var groups = Array.prototype.slice.call(document.querySelectorAll(".conv-group"));
       var rows = Array.prototype.slice.call(document.querySelectorAll(".conv-row"));
       var emptyHint = document.getElementById("emptyHint");
@@ -1903,9 +2086,54 @@
         filterPill.setAttribute("aria-expanded", "false");
       }
 
+      /* 顶部搜索圆钮 ↔ 玻璃胶囊展开 / 收起 */
+      function openSearch() {
+        closePopover();
+        brandRow.classList.add("is-searching");
+        searchTrigger.setAttribute("aria-expanded", "true");
+        searchInput.removeAttribute("tabindex");
+        searchClose.removeAttribute("tabindex");
+        searchInput.focus();
+      }
+
+      function closeSearch(clearValue) {
+        if (clearValue) {
+          searchInput.value = "";
+          applyFilters();
+        }
+        brandRow.classList.remove("is-searching");
+        searchTrigger.setAttribute("aria-expanded", "false");
+        searchInput.setAttribute("tabindex", "-1");
+        searchClose.setAttribute("tabindex", "-1");
+        searchInput.blur();
+      }
+
+      searchTrigger.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (!brandRow.classList.contains("is-searching")) {
+          openSearch();
+        } else {
+          searchInput.focus();
+        }
+      });
+
+      searchClose.addEventListener("click", function (e) {
+        e.stopPropagation();
+        if (searchInput.value.trim().length > 0) {
+          searchInput.value = "";
+          applyFilters();
+          searchInput.focus();
+        } else {
+          closeSearch(false);
+        }
+      });
+
       /* 侧栏收起 / 展开 */
       collapseBtn.addEventListener("click", function () {
         closePopover();
+        if (brandRow.classList.contains("is-searching") && !searchInput.value.trim()) {
+          closeSearch(false);
+        }
         desktopWindow.classList.add("is-collapsed");
       });
 
@@ -1933,17 +2161,24 @@
         if (!e.target.closest(".filter-row")) {
           closePopover();
         }
+        if (brandRow.classList.contains("is-searching") && !e.target.closest("#searchMorph") && !searchInput.value.trim()) {
+          closeSearch(false);
+        }
       });
 
       document.addEventListener("keydown", function (e) {
-        if (e.key === "Escape" && filterPopover.classList.contains("is-open")) {
-          closePopover();
+        if (e.key === "Escape") {
+          if (filterPopover.classList.contains("is-open")) {
+            closePopover();
+          } else if (brandRow.classList.contains("is-searching")) {
+            closeSearch(true);
+          }
         }
       });
 
       function applyFilters() {
         var keyword = searchInput.value.trim().toLowerCase();
-        searchClear.classList.toggle("is-visible", keyword.length > 0);
+        searchClose.setAttribute("aria-label", keyword.length > 0 ? "清除搜索" : "收起搜索");
 
         var totalVisible = 0;
         groups.forEach(function (group) {
@@ -1993,11 +2228,6 @@
       });
 
       searchInput.addEventListener("input", applyFilters);
-      searchClear.addEventListener("click", function () {
-        searchInput.value = "";
-        applyFilters();
-        searchInput.focus();
-      });
 
       /* 切换当前打开会话并更新顶栏标题与节点徽标 */
       rows.forEach(function (row) {
