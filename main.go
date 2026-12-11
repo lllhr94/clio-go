@@ -2,10 +2,13 @@ package main
 
 import (
 	_ "embed"
+	"flag"
 	"fmt"
 	"log"
+	"math/rand"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/egoist/mygo"
 	s "github.com/egoist/mygo/style"
@@ -33,6 +36,79 @@ const (
 	chunk = 40
 	pause = 80 * time.Millisecond
 )
+
+// The rhythms a model can deliver its reply in, for the probe's tests: at
+// a steady pace, in bursts of uneven size and spacing, or steadily with
+// one long pause in the middle of the wide table. A rhythm is drawn from
+// a fixed seed, so that a test can replay it.
+const (
+	rhythmSteady = "steady"
+	rhythmBurst  = "burst"
+	rhythmPause  = "pause"
+)
+
+// tableAt is where the wide table starts in the sample, in runes: where
+// the pause rhythm stops writing, to test a pause against a table half
+// written.
+var tableAt = func() int {
+	i := strings.Index(sample, "\n| 日期")
+	if i < 0 {
+		return len(sample) / 3
+	}
+	return utf8.RuneCountInString(sample[:i+1])
+}()
+
+// cadence is how a rhythm delivers its reply: a chunk of the sample every
+// wait, before the next frame.
+type cadence struct {
+	kind string
+	seed int64
+	rng  *rand.Rand
+	wait time.Duration
+	// paused tells the pause rhythm that its long pause is over.
+	paused bool
+}
+
+// restart begins the rhythm again, from its fixed seed.
+func (c *cadence) restart() {
+	c.rng = rand.New(rand.NewSource(c.seed))
+	c.paused = false
+	if c.kind == rhythmBurst {
+		c.wait = 40 * time.Millisecond
+	} else {
+		c.wait = pause
+	}
+}
+
+// next returns the runes the model delivers now, and sets how long the
+// chunk after them waits.
+func (c *cadence) next(shown int) int {
+	switch c.kind {
+	case rhythmBurst:
+		// Uneven gaps, and chunks of uneven size: now a few words, now a
+		// paragraph, once in a while a page.
+		c.wait = time.Duration(60+c.rng.Intn(420)) * time.Millisecond
+		if c.rng.Intn(6) == 0 {
+			c.wait += time.Duration(200+c.rng.Intn(300)) * time.Millisecond
+		}
+		n := 80 + c.rng.Intn(420)
+		if c.rng.Intn(5) == 0 {
+			n += 400 + c.rng.Intn(600)
+		}
+		return n
+	case rhythmPause:
+		if !c.paused && shown >= tableAt+80 {
+			// The model stalls for a second and a half in the middle of
+			// the table, then carries on at its usual pace.
+			c.paused, c.wait = true, 1500*time.Millisecond
+		} else {
+			c.wait = pause
+		}
+		return chunk
+	}
+	c.wait = pause
+	return chunk
+}
 
 // viewport is how a board shows its drawing: scaled about the board's
 // corner, and moved by dragging it.
@@ -91,6 +167,7 @@ type readingProbe struct {
 	chars    []rune
 	shown    int
 	waited   time.Duration
+	rhythm   cadence
 	chart    viewport
 	card     viewport
 	// bars and dots are where the last paint drew, for the tests.
@@ -99,12 +176,21 @@ type readingProbe struct {
 }
 
 func newReadingProbe() *readingProbe {
-	return &readingProbe{
+	a := &readingProbe{
 		input: ui.NewSignal(""), reply: ui.NewSignal(""), complete: ui.NewSignal(false),
 		board: ui.NewSignal(boardNone), selected: ui.NewSignal(0), opened: ui.NewSignal(""),
 		scroll: ui.NewScrollState(), chart: newViewport(), card: newViewport(),
-		chars: []rune(sample),
+		chars: []rune(sample), rhythm: cadence{kind: rhythmSteady, seed: 1},
 	}
+	a.rhythm.restart()
+	return a
+}
+
+// useRhythm makes the probe stream its reply in kind, from seed, so that
+// a test can replay a model's bursts or pauses.
+func (a *readingProbe) useRhythm(kind string, seed int64) {
+	a.rhythm.kind, a.rhythm.seed = kind, seed
+	a.rhythm.restart()
 }
 
 // open reports whether a board covers the reply.
@@ -362,10 +448,15 @@ func barAt(w, h float32, i, value int) ui.Rect {
 func (a *readingProbe) replay() {
 	a.shown = 0
 	a.waited = 0
+	a.rhythm.restart()
 	a.reply.Set("")
 	a.complete.Set(false)
 	a.frame.Start()
 }
+
+// stop ends the reply early, as a reader stopping the model does: what
+// came already still shows, and no more comes.
+func (a *readingProbe) stop() { a.complete.Set(true) }
 
 // stream appends a chunk of the sample to the reply each pause, and ends
 // the reply when the sample is whole.
@@ -374,11 +465,11 @@ func (a *readingProbe) stream(frame ui.Frame) bool {
 		return false
 	}
 	a.waited += frame.Delta
-	if a.waited < pause {
+	if a.waited < a.rhythm.wait {
 		return true
 	}
 	a.waited = 0
-	a.shown = min(a.shown+chunk, len(a.chars))
+	a.shown = min(a.shown+a.rhythm.next(a.shown), len(a.chars))
 	a.reply.Set(string(a.chars[:a.shown]))
 	done := a.shown == len(a.chars)
 	a.complete.Set(done)
@@ -386,7 +477,11 @@ func (a *readingProbe) stream(frame ui.Frame) bool {
 }
 
 func main() {
+	rhythm := flag.String("rhythm", rhythmSteady, "how the simulated model delivers the reply: steady, burst or pause")
+	seed := flag.Int64("rhythm-seed", 1, "the seed the burst rhythm draws its gaps and chunks from")
+	flag.Parse()
 	app := newReadingProbe()
+	app.useRhythm(*rhythm, *seed)
 	mygo.App.WhenReady(func() {
 		mygo.NewWindow(mygo.WindowOptions{Title: "Clio", Width: 840, Height: 720, Content: ui.View(app.view)})
 	})
