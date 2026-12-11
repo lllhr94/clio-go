@@ -1,0 +1,692 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio — 暖纸信笺方向效果图</title>
+<style>
+  :root {
+    --font-serif: "Noto Serif SC", "Source Han Serif SC", "Songti SC", "SimSun", serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "Cascadia Mono", "Consolas", monospace;
+
+    /* Clio 宣纸松烟墨自调色阶（自调色值） */
+    --paper: #F7F4EC;
+    --surface: #FFFDF9;
+    --sunk: #EFEBE0;
+    --hairline: #E4DFD3;
+    --hairline-ctrl: #DFD9CA;
+
+    --ink: #1B1916;
+    --secondary: #5A554D;
+    --tertiary: #847E74;
+
+    /* Clio 专属朱砂印泥红（偏正红，区别于陶土橘） */
+    --vermilion: #B82925;
+    --vermilion-fg: #FFFDF9;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: #EAE5DA;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-family: var(--font-sans);
+    color: var(--ink);
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    background: var(--paper);
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    box-shadow: 0 24px 64px rgba(27, 25, 22, 0.14), 0 0 0 1px rgba(27, 25, 22, 0.06);
+  }
+
+  @media (max-width: 430px) and (max-height: 900px) {
+    html, body {
+      background: var(--paper);
+      display: block;
+    }
+    .screen {
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  /* iPhone 17 Pro 状态栏 */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 15px 28px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: -0.2px;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    background: #0C0C0B;
+    border-radius: 20px;
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+  }
+
+  /* 顶部柔渐隐滚动边缘（按安全区两段淡出，不做模糊） */
+  .top-scrim {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 116px;
+    background: linear-gradient(
+      to bottom,
+      rgba(247, 244, 236, 0.94) 0%,
+      rgba(247, 244, 236, 0.88) 48%,
+      rgba(247, 244, 236, 0.45) 76%,
+      rgba(247, 244, 236, 0) 100%
+    );
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  /* 顶部轻盈浮层：收轻尺寸、降低存在感，把纸面还给阅读 */
+  .top-chrome {
+    position: absolute;
+    top: 56px;
+    left: 20px;
+    right: 20px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .glass-btn {
+    width: 40px;
+    height: 40px;
+    border-radius: 9999px;
+    background: rgba(255, 253, 249, 0.78);
+    border: 0.5px solid rgba(27, 25, 22, 0.08);
+    box-shadow: 0 3px 12px rgba(27, 25, 22, 0.045), inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+  }
+
+  .assistant-capsule {
+    height: 40px;
+    padding: 0 15px 0 9px;
+    border-radius: 9999px;
+    background: rgba(255, 253, 249, 0.78);
+    border: 0.5px solid rgba(27, 25, 22, 0.08);
+    box-shadow: 0 3px 12px rgba(27, 25, 22, 0.045), inset 0 0.5px 0 rgba(255, 255, 255, 0.8);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .assistant-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: 9999px;
+    background: var(--sunk);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .assistant-name {
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--ink);
+    letter-spacing: 0.2px;
+  }
+
+  /* 会话纸面正文区（左右 20px 宽裕书页边距） */
+  .thread {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 116px 20px 108px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 用户消息：右侧柔暖米纸气泡、无边框、无多余头像 */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 20px;
+  }
+
+  .user-bubble {
+    max-width: 75%;
+    background: var(--sunk);
+    color: var(--ink);
+    border-radius: 18px;
+    padding: 10px 15px;
+    font-size: 15.5px;
+    line-height: 1.48;
+    font-weight: 400;
+  }
+
+  /* 第一轮助手回答：无气泡直接落纸 */
+  .assistant-turn {
+    display: flex;
+    flex-direction: column;
+    margin-bottom: 26px;
+  }
+
+  /* 足迹行：轻退在宋体正文之上 */
+  .trace-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--tertiary);
+    margin-bottom: 10px;
+  }
+
+  /* 宋体回答正文（整屏承重墙：16.5px / 1.65 行高，饱满墨黑） */
+  .prose {
+    font-family: var(--font-serif);
+    font-size: 16.5px;
+    line-height: 1.64;
+    color: var(--ink);
+    margin-bottom: 16px;
+  }
+
+  .prose strong {
+    font-weight: 700;
+  }
+
+  /* 纸面直排细线表：无表头深底、无外框、无竖线，仅 0.5px 乌丝横线 */
+  .paper-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 16px;
+    font-family: var(--font-sans);
+  }
+
+  .paper-table th {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--tertiary);
+    text-align: left;
+    padding: 0 0 7px;
+    border-bottom: 0.5px solid var(--hairline);
+  }
+
+  .paper-table th.num,
+  .paper-table td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .paper-table td {
+    font-size: 14px;
+    padding: 9px 0;
+    border-bottom: 0.5px solid var(--hairline);
+    color: var(--secondary);
+  }
+
+  .paper-table td.param {
+    color: var(--ink);
+  }
+
+  .paper-table td.new-val {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .paper-table tr:last-child td {
+    border-bottom: 0.5px solid var(--hairline);
+  }
+
+  /* 短代码块：温润米纸底、大圆角、无硬框 */
+  .code-block {
+    background: var(--sunk);
+    border-radius: 14px;
+    padding: 11px 15px;
+    margin-bottom: 15px;
+    font-family: var(--font-mono);
+    font-size: 12.8px;
+    line-height: 1.54;
+    color: var(--ink);
+    white-space: pre;
+  }
+
+  .code-key {
+    color: var(--secondary);
+  }
+
+  .code-num {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  /* 出处引用芯片：下沉米纸胶囊，无生硬描边，左侧小圆点 */
+  .citations {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 14px;
+  }
+
+  .cite-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 23px;
+    padding: 0 10px;
+    border-radius: 9999px;
+    background: var(--sunk);
+    font-size: 12px;
+    color: var(--secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cite-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: 9999px;
+    background: var(--tertiary);
+  }
+
+  /* 回答末尾：左为纤细三级灰操作图标，右为 Clio 唯一方形朱印「克」落款 */
+  .answer-footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .action-icons {
+    display: flex;
+    align-items: center;
+    gap: 22px;
+    color: var(--tertiary);
+  }
+
+  /* Clio 方形朱印「克」（每屏仅一枚，实底白文，偏正红朱砂） */
+  .clio-seal {
+    width: 17px;
+    height: 17px;
+    border-radius: 2.5px;
+    background: var(--vermilion);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  /* 第二条用户消息 */
+  .user-row.second {
+    margin-bottom: 18px;
+  }
+
+  /* 助手正在干活：直接落纸于下笔处（墨点球 + 事实状态行，无多余容器） */
+  .working-row {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .working-text {
+    font-size: 13.5px;
+    color: var(--secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+
+  .working-code {
+    font-family: var(--font-mono);
+    font-size: 12.6px;
+    color: var(--ink);
+  }
+
+  .working-timer {
+    color: var(--tertiary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 底部宣纸色实底 + 柔渐隐托板（杜绝滚动文字半截透出） */
+  .bottom-scrim {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 118px;
+    background: linear-gradient(
+      to top,
+      var(--paper) 0%,
+      var(--paper) 66%,
+      rgba(247, 244, 236, 0) 100%
+    );
+    z-index: 20;
+    pointer-events: none;
+  }
+
+  /* 底部素白输入胶囊（左右 18px 宽裕对齐，发丝边 + 轻暖影） */
+  .composer {
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    bottom: 26px;
+    height: 54px;
+    background: var(--surface);
+    border: 0.5px solid var(--hairline-ctrl);
+    border-radius: 9999px;
+    box-shadow: 0 6px 20px rgba(27, 25, 22, 0.055), 0 1px 3px rgba(27, 25, 22, 0.03);
+    padding: 0 8px 0 9px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+  }
+
+  .composer-circle {
+    width: 36px;
+    height: 36px;
+    border-radius: 9999px;
+    background: var(--sunk);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--secondary);
+    flex-shrink: 0;
+  }
+
+  .composer-placeholder {
+    flex: 1;
+    padding-left: 3px;
+    font-size: 15.5px;
+    color: var(--tertiary);
+  }
+
+  /* 全屏唯一墨黑实心块：停止方块圆钮 */
+  .composer-stop {
+    width: 38px;
+    height: 38px;
+    border-radius: 9999px;
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+  }
+
+  .stop-square {
+    width: 11px;
+    height: 11px;
+    border-radius: 2.5px;
+    background: var(--surface);
+  }
+
+  /* 底部 Home 条 */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: 3px;
+    background: rgba(27, 25, 22, 0.86);
+    z-index: 30;
+  }
+</style>
+</head>
+<body>
+  <main class="screen" aria-label="Clio 会话页 暖纸信笺方向">
+    <!-- 状态栏 -->
+    <header class="status-bar">
+      <span class="status-time">9:41</span>
+      <div class="dynamic-island"></div>
+      <div class="status-icons">
+        <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+          <rect x="0.5" y="7.5" width="3" height="4" rx="1"/>
+          <rect x="4.8" y="5.2" width="3" height="6.3" rx="1"/>
+          <rect x="9.1" y="2.8" width="3" height="8.7" rx="1"/>
+          <rect x="13.4" y="0.5" width="3" height="11" rx="1"/>
+        </svg>
+        <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+          <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+          <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+          <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+        </svg>
+        <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+          <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.38" stroke-width="1.1"/>
+          <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+          <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+        </svg>
+      </div>
+    </header>
+
+    <div class="top-scrim"></div>
+
+    <!-- 顶部浮层 -->
+    <nav class="top-chrome">
+      <div class="glass-btn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round">
+          <line x1="4" y1="7.5" x2="20" y2="7.5"/>
+          <line x1="4" y1="12.5" x2="20" y2="12.5"/>
+          <line x1="4" y1="17.5" x2="14" y2="17.5"/>
+        </svg>
+      </div>
+
+      <div class="assistant-capsule">
+        <div class="assistant-avatar">
+          <svg width="14" height="14" viewBox="0 0 20 20" fill="none" stroke="#1B1916" stroke-width="1.45" stroke-linecap="round">
+            <circle cx="10" cy="10" r="6.5"/>
+            <path d="M10 3.5V16.5" stroke-opacity="0.32"/>
+            <circle cx="10" cy="10" r="2" fill="#1B1916" stroke="none"/>
+          </svg>
+        </div>
+        <span class="assistant-name">知白</span>
+      </div>
+
+      <div class="glass-btn">
+        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+        </svg>
+      </div>
+    </nav>
+
+    <!-- 纸面会话内容 -->
+    <section class="thread">
+      <!-- 第一条用户消息 -->
+      <div class="user-row">
+        <div class="user-bubble">帮我核对近三版配置，这次默认参数改了哪几项？</div>
+      </div>
+
+      <!-- 第一轮助手回答：无气泡直排宣纸 -->
+      <article class="assistant-turn">
+        <div class="trace-row">
+          <span>读了 3 个文件、比对 2 处变更</span>
+          <svg width="11" height="11" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6 3.5L10.5 8L6 12.5"/>
+          </svg>
+        </div>
+
+        <p class="prose">共改动三项默认排版与重试参数。正文栏宽由 640 pt 放宽到 680 pt，宋体行高调至 1.65，更贴近纸面阅读节奏；网络超时重试上限一并放宽到 30 秒。</p>
+
+        <table class="paper-table">
+          <thead>
+            <tr>
+              <th>参数项</th>
+              <th class="num">旧版</th>
+              <th class="num">新版</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="param">正文栏宽</td>
+              <td class="num">640 pt</td>
+              <td class="num new-val">680 pt</td>
+            </tr>
+            <tr>
+              <td class="param">段落行高</td>
+              <td class="num">1.50</td>
+              <td class="num new-val">1.65</td>
+            </tr>
+            <tr>
+              <td class="param">超时重试</td>
+              <td class="num">15 秒</td>
+              <td class="num new-val">30 秒</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="code-block"><span class="code-key">layout:</span>
+  <span class="code-key">column_width:</span> <span class="code-num">680</span>
+  <span class="code-key">line_height:</span>  <span class="code-num">1.65</span></div>
+
+        <div class="citations">
+          <span class="cite-chip"><span class="cite-dot"></span>defaults.yaml · 第 12 行</span>
+          <span class="cite-chip"><span class="cite-dot"></span>v0.4 变更记录</span>
+        </div>
+
+        <div class="answer-footer">
+          <div class="action-icons">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="9" y="9" width="11" height="11" rx="2"/>
+              <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 0 1 15-6.7L21 8"/>
+              <path d="M21 3v5h-5"/>
+              <path d="M21 12a9 9 0 0 1-15 6.7L3 16"/>
+              <path d="M3 21v-5h5"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 12v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7"/>
+              <polyline points="16 6 12 2 8 6"/>
+              <line x1="12" y1="2" x2="12" y2="15"/>
+            </svg>
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+              <circle cx="5" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+              <circle cx="12" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+              <circle cx="19" cy="12" r="1.2" fill="currentColor" stroke="none"/>
+            </svg>
+          </div>
+
+          <!-- Clio 方形朱印「克」落款（实底白文，每屏仅此一枚） -->
+          <span class="clio-seal" aria-label="克">
+            <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="#FFFDF9" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round">
+              <!-- 「克」字印纹：古 + 儿 -->
+              <path d="M3.2 4.1H12.8"/>
+              <path d="M8 1.9V6.3"/>
+              <rect x="4.5" y="6.3" width="7" height="3.5" rx="0.4"/>
+              <path d="M6.4 9.8C6.3 12.1 5.1 13.5 3.1 14.2"/>
+              <path d="M9.6 9.8V12.8C9.6 13.6 10.1 14 11 14H12.3C12.8 14 13.1 13.7 13.1 12.8"/>
+            </svg>
+          </span>
+        </div>
+      </article>
+
+      <!-- 第二条用户消息 -->
+      <div class="user-row second">
+        <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
+      </div>
+
+      <!-- 助手正在干活（落笔处：Clio 墨点球 + 事实状态行） -->
+      <div class="working-row">
+        <svg width="17" height="17" viewBox="0 0 20 20" aria-hidden="true">
+          <circle cx="6" cy="4.2" r="0.85" fill="#847E74"/>
+          <circle cx="10.2" cy="3.2" r="0.9" fill="#847E74"/>
+          <circle cx="14.2" cy="4.6" r="0.85" fill="#847E74"/>
+          <circle cx="3.8" cy="8.4" r="0.85" fill="#847E74"/>
+          <circle cx="16.4" cy="11.6" r="0.85" fill="#847E74"/>
+          <circle cx="6.2" cy="15.8" r="0.85" fill="#847E74"/>
+          <circle cx="10.4" cy="16.8" r="0.9" fill="#847E74"/>
+          <circle cx="14.4" cy="15.2" r="0.85" fill="#847E74"/>
+          <circle cx="7.4" cy="6.8" r="1.0" fill="#5A554D"/>
+          <circle cx="11.8" cy="5.8" r="1.0" fill="#5A554D"/>
+          <circle cx="5.2" cy="12.2" r="1.0" fill="#5A554D"/>
+          <circle cx="14.8" cy="8.2" r="1.0" fill="#5A554D"/>
+          <circle cx="9.2" cy="13.8" r="1.0" fill="#5A554D"/>
+          <circle cx="13.0" cy="12.8" r="1.0" fill="#5A554D"/>
+          <circle cx="6.6" cy="9.8" r="1.2" fill="#1B1916"/>
+          <circle cx="9.6" cy="8.2" r="1.25" fill="#1B1916"/>
+          <circle cx="12.8" cy="6.8" r="1.15" fill="#1B1916"/>
+          <circle cx="8.2" cy="11.8" r="1.2" fill="#1B1916"/>
+          <circle cx="11.2" cy="10.2" r="1.3" fill="#1B1916"/>
+          <circle cx="14.0" cy="9.0" r="1.15" fill="#1B1916"/>
+        </svg>
+        <span class="working-text">
+          读 <span class="working-code">dark-tokens.json</span>
+          <span class="working-timer">· 4 秒</span>
+        </span>
+      </div>
+    </section>
+
+    <div class="bottom-scrim"></div>
+
+    <!-- 底部素白输入胶囊（干活中：停止方块） -->
+    <footer class="composer">
+      <div class="composer-circle">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </div>
+      <span class="composer-placeholder">插话，或继续问…</span>
+      <div class="composer-circle">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="9" y="3" width="6" height="11" rx="3"/>
+          <path d="M5 11a7 7 0 0 0 14 0"/>
+          <line x1="12" y1="18" x2="12" y2="21"/>
+        </svg>
+      </div>
+      <div class="composer-stop" aria-label="停止">
+        <div class="stop-square"></div>
+      </div>
+    </footer>
+
+    <div class="home-indicator"></div>
+  </main>
+</body>
+</html>

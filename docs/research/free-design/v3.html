@@ -1,0 +1,853 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 会话页设计探索 v3 · 松烟青瓷</title>
+<style>
+  :root {
+    /* Palette: Warm Editorial Sage & Linen (清雅石膏暖白 + 奶白陶瓷 + 松烟深黛绿) */
+    --stage-bg: #E4E2DA;
+    --canvas: #F6F5F0;
+    --surface: #FDFCF9;
+    --sage-tint: #E6EEE9;
+    --sage-ink: #17342A;
+    --stone-well: #ECEAE1;
+
+    --ink: #1A211E;
+    --prose-ink: #222925;
+    --secondary: #4D5953;
+    --muted: #5C6761;
+
+    --hairline: rgba(26, 33, 30, 0.085);
+    --hairline-strong: rgba(26, 33, 30, 0.14);
+
+    --pine: #1B4638;
+    --pine-ink: #184235;
+    --pine-fg: #FDFCF9;
+    --code-key: #1B4638;
+    --code-val: #77491C;
+
+    /* Open-source commercial typography stacks (zero external requests) */
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", serif;
+    --font-sans: "Inter", "Noto Sans SC", "Source Han Sans SC", "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+    /* Organic Soft Radius Ladder */
+    --r-code: 12px;
+    --r-bubble: 20px;
+    --r-card: 22px;
+    --r-pill: 9999px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    min-height: 100%;
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--ink);
+  }
+
+  body {
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 24px 16px;
+    background:
+      radial-gradient(ellipse 75% 52% at 50% 10%, rgba(253, 252, 249, 0.68), transparent 68%),
+      var(--stage-bg);
+  }
+
+  /* Warm champagne-stone bezel centered cleanly inside 728px frame */
+  .device-shell {
+    padding: 6px;
+    border-radius: 58px;
+    background: linear-gradient(180deg, #D5D2C7 0%, #C2BEB1 100%);
+    box-shadow:
+      0 28px 64px rgba(26, 33, 30, 0.14),
+      0 6px 18px rgba(26, 33, 30, 0.06),
+      inset 0 1px 0 rgba(253, 252, 249, 0.78);
+    flex: none;
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    background: var(--canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(26, 33, 30, 0.08);
+  }
+
+  /* Status Bar + Dynamic Island */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 16px 26px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--ink);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 20px;
+    background: #121513;
+  }
+
+  .dynamic-island::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 35%, #23332C 0%, #101613 68%, #070908 100%);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--ink);
+  }
+
+  /* Top Editorial Header — Completely Open, Zero Chrome Clutter */
+  .top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 102px;
+    background: linear-gradient(
+      to bottom,
+      rgba(246, 245, 240, 0.97) 0%,
+      rgba(246, 245, 240, 0.92) 64%,
+      rgba(246, 245, 240, 0) 100%
+    );
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  .top-bar {
+    position: absolute;
+    top: 54px;
+    left: 16px;
+    right: 16px;
+    height: 40px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .top-action {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--ink);
+  }
+
+  .top-center {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .top-seal {
+    width: 14px;
+    height: 14px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--pine);
+  }
+
+  .top-name {
+    font-family: var(--font-serif);
+    font-size: 16.5px;
+    font-weight: 600;
+    color: var(--ink);
+    letter-spacing: 0.05em;
+  }
+
+  /* Conversation Flow with Generous Editorial Margins (22px) */
+  .thread {
+    position: absolute;
+    inset: 0;
+    padding: 106px 22px 96px;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .nw {
+    white-space: nowrap;
+  }
+
+  /* User Bubble: Soft Celadon Pill */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    margin-bottom: 15px;
+  }
+
+  .user-row.second {
+    margin-bottom: 12px;
+  }
+
+  .user-bubble {
+    max-width: 262px;
+    background: var(--sage-tint);
+    color: var(--sage-ink);
+    border-radius: var(--r-bubble);
+    padding: 9px 14px;
+    font-size: 13.8px;
+    font-weight: 450;
+    line-height: 1.46;
+  }
+
+  /* Process Summary Row */
+  .trace-row {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    align-self: flex-start;
+    margin-bottom: 8px;
+    font-size: 12.2px;
+    font-weight: 500;
+    color: var(--secondary);
+    line-height: 1.35;
+  }
+
+  .trace-icon {
+    color: var(--pine);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .trace-chevron {
+    color: var(--muted);
+    margin-left: -1px;
+  }
+
+  /* Assistant Prose: Warm Contemporary Serif (Balanced 2 Lines) */
+  .prose {
+    font-family: var(--font-serif);
+    font-size: 15px;
+    font-weight: 400;
+    line-height: 1.66;
+    color: var(--prose-ink);
+    margin-bottom: 13px;
+    letter-spacing: 0.01em;
+  }
+
+  /* Publication Book-Rule Table (Zero Box, Pure Typography & Rules) */
+  .spec-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 13px;
+    font-family: var(--font-sans);
+    font-size: 12.6px;
+    line-height: 1.35;
+    border-top: 1px solid rgba(26, 33, 30, 0.22);
+    border-bottom: 1px solid rgba(26, 33, 30, 0.22);
+  }
+
+  .spec-table th {
+    font-size: 11.4px;
+    font-weight: 500;
+    color: var(--muted);
+    text-align: left;
+    padding: 6.5px 0 6px;
+    border-bottom: 0.5px solid var(--hairline-strong);
+  }
+
+  .spec-table td {
+    padding: 7px 0;
+    border-bottom: 0.5px solid var(--hairline);
+    color: var(--secondary);
+  }
+
+  .spec-table tr:last-child td {
+    border-bottom: none;
+  }
+
+  .spec-table th.num,
+  .spec-table td.num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .spec-table td.param {
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .spec-table td.old-val {
+    color: var(--muted);
+  }
+
+  .spec-table td.new-val {
+    color: var(--pine-ink);
+    font-weight: 600;
+  }
+
+  /* Soft Linen Recessed Code Block (Borderless, Zero Corner Artifacts) */
+  .code-block {
+    position: relative;
+    background: var(--stone-well);
+    border-radius: var(--r-code);
+    padding: 10px 14px;
+    margin-bottom: 11px;
+    font-family: var(--font-mono);
+    font-size: 11.8px;
+    line-height: 1.50;
+    color: var(--ink);
+    white-space: pre;
+  }
+
+  .code-lang {
+    position: absolute;
+    top: 8px;
+    right: 12px;
+    font-family: var(--font-sans);
+    font-size: 10.5px;
+    font-weight: 500;
+    color: var(--muted);
+  }
+
+  .ck { color: var(--code-key); }
+  .cv { color: var(--code-val); font-weight: 500; }
+
+  /* Citations: Borderless Stone Pills */
+  .citations {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    flex-wrap: wrap;
+    margin-bottom: 10px;
+  }
+
+  .cite-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 23px;
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    background: var(--stone-well);
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cite-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: var(--r-pill);
+    background: var(--pine);
+  }
+
+  /* Action Icons Row */
+  .actions {
+    display: flex;
+    align-items: center;
+    gap: 18px;
+    padding-left: 2px;
+    margin-bottom: 20px;
+    color: var(--muted);
+  }
+
+  /* Assistant Working Row */
+  .working-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .work-pulse {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--pine);
+  }
+
+  .working-label {
+    font-size: 12.5px;
+    color: var(--secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    line-height: 1.35;
+  }
+
+  .inline-file {
+    font-family: var(--font-mono);
+    font-size: 11.8px;
+    color: var(--ink);
+    font-weight: 500;
+  }
+
+  .working-time {
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* Tactile Porcelain Approval Card + Full-Pill Action Pair */
+  .approval-card {
+    background: var(--surface);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--hairline-strong);
+    box-shadow:
+      0 10px 26px rgba(26, 33, 30, 0.06),
+      0 1px 3px rgba(26, 33, 30, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.92);
+    padding: 14px 16px;
+  }
+
+  .approval-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+  }
+
+  .approval-title-wrap {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    min-width: 0;
+  }
+
+  .approval-icon {
+    color: var(--pine);
+    display: flex;
+    flex: none;
+  }
+
+  .approval-title {
+    font-size: 13.8px;
+    font-weight: 600;
+    color: var(--ink);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .approval-title code {
+    font-family: var(--font-mono);
+    font-size: 12.4px;
+    font-weight: 500;
+    color: var(--pine-ink);
+  }
+
+  .approval-meta {
+    font-size: 11.5px;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+
+  .approval-desc {
+    font-size: 12.5px;
+    line-height: 1.44;
+    color: var(--secondary);
+    padding-left: 23px;
+    margin-bottom: 13px;
+  }
+
+  .approval-actions {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+  }
+
+  .btn {
+    flex: 1;
+    height: 38px;
+    border-radius: var(--r-pill);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    font-weight: 500;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: none;
+    cursor: pointer;
+  }
+
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--ink);
+    border: 0.75px solid var(--hairline-strong);
+  }
+
+  .btn-primary {
+    background: var(--pine);
+    color: var(--pine-fg);
+    font-weight: 600;
+    box-shadow:
+      0 3px 10px rgba(27, 70, 56, 0.22),
+      inset 0 1px 0 rgba(255, 255, 255, 0.16);
+  }
+
+  /* Bottom Soft Fade */
+  .bottom-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 96px;
+    background: linear-gradient(
+      to top,
+      var(--canvas) 0%,
+      var(--canvas) 68%,
+      rgba(246, 245, 240, 0) 100%
+    );
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  /* Organic Tactile Porcelain Composer Capsule */
+  .composer {
+    position: absolute;
+    left: 18px;
+    right: 18px;
+    bottom: 22px;
+    height: 52px;
+    border-radius: var(--r-pill);
+    background: var(--surface);
+    border: 0.5px solid var(--hairline-strong);
+    box-shadow:
+      0 10px 28px rgba(26, 33, 30, 0.068),
+      0 2px 6px rgba(26, 33, 30, 0.032),
+      inset 0 1px 0 rgba(255, 255, 255, 0.94);
+    padding: 0 7px 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    z-index: 25;
+  }
+
+  .composer-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--stone-well);
+    color: var(--secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .composer-placeholder {
+    flex: 1;
+    font-size: 14.5px;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .composer-mic {
+    width: 32px;
+    height: 32px;
+    border-radius: var(--r-pill);
+    color: var(--secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .composer-stop {
+    width: 38px;
+    height: 38px;
+    border-radius: var(--r-pill);
+    background: var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-shadow: 0 2px 6px rgba(26, 33, 30, 0.16);
+  }
+
+  .stop-glyph {
+    width: 11px;
+    height: 11px;
+    border-radius: 2.5px;
+    background: var(--surface);
+  }
+
+  /* Home Indicator */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: var(--r-pill);
+    background: rgba(26, 33, 30, 0.24);
+    z-index: 30;
+    pointer-events: none;
+  }
+</style>
+</head>
+<body>
+  <div class="device-shell">
+    <main class="screen" aria-label="Clio 会话页 v3 松烟青瓷">
+
+      <!-- iPhone Status Bar & Dynamic Island -->
+      <header class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9"/>
+            <rect x="4.8" y="5.2" width="2.8" height="6.3" rx="0.9"/>
+            <rect x="9.1" y="2.8" width="2.8" height="8.7" rx="0.9"/>
+            <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+            <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.36" stroke-width="1.1"/>
+            <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+            <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+          </svg>
+        </div>
+      </header>
+
+      <div class="top-fade"></div>
+
+      <!-- Editorial Frameless Header -->
+      <nav class="top-bar" aria-label="顶栏">
+        <div class="top-action" aria-label="菜单">
+          <!-- Lucide: align-left -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="4" y1="7" x2="20" y2="7"/>
+            <line x1="4" y1="12" x2="20" y2="12"/>
+            <line x1="4" y1="17" x2="14" y2="17"/>
+          </svg>
+        </div>
+
+        <div class="top-center">
+          <span class="top-seal" aria-hidden="true">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5">
+              <circle cx="8" cy="8" r="5.8" stroke-opacity="0.38"/>
+              <circle cx="8" cy="8" r="2.4" fill="currentColor" stroke="none"/>
+            </svg>
+          </span>
+          <span class="top-name">知白</span>
+        </div>
+
+        <div class="top-action" aria-label="设置">
+          <!-- Lucide: settings -->
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
+          </svg>
+        </div>
+      </nav>
+
+      <!-- Main Thread -->
+      <section class="thread">
+        <!-- Turn 1: User -->
+        <div class="user-row">
+          <div class="user-bubble">帮我核对近三版配置，这次默认参数改了哪几项？</div>
+        </div>
+
+        <!-- Turn 1: Process Summary -->
+        <div class="trace-row">
+          <span class="trace-icon" aria-hidden="true">
+            <!-- Lucide: file-diff -->
+            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
+              <path d="M12 10v4"/>
+              <path d="M10 12h4"/>
+              <path d="M10 17h4"/>
+            </svg>
+          </span>
+          <span>读了 3 个文件、比对 2 处变更</span>
+          <svg class="trace-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="9 18 15 12 9 6"/>
+          </svg>
+        </div>
+
+        <!-- Turn 1: Assistant Reply -->
+        <p class="prose">本次调整 3 项默认值：正文栏宽增至 <span class="nw">680 pt</span>，段落行高改为 <span class="nw">1.65</span>，网络超时重试延长到 <span class="nw">30 秒</span>。</p>
+
+        <table class="spec-table">
+          <thead>
+            <tr>
+              <th>参数项</th>
+              <th class="num">调整前</th>
+              <th class="num">调整后</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td class="param">正文栏宽</td>
+              <td class="num old-val">640 pt</td>
+              <td class="num new-val">680 pt</td>
+            </tr>
+            <tr>
+              <td class="param">段落行高</td>
+              <td class="num old-val">1.50</td>
+              <td class="num new-val">1.65</td>
+            </tr>
+            <tr>
+              <td class="param">超时重试</td>
+              <td class="num old-val">15 秒</td>
+              <td class="num new-val">30 秒</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <div class="code-block"><span class="code-lang">yaml</span><span class="ck">layout:</span>
+  <span class="ck">column_width:</span> <span class="cv">680</span>
+  <span class="ck">line_height:</span>  <span class="cv">1.65</span>
+<span class="ck">retry_timeout:</span> <span class="cv">30s</span></div>
+
+        <div class="citations">
+          <span class="cite-chip"><span class="cite-dot"></span>defaults.yaml 第 12 行</span>
+          <span class="cite-chip"><span class="cite-dot"></span>v0.4 变更记录</span>
+        </div>
+
+        <div class="actions" aria-label="回答操作">
+          <!-- Lucide: copy -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+            <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+          </svg>
+          <!-- Lucide: rotate-cw -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
+            <path d="M21 3v5h-5"/>
+          </svg>
+          <!-- Lucide: share -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
+            <polyline points="16 6 12 2 8 6"/>
+            <line x1="12" y1="2" x2="12" y2="15"/>
+          </svg>
+          <!-- Lucide: ellipsis -->
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="1"/>
+            <circle cx="19" cy="12" r="1"/>
+            <circle cx="5" cy="12" r="1"/>
+          </svg>
+        </div>
+
+        <!-- Turn 2: User -->
+        <div class="user-row second">
+          <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
+        </div>
+
+        <!-- Turn 2: Assistant Working -->
+        <div class="working-row">
+          <svg class="work-pulse" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+            <circle cx="10" cy="10" r="7" stroke="currentColor" stroke-opacity="0.20" stroke-width="1.5"/>
+            <circle cx="10" cy="10" r="4.2" stroke="currentColor" stroke-opacity="0.46" stroke-width="1.5"/>
+            <circle cx="10" cy="10" r="2.1" fill="currentColor"/>
+          </svg>
+          <span class="working-label">
+            正在读 <span class="inline-file">dark-tokens.json</span>
+            <span class="working-time">· 4 秒</span>
+          </span>
+        </div>
+
+        <!-- Turn 2: Tactile Porcelain Approval Card -->
+        <article class="approval-card" aria-label="待审批写入文件">
+          <div class="approval-head">
+            <div class="approval-title-wrap">
+              <span class="approval-icon" aria-hidden="true">
+                <!-- Lucide: file-pen-line -->
+                <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2"/>
+                  <path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>
+                </svg>
+              </span>
+              <span class="approval-title">写入 <code>contrast-audit.md</code></span>
+            </div>
+            <span class="approval-meta">待你批准</span>
+          </div>
+          <p class="approval-desc">保存深色模式三档字阶的对比度核对结果</p>
+          <div class="approval-actions">
+            <button type="button" class="btn btn-secondary">拒绝</button>
+            <button type="button" class="btn btn-primary">批准写入</button>
+          </div>
+        </article>
+      </section>
+
+      <div class="bottom-fade"></div>
+
+      <!-- Bottom Floating Composer -->
+      <footer class="composer" aria-label="输入栏">
+        <div class="composer-plus" aria-label="添加附件">
+          <!-- Lucide: plus -->
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+            <line x1="12" y1="5" x2="12" y2="19"/>
+            <line x1="5" y1="12" x2="19" y2="12"/>
+          </svg>
+        </div>
+        <span class="composer-placeholder">插话，或继续问…</span>
+        <div class="composer-mic" aria-label="语音输入">
+          <!-- Lucide: mic -->
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/>
+            <path d="M19 10v2a7 7 0 0 1-14 0v-2"/>
+            <line x1="12" y1="19" x2="12" y2="22"/>
+          </svg>
+        </div>
+        <div class="composer-stop" aria-label="停止">
+          <div class="stop-glyph"></div>
+        </div>
+      </footer>
+
+      <div class="home-indicator"></div>
+    </main>
+  </div>
+</body>
+</html>
