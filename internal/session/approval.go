@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/lllhr94/clio-go/internal/agent"
 )
@@ -194,6 +195,9 @@ func (r turnRunner) run(ctx context.Context, progress ToolProgress) (Turn, error
 		input.Tools = append(input.Tools, tool.Spec)
 	}
 	for {
+		if err := r.checkStop(ctx); err != nil {
+			return r.finish(ctx, err)
+		}
 		reserved, err := r.repo.ReserveModelCall(ctx, r.cmd)
 		if err != nil {
 			if ctx.Err() != nil {
@@ -207,7 +211,7 @@ func (r turnRunner) run(ctx context.Context, progress ToolProgress) (Turn, error
 		input.Steps = progress.Steps
 		result, err := runBatched(ctx, r.engine, input, func(text string) error {
 			return r.repo.Delta(context.WithoutCancel(ctx), r.cmd, text)
-		})
+		}, func() error { return r.checkStop(ctx) })
 		if err != nil || result.Paused == nil {
 			return r.finish(ctx, err)
 		}
@@ -222,11 +226,14 @@ func (r turnRunner) run(ctx context.Context, progress ToolProgress) (Turn, error
 			if err := ctx.Err(); err != nil {
 				return r.finish(ctx, err)
 			}
+			if err := r.checkStop(ctx); err != nil {
+				return r.finish(ctx, err)
+			}
 			turn, err := r.handleCall(ctx, &progress, call)
 			if err != nil {
 				return r.finish(ctx, agent.ErrSave)
 			}
-			if turn.Status == WaitingApproval || turn.Status == Failed {
+			if turn.Status == WaitingApproval || turn.Status == Failed || turn.Status == Interrupted {
 				return turn, nil
 			}
 		}
@@ -260,9 +267,13 @@ func (r turnRunner) execute(ctx context.Context, p *ToolProgress, call agent.Too
 	if ctx.Err() == nil {
 		// Wait for cancellation to stop the operation before releasing its guard.
 		toolCtx, cancel := context.WithTimeoutCause(ctx, agent.DefaultToolTimeout, agent.ErrToolTimeout)
-		output, err := tool.Execute(toolCtx)
+		output, err, stopErr := r.runTool(toolCtx, tool.Execute)
 		cause := context.Cause(toolCtx)
 		cancel()
+		if stopErr != nil && err != nil {
+			// Leave the execution marker for Finish to pair the unfinished call.
+			return Turn{}, stopErr
+		}
 		switch {
 		case errors.Is(err, ErrUncertainToolEffect):
 			detail, uncertain = ErrUncertainToolEffect.Error(), true
@@ -288,6 +299,34 @@ func (r turnRunner) execute(ctx context.Context, p *ToolProgress, call agent.Too
 	return Turn{}, r.repo.SaveTools(context.WithoutCancel(ctx), r.cmd, *p, false)
 }
 
+func (r turnRunner) runTool(ctx context.Context, execute func(context.Context) (string, error)) (string, error, error) {
+	runCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
+	type outcome struct {
+		text string
+		err  error
+	}
+	done := make(chan outcome, 1)
+	go func() {
+		text, err := execute(runCtx)
+		done <- outcome{text, err}
+	}()
+	ticks := time.NewTicker(turnPollInterval)
+	defer ticks.Stop()
+	for {
+		select {
+		case out := <-done:
+			return out.text, out.err, nil
+		case <-ticks.C:
+			if err := r.checkStop(ctx); err != nil {
+				cancel(err)
+				out := <-done
+				return out.text, out.err, err
+			}
+		}
+	}
+}
+
 // Decide is the trusted node entry point for approval answers. A transport
 // must authenticate the operator before calling it. Tool callbacks have no
 // answer entry point or repository handle.
@@ -303,6 +342,12 @@ func Decide(ctx context.Context, repo Repository, engine agent.Engine, d Decisio
 	defer func() { err = errors.Join(err, release()) }()
 	cmd := Command{SessionID: d.SessionID, RequestID: d.RequestID, Prompt: turn.Prompt, TimeZone: turn.TimeZone}
 	r := turnRunner{repo: repo, engine: engine, cmd: cmd, turn: turn, tools: tools}
+	if err := r.checkStop(ctx); err != nil {
+		if errors.Is(err, ErrStopped) {
+			return r.finish(ctx, err)
+		}
+		return turn, err
+	}
 	p, err := repo.ReadTools(ctx, r.cmd)
 	if err != nil {
 		return turn, err
@@ -318,7 +363,7 @@ func Decide(ctx context.Context, repo Repository, engine agent.Engine, d Decisio
 		}
 		return turn, err
 	}
-	if turn.Status == WaitingApproval || turn.Status == Failed {
+	if turn.Status == WaitingApproval || turn.Status == Failed || turn.Status == Interrupted {
 		return turn, nil
 	}
 	return r.run(ctx, p)
@@ -338,7 +383,7 @@ func (r turnRunner) applyAnswer(ctx context.Context, approval Approval, p *ToolP
 			p.InFlight = true
 			advance.Progress = *p
 			turn, err := r.repo.AdvanceApproval(ctx, r.cmd, advance)
-			if err != nil {
+			if err != nil || turn.Status == Interrupted {
 				return turn, err
 			}
 			outcome, err := r.execute(ctx, p, call, tool, true)

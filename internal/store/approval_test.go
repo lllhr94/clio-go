@@ -486,7 +486,7 @@ func TestKilledApprovalNode(t *testing.T) {
 		approvalChild(t, path, os.Getenv("CLIO_TEST_APPROVAL_MODE"))
 		return
 	}
-	for _, mode := range []string{"waiting", "answered", "answer-limit", "executing"} {
+	for _, mode := range []string{"waiting", "answered", "answer-limit", "executing", "stopped-answered", "stopped-executing"} {
 		t.Run(mode, func(t *testing.T) {
 			path := filepath.Join(t.TempDir(), "node.db")
 			startCrashChild(t, path, "waiting")()
@@ -499,6 +499,21 @@ func TestKilledApprovalNode(t *testing.T) {
 				for i := 0; i < session.MaxCrashRestarts; i++ {
 					startCrashChild(t, path, "answered")()
 				}
+			case "stopped-answered", "stopped-executing":
+				childMode, expected := "answered", session.ApprovalAnswered
+				if mode == "stopped-executing" {
+					childMode, expected = "executing", session.Active
+				}
+				kill := startCrashChild(t, path, childMode)
+				observer := openDB(t, path)
+				stopped, err := session.Stop(t.Context(), observer, approvalCommand.SessionID, approvalCommand.RequestID)
+				if err != nil || stopped.Status != expected {
+					t.Fatalf("stop before kill: %+v, %v", stopped, err)
+				}
+				kill()
+				if err := observer.Close(); err != nil {
+					t.Fatal(err)
+				}
 			default:
 				startCrashChild(t, path, mode)()
 			}
@@ -509,7 +524,12 @@ func TestKilledApprovalNode(t *testing.T) {
 			}
 			var effects int
 			tool := toolWithOperation(sampleOperation, func(context.Context) (string, error) { effects++; return "recorded", nil })
-			engine := fixtureBatch(t, func(agent.ToolStep) {})
+			var modelRuns int
+			base := fixtureBatch(t, func(agent.ToolStep) {})
+			engine := batchEngine(func(ctx context.Context, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
+				modelRuns++
+				return base.Run(ctx, input, emit)
+			})
 			switch mode {
 			case "waiting":
 				if turn.Status != session.WaitingApproval || turn.Approval == nil || turn.Approval.State != session.Pending || turn.CrashRestarts != session.MaxCrashRestarts {
@@ -535,6 +555,24 @@ func TestKilledApprovalNode(t *testing.T) {
 				}
 			case "answer-limit":
 				verifyAnswerLimit(t, db, turn)
+			case "stopped-answered", "stopped-executing":
+				detail := session.ErrStopped.Error()
+				if mode == "stopped-executing" {
+					detail += " " + session.UnknownToolOutcome
+				}
+				if turn.Status != session.Interrupted || turn.Detail != detail || turn.Approval != nil || turn.Reply != "我来记录。" {
+					t.Fatalf("stopped turn after recovery: %+v", turn)
+				}
+				var approvalID string
+				if err := db.db.QueryRow("SELECT id FROM approvals").Scan(&approvalID); err != nil {
+					t.Fatal(err)
+				}
+				d := session.Decision{SessionID: approvalCommand.SessionID, RequestID: approvalCommand.RequestID,
+					ApprovalID: approvalID, Answer: session.Approved}
+				got, err := session.Decide(t.Context(), db, engine, d, tool)
+				if err != nil || !reflect.DeepEqual(got, turn) || effects != 0 || modelRuns != 0 {
+					t.Fatalf("stopped turn resumed: %+v, %d effects, %d model calls, %v", got, effects, modelRuns, err)
+				}
 			case "executing":
 				if turn.Status != session.Interrupted || turn.Detail != session.UnknownToolOutcome {
 					t.Fatalf("executing turn recovery: %+v", turn)

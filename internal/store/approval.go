@@ -39,7 +39,18 @@ func saveTools(ctx context.Context, tx *sql.Tx, c session.Command, p session.Too
 }
 
 func (s *Store) SaveTools(ctx context.Context, c session.Command, p session.ToolProgress, checkpoint bool) error {
-	return s.write(ctx, func(tx *sql.Tx) error { return saveTools(ctx, tx, c, p, checkpoint) })
+	return s.write(ctx, func(tx *sql.Tx) error {
+		if p.InFlight {
+			stopped, err := stopRequested(ctx, tx, c)
+			if err != nil {
+				return err
+			}
+			if stopped {
+				return session.ErrStopped
+			}
+		}
+		return saveTools(ctx, tx, c, p, checkpoint)
+	})
 }
 
 func (s *Store) RecordToolFailure(ctx context.Context, c session.Command, p session.ToolProgress, detail string, uncertain bool) (session.Turn, error) {
@@ -82,6 +93,13 @@ func (s *Store) Pause(ctx context.Context, c session.Command, pending session.Ap
 }
 
 func waitApproval(ctx context.Context, tx *sql.Tx, c session.Command, pending session.Approval, from session.Status) (session.Turn, error) {
+	stopped, err := stopRequested(ctx, tx, c)
+	if err != nil {
+		return session.Turn{}, err
+	}
+	if stopped {
+		return finish(ctx, tx, c, from, session.Interrupted, session.ErrStopped.Error())
+	}
 	pending.ID, pending.State = rand.Text(), session.Pending
 	payload, err := json.Marshal(session.ApprovalEvent{Approval: pending, ResetCrashRestarts: true})
 	if err != nil {
@@ -137,6 +155,13 @@ func claimDecision(ctx context.Context, tx *sql.Tx, d session.Decision, tryLock 
 	case session.Active:
 		return finish(ctx, tx, c, session.Active, session.Interrupted, "")
 	case session.ApprovalAnswered:
+		stopped, err := stopRequested(ctx, tx, c)
+		if err != nil {
+			return t, err
+		}
+		if stopped {
+			return finish(ctx, tx, c, session.ApprovalAnswered, session.Interrupted, session.ErrStopped.Error())
+		}
 		if t.CrashRestarts >= session.MaxCrashRestarts {
 			return finish(ctx, tx, c, session.ApprovalAnswered, session.Failed, "节点多次崩溃，已停止续跑")
 		}
@@ -183,6 +208,14 @@ func (s *Store) AdvanceApproval(ctx context.Context, c session.Command, advance 
 		}
 		if answer.Status != session.ApprovalAnswered || answer.Approval == nil || answer.Approval.ID != advance.ID {
 			return session.ErrApprovalNotFound
+		}
+		stopped, err := stopRequested(ctx, tx, c)
+		if err != nil {
+			return err
+		}
+		if stopped {
+			t, err = finish(ctx, tx, c, session.ApprovalAnswered, session.Interrupted, session.ErrStopped.Error())
+			return err
 		}
 		if (advance.Void || advance.Progress.InFlight) && answer.Approval.State != session.Approved {
 			return errors.New("tool execution and replacement require the recorded approval")

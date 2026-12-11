@@ -98,6 +98,10 @@ UPDATE turns SET model_calls=coalesce(json_array_length(tool_progress,'$.Steps')
 	WHERE status IN ('waiting_approval','approval_answered');
 PRAGMA user_version=5;`
 
+const migrateV6 = `
+ALTER TABLE turns ADD COLUMN stop_requested INTEGER NOT NULL DEFAULT 0 CHECK(stop_requested IN (0,1));
+PRAGMA user_version=6;`
+
 func Open(ctx context.Context, path string) (*Store, error) {
 	if path == "" || path == ":memory:" {
 		return nil, errors.New("a database file is required")
@@ -194,14 +198,19 @@ func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) 
 			if _, err := tx.ExecContext(ctx, migrateV5); err != nil {
 				return fmt.Errorf("migrate to version 5: %w", err)
 			}
+			fallthrough
 		case 5:
+			if _, err := tx.ExecContext(ctx, migrateV6); err != nil {
+				return fmt.Errorf("migrate to version 6: %w", err)
+			}
+		case 6:
 		default:
 			return fmt.Errorf("unsupported database version %d", version)
 		}
 		if err := tx.QueryRowContext(ctx, "SELECT id FROM node_identity").Scan(&s.nodeID); err != nil {
 			return err
 		}
-		if err := s.recoverActive(ctx, tx); err != nil {
+		if err := s.recoverUnowned(ctx, tx); err != nil {
 			return err
 		}
 		if leads {
@@ -273,7 +282,7 @@ func (s *Store) Delta(ctx context.Context, c session.Command, delta string) erro
 
 func (s *Store) ReserveModelCall(ctx context.Context, c session.Command) (bool, error) {
 	result, err := s.db.ExecContext(ctx, `UPDATE turns SET model_calls=model_calls+1
-		WHERE session=? AND request=? AND status='active' AND model_calls<?`,
+		WHERE session=? AND request=? AND status='active' AND stop_requested=0 AND model_calls<?`,
 		c.SessionID, c.RequestID, agent.DefaultTurnModelCalls)
 	if err != nil {
 		return false, err
@@ -287,6 +296,13 @@ func finish(ctx context.Context, tx *sql.Tx, c session.Command, from, status ses
 	case session.Completed, session.Interrupted, session.Failed:
 	default:
 		return session.Turn{}, errors.New("invalid terminal turn status")
+	}
+	stopped, err := stopRequested(ctx, tx, c)
+	if err != nil {
+		return session.Turn{}, err
+	}
+	if stopped {
+		status, detail = session.Interrupted, session.ErrStopped.Error()
 	}
 	progress, err := readTools(ctx, tx, c)
 	if err != nil {
@@ -322,8 +338,14 @@ func finish(ctx context.Context, tx *sql.Tx, c session.Command, from, status ses
 func (s *Store) Finish(ctx context.Context, c session.Command, status session.Status, detail string) (session.Turn, error) {
 	var t session.Turn
 	err := s.write(ctx, func(tx *sql.Tx) error {
-		var err error
-		t, err = finish(ctx, tx, c, session.Active, status, detail)
+		var from session.Status
+		err := tx.QueryRowContext(ctx, `SELECT status FROM turns WHERE session=? AND request=?
+			AND (status='active' OR (status='approval_answered' AND stop_requested=1))`,
+			c.SessionID, c.RequestID).Scan(&from)
+		if err != nil {
+			return err
+		}
+		t, err = finish(ctx, tx, c, from, status, detail)
 		return err
 	})
 	return t, err

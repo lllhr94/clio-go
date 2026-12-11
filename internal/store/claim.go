@@ -22,19 +22,24 @@ func (s *Store) tryLock(ctx context.Context, id string) (func() error, error) {
 	return release, nil
 }
 
-func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
-	rows, err := tx.QueryContext(ctx, "SELECT session,request FROM turns WHERE status='active'")
+func (s *Store) recoverUnowned(ctx context.Context, tx *sql.Tx) error {
+	rows, err := tx.QueryContext(ctx, `SELECT session,request,status FROM turns
+		WHERE status='active' OR (status='approval_answered' AND stop_requested=1)`)
 	if err != nil {
 		return err
 	}
-	var active []session.Command
+	type orphan struct {
+		cmd    session.Command
+		status session.Status
+	}
+	var candidates []orphan
 	for rows.Next() {
-		var c session.Command
-		if err := rows.Scan(&c.SessionID, &c.RequestID); err != nil {
+		var turn orphan
+		if err := rows.Scan(&turn.cmd.SessionID, &turn.cmd.RequestID, &turn.status); err != nil {
 			rows.Close()
 			return err
 		}
-		active = append(active, c)
+		candidates = append(candidates, turn)
 	}
 	if err := rows.Err(); err != nil {
 		return err
@@ -42,13 +47,13 @@ func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
 	if err := rows.Close(); err != nil {
 		return err
 	}
-	for _, c := range active {
-		release, err := s.tryLock(ctx, c.SessionID)
+	for _, turn := range candidates {
+		release, err := s.tryLock(ctx, turn.cmd.SessionID)
 		if err != nil {
 			return err
 		}
 		if release != nil {
-			_, err = finish(ctx, tx, c, session.Active, session.Interrupted, "")
+			_, err = finish(ctx, tx, turn.cmd, turn.status, session.Interrupted, "")
 			if err := errors.Join(err, release()); err != nil {
 				return err
 			}
@@ -113,12 +118,13 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (b
 
 	var open string
 	var status session.Status
-	err = tx.QueryRowContext(ctx, `SELECT request,status FROM turns
-		WHERE session=? AND status IN ('active','waiting_approval','approval_answered')`, c.SessionID).Scan(&open, &status)
+	var stopped bool
+	err = tx.QueryRowContext(ctx, `SELECT request,status,stop_requested FROM turns
+		WHERE session=? AND status IN ('active','waiting_approval','approval_answered')`, c.SessionID).Scan(&open, &status, &stopped)
 	if err != nil && !errors.Is(err, sql.ErrNoRows) {
 		return t, err
 	}
-	if status == session.WaitingApproval || status == session.ApprovalAnswered {
+	if status == session.WaitingApproval || (status == session.ApprovalAnswered && !stopped) {
 		return rejectBusy(ctx, tx, c)
 	}
 	owned, err := tryLock()
@@ -135,7 +141,7 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (b
 	}
 	if open != "" {
 		stale := session.Command{SessionID: c.SessionID, RequestID: open}
-		t, err = finish(ctx, tx, stale, session.Active, session.Interrupted, "")
+		t, err = finish(ctx, tx, stale, status, session.Interrupted, "")
 		if err != nil || open == c.RequestID {
 			return t, err
 		}

@@ -15,6 +15,7 @@ import (
 	"github.com/lllhr94/clio-go/internal/agent"
 	"github.com/lllhr94/clio-go/internal/credentials"
 	"github.com/lllhr94/clio-go/internal/session"
+	"github.com/lllhr94/clio-go/internal/store"
 )
 
 // Every CLI invocation opens and closes its own node database.
@@ -66,6 +67,39 @@ func TestMockSendReopenAndReplay(t *testing.T) {
 	if full := call("show", path, "demo"); updated != full {
 		t.Fatalf("client catch-up differs from snapshot: %s", updated)
 	}
+}
+
+func TestStopCommand(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "node.db")
+	db, err := store.Open(ctx, path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	cmd := session.Command{SessionID: "s", RequestID: "r", Prompt: "hello"}
+	_, release, err := db.Claim(ctx, cmd)
+	if err != nil || release == nil {
+		t.Fatalf("claim: %v", err)
+	}
+	defer release()
+	stop := func(want session.Status) {
+		t.Helper()
+		var out bytes.Buffer
+		if err := run(ctx, []string{"stop", path, cmd.SessionID, cmd.RequestID}, &out); err != nil {
+			t.Fatal(err)
+		}
+		var turn session.Turn
+		if err := json.Unmarshal(out.Bytes(), &turn); err != nil || turn.Status != want || turn.RequestID != cmd.RequestID {
+			t.Fatalf("stop output: %s, %v", out.String(), err)
+		}
+	}
+	stop(session.Active)
+	turn, err := db.Finish(ctx, cmd, session.Completed, "")
+	if err != nil || turn.Status != session.Interrupted || turn.Detail != session.ErrStopped.Error() {
+		t.Fatalf("stop was not saved: %+v, %v", turn, err)
+	}
+	stop(session.Interrupted)
 }
 
 type memoryVault struct{ key []byte }

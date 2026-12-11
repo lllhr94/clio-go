@@ -99,7 +99,11 @@ func (s *Snapshot) Apply(e Event) error {
 			}
 			t.Detail = e.Text
 		case string(Completed), string(Interrupted), string(Failed):
-			if t.Status != Active && (t.Status != ApprovalAnswered || e.Kind != string(Failed)) {
+			switch {
+			case t.Status == Active:
+			case e.Kind == string(Interrupted) && (t.Status == WaitingApproval || t.Status == ApprovalAnswered):
+			case e.Kind == string(Failed) && t.Status == ApprovalAnswered:
+			default:
 				return ErrGap
 			}
 			t.Status, t.Detail, t.Approval = Status(e.Kind), e.Text, nil
@@ -172,6 +176,8 @@ func (t *Turn) applyApproval(e Event) error {
 type Repository interface {
 	// A newly accepted command owns the turn until release. Replays have no release function.
 	Claim(context.Context, Command) (turn Turn, release func() error, err error)
+	Stop(context.Context, string, string) (Turn, error)
+	StopRequested(context.Context, Command) (bool, error)
 	Delta(context.Context, Command, string) error
 	Finish(context.Context, Command, Status, string) (Turn, error)
 	History(context.Context, Command) ([]agent.Exchange, error)
@@ -237,11 +243,38 @@ func (r turnRunner) finish(ctx context.Context, err error) (Turn, error) {
 	return r.repo.Finish(context.WithoutCancel(ctx), r.cmd, status, detail)
 }
 
+var ErrStopped = errors.New("用户已停止这一轮。")
+
+// Stop requests interruption of exactly the given turn. The returned turn
+// can still be active while its owner stops the current operation.
+func Stop(ctx context.Context, repo Repository, sessionID, requestID string) (Turn, error) {
+	if strings.TrimSpace(sessionID) == "" || strings.TrimSpace(requestID) == "" {
+		return Turn{}, errors.New("session and request ID are required")
+	}
+	return repo.Stop(ctx, sessionID, requestID)
+}
+
+func (r turnRunner) checkStop(ctx context.Context) error {
+	if ctx.Err() != nil {
+		return nil
+	}
+	stopped, err := r.repo.StopRequested(ctx, r.cmd)
+	if stopped {
+		return ErrStopped
+	}
+	if err != nil && ctx.Err() == nil {
+		return agent.ErrSave
+	}
+	return nil
+}
+
+const turnPollInterval = 100 * time.Millisecond
+
 // One writer owns the pending batch. A slow commit backpressures the
 // producer. Even if the model pauses, the next tick publishes its text.
-func runBatched(ctx context.Context, engine agent.Engine, input agent.RunInput, save func(string) error) (agent.RunResult, error) {
-	runCtx, cancel := context.WithCancel(ctx)
-	defer cancel()
+func runBatched(ctx context.Context, engine agent.Engine, input agent.RunInput, save func(string) error, checkStop func() error) (agent.RunResult, error) {
+	runCtx, cancel := context.WithCancelCause(ctx)
+	defer cancel(nil)
 	deltas := make(chan string)
 	type outcome struct {
 		result agent.RunResult
@@ -259,7 +292,7 @@ func runBatched(ctx context.Context, engine agent.Engine, input agent.RunInput, 
 		})
 		done <- outcome{result, err}
 	}()
-	ticks := time.NewTicker(100 * time.Millisecond)
+	ticks := time.NewTicker(turnPollInterval)
 	defer ticks.Stop()
 	var batch strings.Builder
 	flush := func() error {
@@ -277,8 +310,12 @@ func runBatched(ctx context.Context, engine agent.Engine, input agent.RunInput, 
 		case text := <-deltas:
 			batch.WriteString(text)
 		case <-ticks.C:
-			if err := flush(); err != nil {
-				cancel()
+			err := flush()
+			if err == nil && checkStop != nil {
+				err = checkStop()
+			}
+			if err != nil {
+				cancel(err)
 				<-done
 				return agent.RunResult{}, err
 			}
