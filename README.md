@@ -6,14 +6,29 @@
 
 ## 命令行会话
 
-在 Windows 终端录入本机节点的 OpenAI 密钥，再发送一句话。输入密钥时屏幕不会显示字符。每份新节点数据库都需要单独录入，再次执行 `key-set` 可更换密钥。
+先查看模型服务和模型列表，再在这个节点配置一个有名字的模型服务。`send` 每次都要指定服务名和模型 ID。下面用 OpenAI 举例，输入密钥时终端不会显示字符。
 
 ```sh
-go run ./cmd/clio-session key-set clio.db
-go run ./cmd/clio-session send clio.db demo req-1 "你好"
+go run ./cmd/clio-session providers
+go run ./cmd/clio-session providers openai
+go run ./cmd/clio-session key-set clio.db personal-openai openai
+go run ./cmd/clio-session send --service personal-openai --model gpt-5.4-mini clio.db demo req-1 "你好"
 go run ./cmd/clio-session show clio.db demo
 go run ./cmd/clio-session events clio.db demo 0
 ```
+
+可以在一个节点配置多家服务，也可以为同一家服务使用多个名字。再次执行 `key-set` 可更换该服务的密钥。旧版录入的 OpenAI 密钥仍可用 `--service openai` 选中。
+
+使用 OpenAI 兼容服务时，填写 API 基础地址。无密钥的本地模型用 `--no-key` 显式配置，模型 ID 以所接服务为准。
+
+```sh
+go run ./cmd/clio-session key-set --no-key clio.db local openai-compatible http://127.0.0.1:11434/v1
+go run ./cmd/clio-session send --service local --model qwen2.5:7b clio.db demo local-1 "你好"
+```
+
+模型服务连接默认要求 HTTPS。普通 HTTP 连接只可拨到回环地址，或拨到已配为无密钥的私有局域网服务。模型服务的地址规则见 [ADR-0008](docs/adr/0008-agent-engine-on-sky-valley-pi.md#模型服务地址和密钥绑定)。
+
+Linux 节点的凭据存在数据库目录的 `.env`。文件须由运行节点的用户拥有，权限为 `600`。备份节点时请排除 `.env` 和 `.env.clio-*` 临时文件。
 
 离线体验可运行 `go run ./cmd/clio-session send --mock clio.db demo mock-1 "你好"`。模型回复过程中，在另一终端运行 `show` 或 `events` 即可读到已提交的部分。
 

@@ -1,4 +1,4 @@
-//go:build !windows && (!ios || !cgo)
+//go:build !windows && !linux && (!ios || !cgo)
 
 package credentials
 

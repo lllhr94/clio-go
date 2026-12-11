@@ -1,6 +1,7 @@
 package pi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -17,17 +18,41 @@ import (
 	"time"
 
 	"github.com/lllhr94/clio-go/internal/agent"
+	"github.com/lllhr94/clio-go/internal/credentials"
 	"github.com/lllhr94/clio-go/internal/session"
 	"github.com/lllhr94/clio-go/internal/store"
 )
 
-type fixtureKey struct{ loads atomic.Int32 }
+const testKey = "fixture-only"
+
+type fixtureKey struct {
+	loads atomic.Int32
+	data  []byte
+}
 
 func (k *fixtureKey) Load() ([]byte, error) {
 	k.loads.Add(1)
-	return []byte("fixture-only"), nil
+	if len(k.data) == 0 {
+		return nil, credentials.ErrMissing
+	}
+	return bytes.Clone(k.data), nil
 }
-func (*fixtureKey) Save([]byte) error { panic("unexpected save") }
+
+func (k *fixtureKey) Save(data []byte) error { k.data = bytes.Clone(data); return nil }
+
+func compatibleEngine(t *testing.T, baseURL string) (agent.Engine, *fixtureKey) {
+	t.Helper()
+	key, err := Configure(Compatible, baseURL)
+	if err != nil {
+		t.Fatal(err)
+	}
+	key.Key = []byte(testKey)
+	keys := new(fixtureKey)
+	if err := key.Save(keys); err != nil {
+		t.Fatal(err)
+	}
+	return New("local", "selected-model", keys), keys
+}
 
 func streamText(w http.ResponseWriter, text, reason string) {
 	chunk, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{
@@ -55,7 +80,7 @@ func TestOpenAIStreamHistory(t *testing.T) {
 				Content any
 			}
 		}
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || !payload.Stream || payload.Model != "gpt-5.4-mini" {
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || !payload.Stream || payload.Model != "selected-model" {
 			t.Errorf("invalid request: %v", err)
 		}
 		want := []struct {
@@ -64,8 +89,7 @@ func TestOpenAIStreamHistory(t *testing.T) {
 		}{
 			{"user", "一"}, {"assistant", "二"},
 			{"user", "没回完的问题"}, {"assistant", "[Incomplete assistant reply]\n半截"},
-			{"user", "未收到回复的问题"},
-			{"user", []any{map[string]any{"type": "text", "text": "三"}}},
+			{"user", "未收到回复的问题\n\n三"},
 		}
 		if !reflect.DeepEqual(payload.Messages, want) {
 			t.Errorf("history: %v", payload.Messages)
@@ -82,8 +106,7 @@ func TestOpenAIStreamHistory(t *testing.T) {
 	}))
 	defer server.Close()
 	defer cancel()
-	keys := new(fixtureKey)
-	engine := openAI{keys: keys, baseURL: server.URL + "/v1"}
+	engine, _ := compatibleEngine(t, server.URL+"/v1")
 	var deltas []string
 	history := []agent.Exchange{
 		{Prompt: "一", Reply: "二"},
@@ -112,11 +135,13 @@ func TestOpenAIFailuresReopenAndReplay(t *testing.T) {
 		detail error
 		reply  string
 		html   bool
+		empty  bool
 	}{
-		{"unauthorized", 401, agent.ErrInvalidKey, "", false}, {"forbidden", 403, agent.ErrForbidden, "", false},
-		{"limited", 429, agent.ErrRateLimit, "", false},
-		{"offline", 0, agent.ErrNetwork, "", false}, {"truncated", 200, agent.ErrStream, "部分", false},
-		{"html", 200, agent.ErrModel, "", true}, {"completed", 200, nil, "部分回复", false},
+		{name: "unauthorized", status: 401, detail: agent.ErrInvalidKey}, {name: "forbidden", status: 403, detail: agent.ErrForbidden},
+		{name: "limited", status: 429, detail: agent.ErrRateLimit},
+		{name: "offline", status: 0, detail: agent.ErrNetwork}, {name: "truncated", status: 200, detail: agent.ErrStream, reply: "部分"},
+		{name: "html", status: 200, detail: agent.ErrModel, html: true}, {name: "completed", status: 200, reply: "部分回复"},
+		{name: "empty stream", status: 200, detail: agent.ErrModel, empty: true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -131,6 +156,11 @@ func TestOpenAIFailuresReopenAndReplay(t *testing.T) {
 					return
 				}
 				w.Header().Set("Content-Type", "text/event-stream")
+				if tc.empty {
+					streamText(w, "", "stop")
+					fmt.Fprint(w, "data: [DONE]\n\n")
+					return
+				}
 				streamText(w, "部分", "")
 				if tc.detail == nil {
 					streamText(w, "回复", "stop")
@@ -148,8 +178,7 @@ func TestOpenAIFailuresReopenAndReplay(t *testing.T) {
 				t.Fatal(err)
 			}
 			defer db.Close()
-			keys := new(fixtureKey)
-			engine := openAI{keys: keys, baseURL: server.URL}
+			engine, keys := compatibleEngine(t, server.URL)
 			cmd := session.Command{SessionID: "one", RequestID: "req", Prompt: "问题"}
 			turn, err := session.Send(ctx, db, engine, cmd)
 			status, detail := session.Completed, ""
@@ -200,5 +229,40 @@ func TestWrappedErrorDetailIsFixed(t *testing.T) {
 	err := errors.Join(agent.ErrInvalidKey, errors.New("Authorization: Bearer fixture-only"))
 	if agent.PublicDetail(err) != agent.ErrInvalidKey.Error() {
 		t.Fatal("leaked wrapped error")
+	}
+}
+
+func TestCompatibleToolsNeedCompleteCalls(t *testing.T) {
+	for _, tc := range []struct {
+		name, arguments string
+		finished        bool
+		wantPause       bool
+	}{
+		{"complete tool without text", `{"i":1}`, true, true},
+		{"truncated arguments", `{"i":`, true, false},
+		{"truncated stream", `{"i":1}`, false, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+				w.Header().Set("Content-Type", "text/event-stream")
+				fmt.Fprintf(w, `data: {"choices":[{"index":0,"delta":{"tool_calls":[{"index":0,"id":"call_one","type":"function","function":{"name":"read_note","arguments":%q}}]}}]}`+"\n\n", tc.arguments)
+				if tc.finished {
+					fmt.Fprint(w, `data: {"choices":[{"index":0,"delta":{},"finish_reason":"tool_calls"}]}`+"\n\ndata: [DONE]\n\n")
+				}
+			}))
+			defer server.Close()
+			model, _ := compatibleEngine(t, server.URL)
+			input := agent.RunInput{Prompt: "Read a note", Tools: []agent.ToolSpec{
+				{Name: "read_note", Parameters: json.RawMessage(`{"type":"object","properties":{"i":{"type":"number"}}}`)},
+			}}
+			result, err := model.Run(t.Context(), input, func(string) error { return nil })
+			if tc.wantPause {
+				if err != nil || result.Paused == nil || len(result.Paused.Calls) != 1 || result.Paused.Calls[0].ID != "call_one" {
+					t.Fatal("complete tool call did not pause", err)
+				}
+			} else if !errors.Is(err, agent.ErrModel) || result.Paused != nil {
+				t.Fatal("incomplete tool call would resume as a complete batch", err)
+			}
+		})
 	}
 }
