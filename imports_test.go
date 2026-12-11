@@ -19,7 +19,7 @@ func TestNodeImportBoundaries(t *testing.T) {
 	const ui = "github.com/egoist/mygo"
 	const adapter = "internal/agent/pi"
 	// Parse platform-specific source too. Independent probe modules are not
-	// linked into the node. This root package is the MyGo client.
+	// linked into the node. The root is the reading probe; cmd/clio is the client.
 	err := filepath.WalkDir(".", func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -51,7 +51,7 @@ func TestNodeImportBoundaries(t *testing.T) {
 			if under(name, upstream) && dir != adapter {
 				t.Errorf("%s imports %s outside the engine adapter", path, name)
 			}
-			if under(name, ui) && (under(dir, "internal") || dir == "cmd/clio-session") {
+			if under(name, ui) && dir != "." && !under(dir, "cmd/clio") {
 				t.Errorf("%s imports UI package %s", path, name)
 			}
 		}
