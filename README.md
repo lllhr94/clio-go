@@ -8,6 +8,7 @@
 
 - [MyGo](https://github.com/egoist/mygo)（MIT）：用 Go 开发原生界面应用的框架。
 - [Pi](https://github.com/earendil-works/pi)（MIT）：本项目参考了它的设计。
+- [sky-valley/pi](https://github.com/sky-valley/pi)（MIT）。审批暂停探路使用了它的模型接口和 agent 循环。
 
 ## 许可证
 
