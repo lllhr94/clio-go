@@ -39,11 +39,10 @@
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
     --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
 
-    /* 圆角阶梯（DESIGN 5.1） */
-    --r-btn: 9px;
-    --r-code: 12px;
-    --r-card: 16px;
-    --r-bubble: 18px;
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
   }
 
@@ -221,20 +220,20 @@
 
   .nav-title {
     font-family: var(--font-sans);
-    font-size: 15.5px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 600;
     color: var(--text-prose);
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
     line-height: 1;
     user-select: none;
   }
 
-  /* 页面滚动流：直通屏顶与屏底，顶部由 top-fade 自然承接 */
+  /* 页面滚动流：直通屏顶与屏底，顶栏下沿距首块内容留 16px */
   .scroll-body {
     position: absolute;
     inset: 0;
     overflow-y: auto;
-    padding: 112px 0 34px;
+    padding: 120px 0 36px;
     scrollbar-width: none;
   }
 
@@ -242,17 +241,16 @@
     display: none;
   }
 
-  /* 顶部横排助手头像筛选（40px 圆，间距 12px，可横向滚动） */
+  /* 顶部横排助手头像筛选（44px 圆，间距 16px，上下各留 12px，可横向滚动） */
   .filter-section {
     position: relative;
-    padding-bottom: 11px;
   }
 
   .filter-section::after {
     content: "";
     position: absolute;
-    left: 20px;
-    right: 20px;
+    left: 16px;
+    right: 16px;
     bottom: 0;
     height: 0.5px;
     background: var(--border-hairline);
@@ -261,8 +259,8 @@
   .filter-rail {
     display: flex;
     align-items: flex-start;
-    gap: 12px;
-    padding: 6px 24px 2px 20px;
+    gap: 16px;
+    padding: 12px 24px 12px 16px;
     overflow-x: auto;
     scrollbar-width: none;
   }
@@ -285,7 +283,7 @@
 
   .assistant-btn {
     flex: none;
-    width: 40px;
+    width: 44px;
     border: none;
     background: transparent;
     padding: 0;
@@ -303,8 +301,8 @@
   }
 
   .filter-avatar {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
     border-radius: var(--r-pill);
     display: inline-flex;
     align-items: center;
@@ -323,9 +321,9 @@
   }
 
   .filter-name {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 400;
-    line-height: 1.2;
+    line-height: 1.25;
     color: var(--text-muted);
     white-space: nowrap;
     transition: color 160ms ease;
@@ -336,18 +334,18 @@
     font-weight: 500;
   }
 
-  /* 单一时间线列表（不用卡片套列表，行间用缩进发丝线分隔） */
+  /* 单一时间线列表（筛选行发丝线后再留 8px，行间以缩进发丝线分隔） */
   .conv-list {
     list-style: none;
-    padding-top: 2px;
+    padding-top: 8px;
   }
 
   .conv-row {
     position: relative;
-    min-height: 66px;
-    padding: 12px 20px;
+    min-height: 76px;
+    padding: 16px 16px;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     gap: 12px;
     cursor: pointer;
     transition: background-color 140ms ease;
@@ -365,12 +363,12 @@
     background: var(--surface-sunk);
   }
 
-  /* 缩进发丝线：对齐正文起始（左 20px 留白 + 40px 头像 + 12px 间距 = 72px） */
+  /* 缩进发丝线：从文字左缘开始（不筛选态：左 16px + 44px 头像 + 12px 间距 = 72px） */
   .conv-row::after {
     content: "";
     position: absolute;
     left: 72px;
-    right: 20px;
+    right: 16px;
     bottom: 0;
     height: 0.5px;
     background: var(--border-hairline);
@@ -380,10 +378,22 @@
     display: none;
   }
 
+  /* 筛选态：隐藏行头像，标题左对齐到屏缘 16+16 = 32px，发丝线同步对齐 */
+  .conv-list.is-filtered .row-avatar {
+    display: none;
+  }
+
+  .conv-list.is-filtered .conv-row {
+    padding-left: 32px;
+  }
+
+  .conv-list.is-filtered .conv-row::after {
+    left: 32px;
+  }
+
   .row-avatar {
-    width: 40px;
-    height: 40px;
-    margin-top: 1px;
+    width: 44px;
+    height: 44px;
     border-radius: var(--r-pill);
     overflow: hidden;
     flex: none;
@@ -402,14 +412,14 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    gap: 10px;
+    gap: 12px;
   }
 
   .row-title {
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 500;
     line-height: 1.35;
-    color: var(--text-ui);
+    color: var(--text-prose);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
@@ -417,7 +427,7 @@
   }
 
   .row-time {
-    font-size: 11.5px;
+    font-size: 13px;
     font-weight: 400;
     line-height: 1.35;
     color: var(--text-muted);
@@ -426,30 +436,18 @@
     flex: none;
   }
 
-  /* 远端节点名：仅远端会话显示，11.5pt 灰字紧跟标题下方 */
-  .row-node {
-    font-size: 11.5px;
-    font-weight: 400;
-    line-height: 1.35;
-    color: var(--text-muted);
-    margin-top: 1px;
-    white-space: nowrap;
-    overflow: hidden;
-    text-overflow: ellipsis;
-  }
-
   .row-foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 10px;
-    margin-top: 3px;
+    gap: 12px;
+    margin-top: 4px;
   }
 
   .row-snippet {
-    font-size: 12.5px;
+    font-size: 14px;
     font-weight: 400;
-    line-height: 1.4;
+    line-height: 1.35;
     color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
@@ -457,17 +455,21 @@
     min-width: 0;
   }
 
+  .row-snippet .node-prefix {
+    color: var(--text-muted);
+  }
+
   .row-snippet .approval-tag {
-    color: var(--text-prose);
+    color: var(--accent-text);
     font-weight: 500;
   }
 
   .row-snippet .inline-code {
     font-family: var(--font-mono);
-    font-size: 11.5px;
+    font-size: 12.5px;
   }
 
-  /* 右侧状态位：14pt 小粒子球（干活）或暂停符号（等你批准） */
+  /* 右侧状态位：14pt 小粒子球（干活）或强调色暂停符号（等你批准） */
   .row-status {
     width: 14px;
     height: 14px;
@@ -488,7 +490,7 @@
     width: 14px;
     height: 14px;
     display: block;
-    color: var(--orb-glyph);
+    color: var(--accent-mark);
   }
 
   /* 底部横条（沿用 light.html） */
@@ -628,7 +630,7 @@
         </g>
       </symbol>
 
-      <!-- 14pt 暂停符号（等你批准，静止暖墨 orb.glyph #1C1A17） -->
+      <!-- 14pt 暂停符号（等你批准，强调色） -->
       <symbol id="orb-pause" viewBox="0 0 24 24">
         <g fill="currentColor" opacity="0.26">
           <circle cx="12.0" cy="2.1" r="0.62"/><circle cx="16.9" cy="3.4" r="0.60"/>
@@ -696,50 +698,50 @@
 
       <!-- 主滚动内容 -->
       <div class="scroll-body">
-        <!-- 顶部助手头像筛选行（再点选中项可取消筛选） -->
+        <!-- 顶部助手头像筛选行（默认不筛选，点某位助手进入筛选态，再点取消） -->
         <section class="filter-section" aria-label="按助手筛选">
           <div class="filter-rail" id="filterRail" role="listbox" aria-label="助手列表">
-            <button type="button" class="assistant-btn is-selected" data-assistant="zhibai" aria-pressed="true" aria-label="筛选知白的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <button type="button" class="assistant-btn" data-assistant="zhibai" aria-pressed="false" aria-label="筛选知白的会话">
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
               <span class="filter-name">知白</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="yanqing" aria-pressed="false" aria-label="筛选砚青的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
               <span class="filter-name">砚青</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="suwen" aria-pressed="false" aria-label="筛选素问的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
               <span class="filter-name">素问</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="xingzhi" aria-pressed="false" aria-label="筛选行之的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
               <span class="filter-name">行之</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="chengming" aria-pressed="false" aria-label="筛选澄明的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
               <span class="filter-name">澄明</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="weilan" aria-pressed="false" aria-label="筛选微澜的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
               <span class="filter-name">微澜</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="songsheng" aria-pressed="false" aria-label="筛选松声的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
               <span class="filter-name">松声</span>
             </button>
             <button type="button" class="assistant-btn" data-assistant="jianshan" aria-pressed="false" aria-label="筛选见山的会话">
-              <span class="filter-avatar"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
+              <span class="filter-avatar"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
               <span class="filter-name">见山</span>
             </button>
           </div>
           <div class="filter-edge-fade" aria-hidden="true"></div>
         </section>
 
-        <!-- 单一时间线：默认按选中助手「知白」展示 8 条会话，再点「知白」可查看全部助手 -->
+        <!-- 单一时间线：默认不筛选、所有助手混排；点某位助手后进入筛选态并隐藏行头像 -->
         <ul class="conv-list" id="convList" aria-label="会话时间线">
           <!-- 1. 置顶：等你批准 · 本机节点 -->
           <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
                 <span class="row-title">深色模式三档字阶对比度核对</span>
@@ -756,15 +758,14 @@
 
           <!-- 2. 正在干活 · 远端节点（家里电脑） -->
           <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
                 <span class="row-title">整理 v0.4 默认主题参数差异</span>
                 <span class="row-time">1 分钟前</span>
               </div>
-              <div class="row-node">家里电脑</div>
               <div class="row-foot">
-                <span class="row-snippet">正在读 <span class="inline-code">dark-tokens.json</span> · 4 秒</span>
+                <span class="row-snippet"><span class="node-prefix">家里电脑 · </span>正在读 <span class="inline-code">dark-tokens.json</span></span>
                 <span class="row-status" aria-label="正在干活">
                   <svg class="mini-orb" viewBox="0 0 24 24"><use href="#orb-working" width="24" height="24"/></svg>
                 </span>
@@ -772,35 +773,16 @@
             </div>
           </li>
 
-          <!-- 3. 正在干活 · 远端节点（香港节点） -->
-          <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
-            <div class="row-main">
-              <div class="row-head">
-                <span class="row-title">排查夜间归档同步记录</span>
-                <span class="row-time">6 分钟前</span>
-              </div>
-              <div class="row-node">香港节点</div>
-              <div class="row-foot">
-                <span class="row-snippet">正在比对近 24 小时同步摘要</span>
-                <span class="row-status" aria-label="正在干活">
-                  <svg class="mini-orb" viewBox="0 0 24 24" style="transform: rotate(54deg);"><use href="#orb-working" width="24" height="24"/></svg>
-                </span>
-              </div>
-            </div>
-          </li>
-
-          <!-- 其他助手会话（取消「知白」筛选后合并展示于单一时间线） -->
-          <li class="conv-row" data-assistant="yanqing" tabindex="0" hidden>
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
+          <!-- 3. 正在干活 · 远端节点（家里电脑） -->
+          <li class="conv-row" data-assistant="yanqing" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
                 <span class="row-title">补齐 SQLite 断点续传单测</span>
-                <span class="row-time">18 分钟前</span>
+                <span class="row-time">4 分钟前</span>
               </div>
-              <div class="row-node">家里电脑</div>
               <div class="row-foot">
-                <span class="row-snippet">正在运行 <span class="inline-code">go test ./internal/sync/...</span></span>
+                <span class="row-snippet"><span class="node-prefix">家里电脑 · </span>正在运行 <span class="inline-code">go test ./internal/sync/...</span></span>
                 <span class="row-status" aria-label="正在干活">
                   <svg class="mini-orb" viewBox="0 0 24 24" style="transform: rotate(118deg);"><use href="#orb-working" width="24" height="24"/></svg>
                 </span>
@@ -809,25 +791,12 @@
           </li>
 
           <!-- 4. 空闲 · 本机节点 -->
-          <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
-            <div class="row-main">
-              <div class="row-head">
-                <span class="row-title">阅读页滑块磁吸与推荐档位细则</span>
-                <span class="row-time">09:18</span>
-              </div>
-              <div class="row-foot">
-                <span class="row-snippet">已按 6 pt 磁吸范围和四档字重收尾，段距自动跟随</span>
-              </div>
-            </div>
-          </li>
-
-          <li class="conv-row" data-assistant="suwen" tabindex="0" hidden>
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
+          <li class="conv-row" data-assistant="suwen" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
                 <span class="row-title">中英文混排字距与标点挤压笔记</span>
-                <span class="row-time">昨天</span>
+                <span class="row-time">09:18</span>
               </div>
               <div class="row-foot">
                 <span class="row-snippet">摘录了 4 条书刊排印习惯，顺手核了思源宋体回退顺序</span>
@@ -835,69 +804,44 @@
             </div>
           </li>
 
-          <!-- 5. 空闲 · 远端节点（家里电脑） -->
-          <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+          <!-- 5. 正在干活 · 远端节点（香港节点） -->
+          <li class="conv-row" data-assistant="xingzhi" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
-                <span class="row-title">核对近三版 defaults.yaml 默认参数</span>
-                <span class="row-time">昨天</span>
+                <span class="row-title">排查夜间归档同步记录</span>
+                <span class="row-time">08:42</span>
               </div>
-              <div class="row-node">家里电脑</div>
               <div class="row-foot">
-                <span class="row-snippet">共调整 3 项默认参数：正文栏宽增至 680 pt，行高 1.65</span>
+                <span class="row-snippet"><span class="node-prefix">香港节点 · </span>正在比对近 24 小时同步摘要</span>
+                <span class="row-status" aria-label="正在干活">
+                  <svg class="mini-orb" viewBox="0 0 24 24" style="transform: rotate(54deg);"><use href="#orb-working" width="24" height="24"/></svg>
+                </span>
               </div>
             </div>
           </li>
 
           <!-- 6. 空闲 · 本机节点 -->
           <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
-                <span class="row-title">空会话问候词库与防重复挑选规则</span>
+                <span class="row-title">阅读页滑块磁吸与推荐档位细则</span>
                 <span class="row-time">昨天</span>
               </div>
               <div class="row-foot">
-                <span class="row-snippet">五个时段加上周末和久未露面，32 句问候都校对完毕</span>
-              </div>
-            </div>
-          </li>
-
-          <li class="conv-row" data-assistant="xingzhi" tabindex="0" hidden>
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
-            <div class="row-main">
-              <div class="row-head">
-                <span class="row-title">检查香港节点常驻进程与内存占用</span>
-                <span class="row-time">周四</span>
-              </div>
-              <div class="row-node">香港节点</div>
-              <div class="row-foot">
-                <span class="row-snippet">近 7 天常驻内存稳定在 42 MB 左右，没有异常重启</span>
+                <span class="row-snippet">已按 6 pt 磁吸范围和四档字重收尾，段距自动跟随</span>
               </div>
             </div>
           </li>
 
           <!-- 7. 空闲 · 本机节点 -->
-          <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
-            <div class="row-main">
-              <div class="row-head">
-                <span class="row-title">整理移动端玻璃浮层滚动淡出曲线</span>
-                <span class="row-time">周三</span>
-              </div>
-              <div class="row-foot">
-                <span class="row-snippet">顶部只淡出不模糊，底部保留内容直接透出输入框</span>
-              </div>
-            </div>
-          </li>
-
-          <li class="conv-row" data-assistant="chengming" tabindex="0" hidden>
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
+          <li class="conv-row" data-assistant="chengming" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
                 <span class="row-title">下周采购清单与书房整理备忘</span>
-                <span class="row-time">周二</span>
+                <span class="row-time">昨天</span>
               </div>
               <div class="row-foot">
                 <span class="row-snippet">已按紧急程度分成三组，剩下的两项留到周末处理</span>
@@ -905,31 +849,72 @@
             </div>
           </li>
 
-          <!-- 8. 空闲 · 远端节点（香港节点） -->
+          <!-- 8. 空闲 · 远端节点（家里电脑） -->
           <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
-                <span class="row-title">归档 11 月设计说明与对比度校验表</span>
-                <span class="row-time">12 月 7 日</span>
+                <span class="row-title">核对近三版 defaults.yaml 默认参数</span>
+                <span class="row-time">周四</span>
               </div>
-              <div class="row-node">香港节点</div>
               <div class="row-foot">
-                <span class="row-snippet">已完成校验，14 份文件均已同步至主节点归档目录</span>
+                <span class="row-snippet"><span class="node-prefix">家里电脑 · </span>共调整 3 项默认参数：正文栏宽增至 680 pt</span>
               </div>
             </div>
           </li>
 
           <!-- 9. 空闲 · 本机节点（底部微露，示意列表可继续下拉） -->
-          <li class="conv-row" data-assistant="zhibai" tabindex="0">
-            <span class="row-avatar" aria-hidden="true"><svg width="40" height="40" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+          <li class="conv-row" data-assistant="weilan" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
             <div class="row-main">
               <div class="row-head">
-                <span class="row-title">梳理第一期助手卡表单字段与默认档位</span>
+                <span class="row-title">润色英文版主题规范导言</span>
+                <span class="row-time">周三</span>
+              </div>
+              <div class="row-foot">
+                <span class="row-snippet">收紧了长句节奏，保留了所有术语的原始大小写</span>
+              </div>
+            </div>
+          </li>
+
+          <!-- 10. 空闲 · 远端节点（香港节点） -->
+          <li class="conv-row" data-assistant="zhibai" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <div class="row-main">
+              <div class="row-head">
+                <span class="row-title">归档 11 月设计说明与对比度校验表</span>
+                <span class="row-time">周二</span>
+              </div>
+              <div class="row-foot">
+                <span class="row-snippet"><span class="node-prefix">香港节点 · </span>已完成校验，14 份文件均已同步至主节点</span>
+              </div>
+            </div>
+          </li>
+
+          <!-- 11. 空闲 · 远端节点（香港节点） -->
+          <li class="conv-row" data-assistant="xingzhi" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
+            <div class="row-main">
+              <div class="row-head">
+                <span class="row-title">检查香港节点常驻进程与内存占用</span>
+                <span class="row-time">12 月 7 日</span>
+              </div>
+              <div class="row-foot">
+                <span class="row-snippet"><span class="node-prefix">香港节点 · </span>近 7 天常驻内存稳定在 42 MB 左右</span>
+              </div>
+            </div>
+          </li>
+
+          <!-- 12. 空闲 · 本机节点 -->
+          <li class="conv-row" data-assistant="zhibai" tabindex="0">
+            <span class="row-avatar" aria-hidden="true"><svg width="44" height="44" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+            <div class="row-main">
+              <div class="row-head">
+                <span class="row-title">空会话问候词库与防重复挑选规则</span>
                 <span class="row-time">12 月 4 日</span>
               </div>
               <div class="row-foot">
-                <span class="row-snippet">保留性格、专精、主文件夹与记忆四项，档位由你亲手选</span>
+                <span class="row-snippet">五个时段加上周末和久未露面，32 句问候都校对完毕</span>
               </div>
             </div>
           </li>
@@ -942,12 +927,14 @@
 
   <script>
     (function () {
+      var convList = document.getElementById("convList");
       var buttons = Array.prototype.slice.call(document.querySelectorAll(".assistant-btn"));
       var rows = Array.prototype.slice.call(document.querySelectorAll(".conv-row"));
-      var activeId = "zhibai";
+      var activeId = null;
 
       function applyFilter() {
         var visible = [];
+        convList.classList.toggle("is-filtered", Boolean(activeId));
         rows.forEach(function (row) {
           var match = !activeId || row.getAttribute("data-assistant") === activeId;
           row.hidden = !match;

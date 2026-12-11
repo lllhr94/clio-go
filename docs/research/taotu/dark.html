@@ -53,11 +53,10 @@
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
     --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
 
-    /* 圆角阶梯 */
-    --r-btn: 9px;
-    --r-code: 12px;
-    --r-card: 16px;
-    --r-bubble: 18px;
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
   }
 
@@ -76,7 +75,7 @@
     color: var(--text-ui);
   }
 
-  /* 高度完全由内容决定，绝不使用 vh/vw；在 728px 宽画框内居中 */
+  /* 高度完全由内容自然决定；在 728px 宽画框内水平居中 */
   body {
     display: flex;
     justify-content: center;
@@ -203,7 +202,7 @@
   /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（高 46px） */
   .top-bar {
     position: absolute;
-    top: 56px;
+    top: 58px;
     left: 16px;
     right: 16px;
     height: 46px;
@@ -250,11 +249,11 @@
     line-height: 1;
   }
 
-  /* 会话纸面流（正文栏左右各 20px，共 362px 宽；内容直通底缘） */
+  /* 会话纸面流（正文栏左右各 20px，共 362px 宽；顶栏下留 16px，内容直通底缘） */
   .thread {
     position: absolute;
     inset: 0;
-    padding: 108px 20px 108px;
+    padding: 120px 20px 112px;
     display: flex;
     flex-direction: column;
     justify-content: flex-end; /* 贴住落笔处，内容多时向上滚到顶栏下面 */
@@ -278,29 +277,29 @@
     justify-content: flex-end;
     align-items: flex-start;
     gap: 8px;
-    margin-bottom: 10px;
+    margin-bottom: 12px;
   }
 
   .user-row.second {
-    margin-bottom: 9px;
+    margin-bottom: 12px;
   }
 
   .user-bubble {
-    max-width: 210px;
+    max-width: 252px;
     background: var(--surface-bubble-user);
     color: var(--text-ui);
     border-radius: var(--r-bubble);
-    padding: 8px 13px;
-    font-size: 14px;
+    padding: 9px 14px;
+    font-size: 16px;
     font-weight: 400;
-    line-height: 1.44;
+    line-height: 1.45;
     text-align: left;
     border: 0.5px solid rgba(255, 248, 236, 0.07);
     box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.05);
   }
 
   .user-row.second .user-bubble {
-    max-width: 266px;
+    max-width: 240px;
   }
 
   .user-avatar {
@@ -318,7 +317,7 @@
     align-items: center;
     gap: 8px;
     align-self: flex-start;
-    margin-bottom: 4px;
+    margin-bottom: 6px;
   }
 
   .byline-avatar {
@@ -343,9 +342,9 @@
     align-items: center;
     gap: 6px;
     align-self: flex-start;
-    margin-bottom: 5px;
-    font-size: 12.2px;
-    font-weight: 500;
+    margin-bottom: 6px;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--text-secondary);
     line-height: 1.35;
   }
@@ -366,10 +365,10 @@
     font-family: var(--font-serif);
     font-size: 15.5px;
     font-weight: 400;
-    line-height: 1.60;
+    line-height: 1.65;
     color: var(--text-prose);
     text-align: left;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     letter-spacing: 0.006em;
   }
 
@@ -377,25 +376,25 @@
   .spec-table {
     width: 100%;
     border-collapse: collapse;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
     font-family: var(--font-sans);
-    font-size: 12.5px;
-    line-height: 1.32;
+    font-size: 14px;
+    line-height: 1.35;
     border-top: 0.75px solid var(--border-strong);
     border-bottom: 0.75px solid var(--border-strong);
   }
 
   .spec-table th {
-    font-size: 11.4px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-muted);
     text-align: left;
-    padding: 4.5px 0;
+    padding: 5px 0;
     border-bottom: 0.5px solid var(--border-hairline);
   }
 
   .spec-table td {
-    padding: 5px 0;
+    padding: 5.5px 0;
     border-bottom: 0.5px solid var(--border-subtle);
     color: var(--text-secondary);
   }
@@ -408,12 +407,12 @@
   .spec-table td.num {
     text-align: right;
     font-variant-numeric: tabular-nums;
-    width: 64px;
+    width: 68px;
   }
 
   .spec-table th.new-col,
   .spec-table td.new-val {
-    width: 58px;
+    width: 64px;
   }
 
   .spec-table th.arrow-col,
@@ -422,7 +421,7 @@
     padding-left: 6px;
     text-align: center;
     color: var(--border-strong);
-    font-size: 11px;
+    font-size: 12px;
   }
 
   .spec-table td.param {
@@ -439,39 +438,39 @@
     font-weight: 600;
   }
 
-  /* 下沉暗窑代码块 */
+  /* 下沉暗窑代码块（卡内小块圆角 14px） */
   .code-frame {
     background: var(--surface-code-bg);
-    border-radius: var(--r-code);
+    border-radius: var(--r-inner);
     border: 0.5px solid var(--border-hairline);
     overflow: hidden;
-    margin-bottom: 7px;
+    margin-bottom: 10px;
   }
 
   .code-head {
-    height: 23px;
+    height: 26px;
     padding: 0 12px;
     background: var(--surface-code-head);
     border-bottom: 0.5px solid var(--border-hairline);
     display: flex;
     align-items: center;
     justify-content: space-between;
-    font-size: 11px;
+    font-size: 12px;
     color: var(--text-muted);
   }
 
   .code-file {
     font-family: var(--font-mono);
-    font-size: 10.8px;
+    font-size: 12.5px;
     color: var(--text-secondary);
     font-weight: 500;
   }
 
   .code-body {
-    padding: 6.5px 12px;
+    padding: 7px 12px;
     font-family: var(--font-mono);
-    font-size: 11.5px;
-    line-height: 1.46;
+    font-size: 12.5px;
+    line-height: 1.48;
     color: var(--text-ui);
   }
 
@@ -499,21 +498,21 @@
   .citations {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     flex-wrap: wrap;
-    margin-bottom: 7px;
+    margin-bottom: 8px;
   }
 
   .cite-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 22px;
+    height: 24px;
     padding: 0 10px;
     border-radius: var(--r-pill);
     background: var(--surface-chip);
     border: 0.5px solid var(--border-hairline);
-    font-size: 11.4px;
+    font-size: 12px;
     font-weight: 500;
     color: var(--text-secondary);
     font-variant-numeric: tabular-nums;
@@ -533,7 +532,7 @@
     align-items: center;
     gap: 18px;
     padding-left: 2px;
-    margin-bottom: 13px;
+    margin-bottom: 16px;
     color: var(--text-muted);
   }
 
@@ -542,7 +541,7 @@
     display: flex;
     align-items: center;
     gap: 8px;
-    margin-bottom: 8px;
+    margin-bottom: 10px;
   }
 
   .particle-orb {
@@ -554,7 +553,8 @@
   }
 
   .working-label {
-    font-size: 12.5px;
+    font-size: 14px;
+    font-weight: 400;
     color: var(--text-secondary);
     display: inline-flex;
     align-items: center;
@@ -564,7 +564,7 @@
 
   .inline-file {
     font-family: var(--font-mono);
-    font-size: 11.8px;
+    font-size: 12.5px;
     color: var(--text-prose);
     font-weight: 500;
   }
@@ -574,7 +574,7 @@
     font-variant-numeric: tabular-nums;
   }
 
-  /* 上下双区暖炭审批卡（光学顶棱 + 全屏唯一暖象牙实心「批准」主按钮） */
+  /* 上下双区暖炭审批卡（圆角 24px，全圆角按钮，光学顶棱 + 全屏唯一暖象牙实心「批准」主按钮） */
   .approval-card {
     background: var(--surface-elevated);
     border-radius: var(--r-card);
@@ -587,7 +587,7 @@
   }
 
   .approval-top {
-    padding: 9.5px 13px 8.5px;
+    padding: 14px 16px 12px;
   }
 
   .approval-head {
@@ -595,13 +595,13 @@
     align-items: center;
     justify-content: space-between;
     gap: 8px;
-    margin-bottom: 3.5px;
+    margin-bottom: 4px;
   }
 
   .approval-title-wrap {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
     min-width: 0;
   }
 
@@ -612,35 +612,37 @@
   }
 
   .approval-title {
-    font-size: 13.5px;
-    font-weight: 600;
+    font-size: 16px;
+    font-weight: 500;
     color: var(--text-prose);
     white-space: nowrap;
   }
 
   .approval-title code {
     font-family: var(--font-mono);
-    font-size: 12.2px;
+    font-size: 12.5px;
     font-weight: 500;
     color: var(--accent-text);
   }
 
   .approval-meta {
-    font-size: 11.4px;
+    font-size: 13px;
+    font-weight: 400;
     color: var(--text-muted);
     white-space: nowrap;
   }
 
   .approval-desc {
-    font-size: 12.2px;
-    line-height: 1.42;
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.45;
     color: var(--text-secondary);
-    padding-left: 22px;
+    padding-left: 23px;
     text-align: left;
   }
 
   .approval-foot {
-    padding: 7.5px 12px 8px 13px;
+    padding: 10px 16px 12px;
     border-top: 0.5px solid var(--border-hairline);
     background: var(--surface-approval-foot);
     display: flex;
@@ -650,26 +652,27 @@
   }
 
   .approval-scope {
-    font-size: 11.4px;
+    font-size: 13px;
+    font-weight: 400;
     color: var(--text-muted);
     display: inline-flex;
     align-items: center;
-    gap: 5px;
+    gap: 6px;
     white-space: nowrap;
   }
 
   .approval-btns {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: 8px;
   }
 
   .btn {
-    height: 30px;
-    padding: 0 14px;
-    border-radius: var(--r-btn);
+    height: 34px;
+    padding: 0 16px;
+    border-radius: var(--r-pill);
     font-family: var(--font-sans);
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 500;
     display: inline-flex;
     align-items: center;
@@ -690,7 +693,7 @@
     background: var(--action-primary-bg);
     color: var(--action-primary-fg);
     font-weight: 600;
-    padding: 0 16px;
+    padding: 0 18px;
     box-shadow: 0 2px 10px rgba(0, 0, 0, 0.30);
   }
 
@@ -724,7 +727,7 @@
 
   .composer-placeholder {
     flex: 1;
-    font-size: 16px;
+    font-size: 17px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
@@ -860,7 +863,7 @@
         <!-- 过程摘要 -->
         <div class="trace-row">
           <span class="trace-icon" aria-hidden="true">
-            <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
               <path d="M12 10v4"/>
               <path d="M10 12h4"/>
@@ -868,7 +871,7 @@
             </svg>
           </span>
           <span>读了 3 个文件、比对 2 处变更</span>
-          <svg class="trace-chevron" width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="trace-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="9 18 15 12 9 6"/>
           </svg>
         </div>
@@ -952,7 +955,7 @@
 
         <!-- 第二问 -->
         <div class="user-row second">
-          <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
+          <div class="user-bubble">再核对一下深色模式的<span class="nw">字阶对比度。</span></div>
           <span class="user-avatar" aria-hidden="true">
             <svg width="28" height="28" viewBox="0 0 28 28" fill="none">
               <circle cx="14" cy="14" r="14" fill="#36322C"/>

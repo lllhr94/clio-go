@@ -37,11 +37,10 @@
     /* 字体栈（界面一律系统黑体，零网络请求） */
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
 
-    /* 圆角阶梯（DESIGN 5.1） */
-    --r-btn: 9px;
-    --r-code: 12px;
-    --r-card: 16px;
-    --r-bubble: 18px;
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
   }
 
@@ -220,10 +219,10 @@
 
   .nav-title {
     font-family: var(--font-sans);
-    font-size: 15.5px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 600;
     color: var(--text-prose);
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
     line-height: 1;
     user-select: none;
   }
@@ -239,7 +238,7 @@
     position: absolute;
     inset: 0;
     overflow-y: auto;
-    padding: 122px 16px 34px;
+    padding: 128px 16px 36px;
     display: flex;
     flex-direction: column;
     scrollbar-width: none;
@@ -249,17 +248,17 @@
     display: none;
   }
 
-  /* 1. 顶部居中大头像与「更换头像」按钮 */
+  /* 1. 顶部居中大头像（96px）与「更换头像」按钮 */
   .avatar-hero {
     display: flex;
     flex-direction: column;
     align-items: center;
-    margin-bottom: 24px;
+    margin-bottom: 28px;
   }
 
   .avatar-frame {
-    width: 92px;
-    height: 92px;
+    width: 96px;
+    height: 96px;
     border-radius: var(--r-pill);
     overflow: hidden;
     display: inline-flex;
@@ -269,7 +268,7 @@
   }
 
   .avatar-change-btn {
-    margin-top: 6px;
+    margin-top: 8px;
     min-height: 40px;
     padding: 0 16px;
     border: none;
@@ -299,11 +298,11 @@
     outline-offset: 2px;
   }
 
-  /* 表单字段组 */
+  /* 表单字段组（分组之间 28px） */
   .form-fields {
     display: flex;
     flex-direction: column;
-    gap: 22px;
+    gap: 28px;
   }
 
   .field-group {
@@ -315,14 +314,14 @@
     display: flex;
     align-items: baseline;
     justify-content: space-between;
-    padding: 0 6px 7px;
+    padding: 0 16px 8px;
   }
 
   .field-label {
     font-size: 13px;
-    font-weight: 500;
+    font-weight: 400;
     line-height: 1.35;
-    color: var(--text-secondary);
+    color: var(--text-muted);
   }
 
   .field-optional {
@@ -332,7 +331,7 @@
     color: var(--text-muted);
   }
 
-  /* 素瓷输入卡片（沿用 reading.html 的浮面工艺） */
+  /* 素瓷输入卡片（圆角 24px） */
   .field-card {
     background: var(--surface-elevated);
     border-radius: var(--r-card);
@@ -354,12 +353,12 @@
 
   .text-input {
     width: 100%;
-    height: 48px;
+    height: 52px;
     padding: 0 16px;
     border: none;
     background: transparent;
     font-family: var(--font-sans);
-    font-size: 15px;
+    font-size: 16px;
     font-weight: 400;
     line-height: 1.4;
     color: var(--text-prose);
@@ -375,14 +374,14 @@
   .textarea-input {
     display: block;
     width: 100%;
-    min-height: 152px;
-    padding: 14px 16px 6px;
+    min-height: 160px;
+    padding: 16px 16px 8px;
     border: none;
     background: transparent;
     font-family: var(--font-sans);
-    font-size: 14.5px;
+    font-size: 16px;
     font-weight: 400;
-    line-height: 1.62;
+    line-height: 1.6;
     color: var(--text-ui);
     text-align: left;
     resize: none;
@@ -392,11 +391,11 @@
   .counter-row {
     display: flex;
     justify-content: flex-end;
-    padding: 4px 16px 12px;
+    padding: 4px 16px 14px;
   }
 
   .char-counter {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 400;
     line-height: 1.3;
     color: var(--text-muted);
@@ -404,9 +403,9 @@
   }
 
   .field-help {
-    margin-top: 7px;
-    padding: 0 6px;
-    font-size: 12px;
+    margin-top: 8px;
+    padding: 0 16px;
+    font-size: 13px;
     font-weight: 400;
     line-height: 1.48;
     color: var(--text-muted);
@@ -495,7 +494,7 @@
         <!-- 1. 头像与更换头像 -->
         <section class="avatar-hero" aria-label="用户头像">
           <span class="avatar-frame" id="avatarFrame" aria-hidden="true">
-            <svg width="92" height="92" viewBox="0 0 92 92" fill="none">
+            <svg width="96" height="96" viewBox="0 0 92 92" fill="none">
               <defs>
                 <clipPath id="profile-avatar-clip">
                   <circle cx="46" cy="46" r="46"/>

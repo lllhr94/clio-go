@@ -36,11 +36,10 @@
     /* 字体栈（界面一律系统黑体，零网络请求） */
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
 
-    /* 圆角阶梯（DESIGN 5.1） */
-    --r-btn: 9px;
-    --r-code: 12px;
-    --r-card: 16px;
-    --r-bubble: 18px;
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
   }
 
@@ -218,10 +217,10 @@
 
   .nav-title {
     font-family: var(--font-sans);
-    font-size: 15.5px;
-    font-weight: 500;
+    font-size: 17px;
+    font-weight: 600;
     color: var(--text-prose);
-    letter-spacing: 0.02em;
+    letter-spacing: 0.01em;
     line-height: 1;
     user-select: none;
   }
@@ -232,15 +231,15 @@
     flex: none;
   }
 
-  /* 页面滚动主体 */
+  /* 页面滚动主体：顶栏下留 16px，卡片距屏缘 16px，分组之间 28px */
   .scroll-body {
     position: absolute;
     inset: 0;
     overflow-y: auto;
-    padding: 118px 16px 38px;
+    padding: 120px 16px 40px;
     display: flex;
     flex-direction: column;
-    gap: 20px;
+    gap: 28px;
     scrollbar-width: none;
   }
 
@@ -248,7 +247,7 @@
     display: none;
   }
 
-  /* 素瓷卡片通用底座（与 reading.html 保持完全一致） */
+  /* 素瓷卡片通用底座（圆角 24px） */
   .porcelain-card {
     background: var(--surface-elevated);
     border-radius: var(--r-card);
@@ -264,8 +263,8 @@
   .profile-entry {
     display: flex;
     align-items: center;
-    gap: 14px;
-    padding: 14px 14px 14px 16px;
+    gap: 16px;
+    padding: 16px;
     text-decoration: none;
     color: inherit;
     cursor: pointer;
@@ -286,8 +285,8 @@
   }
 
   .profile-avatar {
-    width: 52px;
-    height: 52px;
+    width: 56px;
+    height: 56px;
     border-radius: var(--r-pill);
     overflow: hidden;
     flex: none;
@@ -303,42 +302,42 @@
   .profile-name {
     font-size: 16px;
     font-weight: 500;
-    line-height: 1.3;
+    line-height: 1.35;
     color: var(--text-prose);
     letter-spacing: 0.005em;
   }
 
   .profile-about {
-    margin-top: 3px;
-    font-size: 12.5px;
+    margin-top: 4px;
+    font-size: 14px;
     font-weight: 400;
-    line-height: 1.4;
-    color: var(--text-muted);
+    line-height: 1.35;
+    color: var(--text-secondary);
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
   }
 
-  /* 分组容器与分组标题 */
+  /* 分组容器与分组标题（距卡片 8px，左缩进 16px 对齐卡内文字） */
   .settings-group {
     display: flex;
     flex-direction: column;
   }
 
   .group-title {
-    padding: 0 6px 7px;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.3;
+    padding: 0 16px 8px;
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1.35;
     color: var(--text-muted);
     text-align: left;
   }
 
-  /* 设置项行：行高 52px（≥ 48pt），缩进发丝线对齐文字左缘 */
+  /* 设置项行：行高 52px，左右内边距 16px，发丝线从文字左缘开始 */
   .setting-item {
     position: relative;
     min-height: 52px;
-    padding: 12px 14px 12px 16px;
+    padding: 12px 16px;
     display: flex;
     align-items: center;
     gap: 12px;
@@ -370,15 +369,15 @@
     content: "";
     position: absolute;
     top: 0;
-    left: 46px;
+    left: 48px;
     right: 16px;
     height: 0.5px;
     background: var(--border-hairline);
   }
 
   .item-icon {
-    width: 18px;
-    height: 18px;
+    width: 20px;
+    height: 20px;
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -389,7 +388,7 @@
   .item-label {
     flex: 1;
     min-width: 0;
-    font-size: 14.5px;
+    font-size: 16px;
     font-weight: 400;
     line-height: 1.35;
     color: var(--text-ui);
@@ -406,7 +405,7 @@
   }
 
   .item-value {
-    font-size: 13px;
+    font-size: 14px;
     font-weight: 400;
     line-height: 1.35;
     color: var(--text-muted);
@@ -494,7 +493,7 @@
         <section class="porcelain-card" aria-label="我的资料">
           <a href="profile.html" class="profile-entry">
             <span class="profile-avatar" aria-hidden="true">
-              <svg width="52" height="52" viewBox="0 0 28 28" fill="none">
+              <svg width="56" height="56" viewBox="0 0 28 28" fill="none">
                 <defs>
                   <clipPath id="user-clip-s">
                     <circle cx="14" cy="14" r="14"/>
@@ -590,6 +589,26 @@
                 </span>
               </span>
             </a>
+
+            <!-- 字体（正文字体与代码字体可单独换，DESIGN 第 10 节第 1 条） -->
+            <button type="button" class="setting-item">
+              <span class="item-icon" aria-hidden="true">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="4 7 4 4 20 4 20 7"/>
+                  <line x1="9" y1="20" x2="15" y2="20"/>
+                  <line x1="12" y1="4" x2="12" y2="20"/>
+                </svg>
+              </span>
+              <span class="item-label">字体</span>
+              <span class="item-right">
+                <span class="item-value">思源宋体</span>
+                <span class="item-chevron" aria-hidden="true">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
+                </span>
+              </span>
+            </button>
 
             <!-- 动效 -->
             <button type="button" class="setting-item">

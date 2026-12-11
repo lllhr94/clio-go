@@ -28,6 +28,10 @@
     --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
     --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
 
+    /* 圆角阶梯（DESIGN 5.1，与 52px 屏幕圆角同心协调） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
     --r-pill: 9999px;
   }
 
@@ -46,7 +50,7 @@
     color: var(--text-ui);
   }
 
-  /* 高度由内容决定，不使用 vh/vw；在 728px 宽画框内居中 */
+  /* 高度完全由内容自然决定；在 728px 宽画框内水平居中 */
   body {
     display: flex;
     justify-content: center;
@@ -231,7 +235,7 @@
 
   .composer-placeholder {
     flex: 1;
-    font-size: 16.5px;
+    font-size: 17px;
     color: var(--text-muted);
     white-space: nowrap;
     overflow: hidden;
