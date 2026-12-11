@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/gofrs/flock"
+	"github.com/lllhr94/clio-go/internal/agent"
 	"github.com/lllhr94/clio-go/internal/session"
 	_ "modernc.org/sqlite"
 )
@@ -89,6 +90,13 @@ ALTER TABLE turns ADD COLUMN time_zone TEXT NOT NULL DEFAULT '';
 ALTER TABLE turns ADD COLUMN utc_offset_seconds INTEGER;
 ALTER TABLE events ADD COLUMN created_at_ms INTEGER;
 PRAGMA user_version=4;`
+
+// Every saved tool batch in an old resumable turn came from one model call.
+const migrateV5 = `
+ALTER TABLE turns ADD COLUMN model_calls INTEGER NOT NULL DEFAULT 0 CHECK(model_calls>=0);
+UPDATE turns SET model_calls=coalesce(json_array_length(tool_progress,'$.Steps'),0)
+	WHERE status IN ('waiting_approval','approval_answered');
+PRAGMA user_version=5;`
 
 func Open(ctx context.Context, path string) (*Store, error) {
 	if path == "" || path == ":memory:" {
@@ -181,7 +189,12 @@ func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) 
 			if _, err := tx.ExecContext(ctx, migrateV4); err != nil {
 				return fmt.Errorf("migrate to version 4: %w", err)
 			}
+			fallthrough
 		case 4:
+			if _, err := tx.ExecContext(ctx, migrateV5); err != nil {
+				return fmt.Errorf("migrate to version 5: %w", err)
+			}
+		case 5:
 		default:
 			return fmt.Errorf("unsupported database version %d", version)
 		}
@@ -256,6 +269,17 @@ func (s *Store) Delta(ctx context.Context, c session.Command, delta string) erro
 		}
 		return appendEvent(ctx, tx, c, "delta", delta)
 	})
+}
+
+func (s *Store) ReserveModelCall(ctx context.Context, c session.Command) (bool, error) {
+	result, err := s.db.ExecContext(ctx, `UPDATE turns SET model_calls=model_calls+1
+		WHERE session=? AND request=? AND status='active' AND model_calls<?`,
+		c.SessionID, c.RequestID, agent.DefaultTurnModelCalls)
+	if err != nil {
+		return false, err
+	}
+	updated, err := result.RowsAffected()
+	return updated == 1, err
 }
 
 func finish(ctx context.Context, tx *sql.Tx, c session.Command, from, status session.Status, detail string) (session.Turn, error) {

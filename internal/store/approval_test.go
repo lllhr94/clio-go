@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"syscall"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/lllhr94/clio-go/internal/agent"
@@ -243,6 +244,54 @@ func TestToolFailureReportsSafeCause(t *testing.T) {
 				t.Fatalf("tool failure events: %+v, %v", events, err)
 			}
 			verifyTail(t, db, session.Snapshot{SessionID: approvalCommand.SessionID})
+		})
+	}
+}
+
+func TestToolTimeoutContinuesTurn(t *testing.T) {
+	const detail = "工具执行超时（10 分钟），已取消"
+	for _, level := range []session.Level{session.Allow, session.Ask} {
+		t.Run(string(level), func(t *testing.T) {
+			synctest.Test(t, func(t *testing.T) {
+				ctx := t.Context()
+				db := openDB(t, filepath.Join(t.TempDir(), "node.db"))
+				op := sampleOperation
+				op.Specialty = level
+				tool := toolWithOperation(op, func(toolCtx context.Context) (string, error) {
+					start := time.Now()
+					<-toolCtx.Done()
+					if elapsed := time.Since(start); elapsed != 10*time.Minute || toolCtx.Err() != context.DeadlineExceeded {
+						t.Errorf("tool canceled after %v with %v", elapsed, toolCtx.Err())
+					}
+					// Cancellation can be reported as a tool-specific error.
+					return "partial output", errors.New("tool stopped")
+				})
+				modelResumed := false
+				engine := fixtureBatch(t, func(step agent.ToolStep) {
+					modelResumed = true
+					want := agent.ToolResult{CallID: "one", Text: detail, IsError: true}
+					if step.Results[0] != want {
+						t.Errorf("model received %+v, want %+v", step.Results[0], want)
+					}
+					if level == session.Allow {
+						want.CallID = "two"
+						if step.Results[1] != want {
+							t.Errorf("second model result %+v, want %+v", step.Results[1], want)
+						}
+					}
+				})
+				turn, err := session.Send(ctx, db, engine, approvalCommand, tool)
+				if level == session.Ask {
+					if err != nil || turn.Status != session.WaitingApproval || turn.Approval == nil {
+						t.Fatalf("pending tool: %+v, %v", turn, err)
+					}
+					turn, err = session.Decide(ctx, db, engine, decision(turn, session.Approved), tool)
+				}
+				if err != nil || turn.Status != session.Completed || turn.Detail != detail || turn.Reply != "我来记录。已处理。" || !modelResumed {
+					t.Fatalf("turn after tool timeout: %+v, model resumed=%v, error=%v", turn, modelResumed, err)
+				}
+				verifyTail(t, db, session.Snapshot{SessionID: approvalCommand.SessionID})
+			})
 		})
 	}
 }

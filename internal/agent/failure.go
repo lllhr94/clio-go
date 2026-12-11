@@ -32,6 +32,9 @@ var (
 // PublicDetail returns only local, fixed messages. Even a known error may
 // have been wrapped with a URL, Authorization header or provider response.
 func PublicDetail(err error) string {
+	if errors.Is(err, ErrTurnStepLimit) {
+		return ErrTurnStepLimit.Error()
+	}
 	return publicDetail(err, ErrModel.Error())
 }
 
@@ -52,6 +55,8 @@ func PublicToolDetail(err error) string {
 		return "工具执行失败，操作对象不存在。"
 	case errors.Is(err, fs.ErrExist):
 		return "工具执行失败，操作对象已存在。"
+	case errors.Is(err, ErrToolTimeout):
+		return ErrToolTimeout.Error()
 	case errors.Is(err, context.DeadlineExceeded):
 		return "工具执行超时。"
 	case errors.Is(err, context.Canceled):
