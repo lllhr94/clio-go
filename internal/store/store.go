@@ -15,9 +15,9 @@ import (
 )
 
 type Store struct {
-	db     *sql.DB
-	path   string
-	nodeID string
+	db      *sql.DB
+	binding databaseBinding
+	nodeID  string
 }
 
 // NodeID selects this database's device-local credentials. The identifier
@@ -47,11 +47,29 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	// Follow an existing database symlink so its lock file sits by the target.
-	if resolved, e := filepath.EvalSymlinks(abs); e == nil {
-		abs = resolved
+	for {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		binding, err := bindDatabase(ctx, abs)
+		if err == nil {
+			var s *Store
+			s, err = openDatabase(ctx, binding)
+			if err == nil {
+				return s, nil
+			}
+		}
+		if !errors.Is(err, errFileChanged) {
+			return nil, err
+		}
+		if err := waitForLock(ctx); err != nil {
+			return nil, err
+		}
 	}
-	uriPath := filepath.ToSlash(abs)
+}
+
+func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) {
+	uriPath := filepath.ToSlash(binding.path)
 	if !strings.HasPrefix(uriPath, "/") {
 		uriPath = "/" + uriPath
 	}
@@ -61,14 +79,18 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	q.Add("_pragma", "journal_mode(WAL)")
 	q.Add("_pragma", "foreign_keys(ON)")
 	q.Set("_txlock", "immediate")
+	q.Set("mode", "rw")
 	u.RawQuery = q.Encode()
 	db, err := sql.Open("sqlite", u.String())
 	if err != nil {
-		return nil, err
+		return nil, errors.Join(err, binding.lease.Close())
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db, path: abs}
+	s := &Store{db: db, binding: binding}
 	err = s.write(ctx, func(tx *sql.Tx) error {
+		if err := binding.check(); err != nil {
+			return err
+		}
 		var version int
 		if err := tx.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
 			return err
@@ -92,16 +114,18 @@ func Open(ctx context.Context, path string) (*Store, error) {
 		if err := tx.QueryRowContext(ctx, "SELECT id FROM node_identity").Scan(&s.nodeID); err != nil {
 			return err
 		}
-		return s.recoverActive(ctx, tx)
+		if err := s.recoverActive(ctx, tx); err != nil {
+			return err
+		}
+		return binding.check()
 	})
 	if err != nil {
-		db.Close()
-		return nil, err
+		return nil, errors.Join(err, s.Close())
 	}
 	return s, nil
 }
 
-func (s *Store) Close() error { return s.db.Close() }
+func (s *Store) Close() error { return errors.Join(s.db.Close(), s.binding.lease.Close()) }
 
 func (s *Store) write(ctx context.Context, f func(*sql.Tx) error) error {
 	tx, err := s.db.BeginTx(ctx, nil)
