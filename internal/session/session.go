@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"strings"
+	"time"
 
 	"github.com/lllhr94/clio-go/internal/agent"
 )
@@ -123,13 +124,15 @@ func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command
 				history = append(history, agent.Exchange{Prompt: prev.Prompt, Reply: prev.Reply})
 			}
 		}
-		err = engine.Run(ctx, history, cmd.Prompt, func(delta string) error {
-			return repo.Delta(ctx, cmd, delta)
+		err = runBatched(ctx, engine, history, cmd.Prompt, func(text string) error {
+			return repo.Delta(context.WithoutCancel(ctx), cmd, text)
 		})
+	} else {
+		err = agent.ErrSave
 	}
 	status, detail := Completed, ""
 	if err != nil {
-		status, detail = Failed, err.Error()
+		status, detail = Failed, agent.PublicDetail(err)
 		if ctx.Err() != nil {
 			status = Interrupted
 		}
@@ -137,4 +140,53 @@ func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command
 	// Even a canceled caller leaves a durable terminal outcome. If storage is
 	// unavailable, release ownership; recovery preserves the last committed text.
 	return repo.Finish(context.WithoutCancel(ctx), cmd, status, detail)
+}
+
+// One writer owns the pending batch. A slow commit backpressures the
+// producer. Even if the model pauses, the next tick publishes its text.
+func runBatched(ctx context.Context, engine agent.Engine, history []agent.Exchange, prompt string, save func(string) error) error {
+	runCtx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	deltas := make(chan string)
+	done := make(chan error, 1)
+	go func() {
+		done <- engine.Run(runCtx, history, prompt, func(text string) error {
+			select {
+			case deltas <- text:
+				return nil
+			case <-runCtx.Done():
+				return runCtx.Err()
+			}
+		})
+	}()
+	ticks := time.NewTicker(100 * time.Millisecond)
+	defer ticks.Stop()
+	var batch strings.Builder
+	flush := func() error {
+		if batch.Len() == 0 {
+			return nil
+		}
+		if err := save(batch.String()); err != nil {
+			return agent.ErrSave
+		}
+		batch.Reset()
+		return nil
+	}
+	for {
+		select {
+		case text := <-deltas:
+			batch.WriteString(text)
+		case <-ticks.C:
+			if err := flush(); err != nil {
+				cancel()
+				<-done
+				return err
+			}
+		case err := <-done:
+			if writeErr := flush(); writeErr != nil {
+				return writeErr
+			}
+			return err
+		}
+	}
 }

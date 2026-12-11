@@ -6,13 +6,16 @@
 
 ## 命令行会话
 
-用模拟模型发送一句话，再用独立进程重开同一个数据库。命令均在仓库根目录执行，无需模型密钥。
+在 Windows 终端录入本机节点的 OpenAI 密钥，再发送一句话。输入密钥时屏幕不会显示字符。每份新节点数据库都需要单独录入，再次执行 `key-set` 可更换密钥。
 
 ```sh
+go run ./cmd/clio-session key-set clio.db
 go run ./cmd/clio-session send clio.db demo req-1 "你好"
 go run ./cmd/clio-session show clio.db demo
 go run ./cmd/clio-session events clio.db demo 0
 ```
+
+离线体验可运行 `go run ./cmd/clio-session send --mock clio.db demo mock-1 "你好"`。模型回复过程中，在另一终端运行 `show` 或 `events` 即可读到已提交的部分。
 
 `send` 返回这条请求的结果。用同一会话、请求 ID 和原文重试，会读回原结果。`show` 返回会话快照及其 `LastSeq`。`events` 的最后一个参数是已经读到的序号，填 `0` 可查看全部保留的事件。若所需事件已清理，重新运行 `show` 取快照。
 
@@ -23,6 +26,7 @@ go run ./cmd/clio-session events clio.db demo 0
 - [MyGo](https://github.com/egoist/mygo)（MIT）：用 Go 开发原生界面应用的框架。
 - [Pi](https://github.com/earendil-works/pi)（MIT）：本项目参考了它的设计。
 - [sky-valley/pi](https://github.com/sky-valley/pi)（MIT）提供会话引擎的模型流接口和 agent 循环，也用于审批暂停探针。
+- Windows 凭据管理器与 iOS 钥匙串分别由 [wincred](https://github.com/danieljoos/wincred) 和 [go-keychain](https://github.com/keybase/go-keychain) 接入，两者均采用 MIT 许可。
 
 ## 许可证
 

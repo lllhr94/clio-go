@@ -150,6 +150,39 @@ func TestCorruptDatabasePreserved(t *testing.T) {
 	}
 }
 
+func TestExistingNodeMigratesToWAL(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "previous.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if _, err := old.Exec(schema + `
+		INSERT INTO sessions VALUES('one',2);
+		INSERT INTO turns(session,request,prompt,status,start_seq) VALUES('one','r','old','completed',1);
+		INSERT INTO events VALUES('one',1,'r','started','old'),('one',2,'r','completed','');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	db := openDB(t, path)
+	var journal string
+	if err := db.db.QueryRow("PRAGMA journal_mode").Scan(&journal); err != nil || journal != "wal" {
+		t.Fatalf("journal = %q, %v", journal, err)
+	}
+	id := db.NodeID()
+	again := openDB(t, path)
+	if len(id) != 32 || again.NodeID() != id {
+		t.Fatal("unstable node ID")
+	}
+	s := session.Snapshot{SessionID: "one"}
+	if err := session.CatchUp(ctx, again, &s); err != nil || s.LastSeq != 2 || len(s.Turns) != 1 || s.Turns[0].Prompt != "old" {
+		t.Fatalf("migration changed history: %+v %v", s, err)
+	}
+}
+
 func TestCorruptBtreePreserved(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "btree.db")
 	db, err := Open(t.Context(), path)
