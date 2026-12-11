@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 浅色阅读设置</title>
+<style>
+  :root {
+    /* 陶土（Taotu）· 浅色用途变量（与 light.html 保持完全一致，零外部依赖） */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    /* 背景与表面 */
+    --bg-canvas: #F9F7F1;
+    --surface-elevated: #FFFEFB;
+    --surface-glass: rgba(255, 254, 251, 0.72);
+    --surface-sunk: #F1EEE5;
+    --surface-sunk-deep: #E8E4D8;
+    --surface-approval-foot: #F5F2EA;
+
+    /* 边框与发丝线 */
+    --border-hairline: #E4DFD4;
+    --border-subtle: rgba(28, 26, 23, 0.065);
+    --border-strong: #D0C9BC;
+
+    /* 文字与墨阶 */
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    /* 陶土强调色（图形标记 与 文本 双阶校准） */
+    --accent-mark: #DE7040;
+    --accent-text: #B44A22;
+    --accent-text-pressed: #9A3D1B;
+
+    /* 主操作与焦点 */
+    --action-primary-bg: #1C1A17;
+    --action-primary-fg: #FCFBF7;
+    --focus-ring: #1C1A17;
+
+    /* 字体栈（助手宋体、界面系统黑体、代码 Maple Mono，零网络请求） */
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+    /* 圆角阶梯（遵循 DESIGN.md 第 5.1 节） */
+    --r-btn: 9px;
+    --r-code: 12px;
+    --r-card: 16px;
+    --r-bubble: 18px;
+    --r-pill: 9999px;
+
+    /* 阅读实时预览动态变量 */
+    --prose-size: 15.5px;
+    --prose-weight: 400;
+    --prose-leading: 1.65;
+    --prose-gap: 10.54px;
+    --avatar-size: 28px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 高度完全由内容自然决定；在画框内水平居中 */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 16px;
+    background:
+      radial-gradient(ellipse 72% 46% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  /* 暖沙钛铝机身边框（沿用 light.html） */
+  .device-shell {
+    padding: 6px;
+    border-radius: 58px;
+    background: linear-gradient(180deg, #DBD5C9 0%, #C7C0B2 100%);
+    box-shadow:
+      0 26px 60px rgba(28, 26, 23, 0.13),
+      0 6px 18px rgba(28, 26, 23, 0.06),
+      inset 0 1px 0 rgba(255, 254, 251, 0.82);
+    flex: none;
+  }
+
+  .screen {
+    width: 402px;
+    height: 874px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 52px;
+    background: var(--bg-canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
+  }
+
+  /* 状态栏与灵动岛（沿用 light.html） */
+  .status-bar {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 54px;
+    padding: 16px 26px 0 30px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  .status-time {
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: -0.02em;
+    color: var(--text-prose);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dynamic-island {
+    position: absolute;
+    top: 11px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 122px;
+    height: 35px;
+    border-radius: 20px;
+    background: #121110;
+    box-shadow: inset 0 0 0 0.5px rgba(255, 255, 255, 0.07);
+  }
+
+  .dynamic-island::after {
+    content: "";
+    position: absolute;
+    right: 13px;
+    top: 50%;
+    transform: translateY(-50%);
+    width: 10px;
+    height: 10px;
+    border-radius: 9999px;
+    background: radial-gradient(circle at 38% 35%, #2B3345 0%, #13161E 65%, #07080B 100%);
+    box-shadow: inset 0 0 0 0.75px rgba(255, 255, 255, 0.06);
+  }
+
+  .status-icons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--text-prose);
+  }
+
+  /* 顶部两段式渐隐滚动缘（无不透明整条顶栏，只淡出不模糊） */
+  .top-fade {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 118px;
+    background: linear-gradient(
+      to bottom,
+      rgba(249, 247, 241, 0.94) 0px,
+      rgba(249, 247, 241, 0.86) 56px,
+      rgba(249, 247, 241, 0.52) 82px,
+      rgba(249, 247, 241, 0.14) 104px,
+      rgba(249, 247, 241, 0) 118px
+    );
+    z-index: 18;
+    pointer-events: none;
+  }
+
+  /* Liquid Glass 悬浮材质模拟（沿用 light.html） */
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 rgba(255, 255, 255, 0.95),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  /* 悬浮顶栏：左 46×46 返回玻璃圆钮 + 正中标题「阅读」+ 右侧留空 */
+  .top-bar {
+    position: absolute;
+    top: 58px;
+    left: 16px;
+    right: 16px;
+    height: 46px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    z-index: 25;
+  }
+
+  .nav-circle {
+    width: 46px;
+    height: 46px;
+    border-radius: var(--r-pill);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-ui);
+    flex: none;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+  }
+
+  .nav-circle:active {
+    transform: scale(0.95);
+    background: var(--surface-sunk);
+  }
+
+  .nav-circle:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  .nav-title {
+    font-family: var(--font-sans);
+    font-size: 15.5px;
+    font-weight: 500;
+    color: var(--text-prose);
+    letter-spacing: 0.02em;
+    line-height: 1;
+    user-select: none;
+  }
+
+  .nav-spacer {
+    width: 46px;
+    height: 46px;
+    flex: none;
+  }
+
+  /* 页面主体：上部直接落纸的实时预览 + 下部稳固的素瓷滑块卡 */
+  .page {
+    position: absolute;
+    inset: 0;
+    padding: 112px 0 32px;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* 实时预览区：直接铺在暖象牙纸面上，与真实会话页 1:1 同栏宽（362px） */
+  .preview-wrap {
+    flex: 1;
+    min-height: 0;
+    position: relative;
+  }
+
+  .preview-scroll {
+    position: absolute;
+    inset: 0;
+    overflow-y: auto;
+    padding: 10px 20px 22px;
+    scrollbar-width: none;
+  }
+
+  .preview-scroll::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* 仅当调大字号或行距导致预览超出时，底部出现柔和纸面渐隐 */
+  .preview-fade {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 36px;
+    background: linear-gradient(
+      to bottom,
+      rgba(249, 247, 241, 0) 0%,
+      rgba(249, 247, 241, 0.84) 70%,
+      var(--bg-canvas) 100%
+    );
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 180ms ease;
+    z-index: 2;
+  }
+
+  .preview-wrap.has-overflow .preview-fade {
+    opacity: 1;
+  }
+
+  .nw {
+    white-space: nowrap;
+  }
+
+  /* 示例对话排版：严格复刻 light.html */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 8px;
+    margin-bottom: 12px;
+  }
+
+  .user-bubble {
+    max-width: 270px;
+    background: var(--surface-sunk);
+    color: var(--text-ui);
+    border-radius: var(--r-bubble);
+    padding: 8px 13px;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.44;
+    text-align: left;
+  }
+
+  .user-avatar {
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .assistant-byline {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    align-self: flex-start;
+    margin-bottom: 6px;
+  }
+
+  .byline-avatar {
+    width: var(--avatar-size);
+    height: var(--avatar-size);
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .byline-name {
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-prose);
+    line-height: 1.2;
+  }
+
+  .prose {
+    font-family: var(--font-serif);
+    font-size: var(--prose-size);
+    font-weight: var(--prose-weight);
+    font-variation-settings: "wght" var(--prose-weight);
+    line-height: var(--prose-leading);
+    color: var(--text-prose);
+    text-align: left;
+    letter-spacing: 0.006em;
+  }
+
+  .prose + .prose {
+    margin-top: var(--prose-gap);
+  }
+
+  /* 下部参数控制区：两张素瓷浮面卡片（正文排版 3 项 + 头像大小 1 项）与底端文字复位钮 */
+  .controls-panel {
+    flex: none;
+    padding: 8px 16px 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .setting-card {
+    background: var(--surface-elevated);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--border-hairline);
+    box-shadow:
+      0 6px 20px rgba(28, 26, 23, 0.042),
+      0 1px 2.5px rgba(28, 26, 23, 0.022),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    overflow: hidden;
+  }
+
+  .setting-row {
+    padding: 12px 16px 11px;
+    position: relative;
+  }
+
+  .setting-row + .setting-row::before {
+    content: "";
+    position: absolute;
+    top: 0;
+    left: 16px;
+    right: 16px;
+    height: 0.5px;
+    background: var(--border-hairline);
+  }
+
+  .setting-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 5px;
+  }
+
+  .setting-label {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-ui);
+    line-height: 1.35;
+  }
+
+  /* 数值使用文本级窑陶墨色（≥ 4.5:1），等宽数字不跳动 */
+  .setting-value {
+    font-size: 13.5px;
+    font-weight: 500;
+    color: var(--text-ui); /* 读数用中性色，橘色只留给已滑过的轨道 */
+    font-variant-numeric: tabular-nums;
+    line-height: 1.35;
+    white-space: nowrap;
+  }
+
+  .setting-note {
+    margin-top: 5px;
+    font-size: 11.5px;
+    font-weight: 400;
+    color: var(--text-muted);
+    line-height: 1.4;
+    text-align: left;
+  }
+
+  /* 精密滑块：细轨 + 陶土已滑段 + 双重默认刻度 + 素瓷玻璃圆钮 */
+  .slider-control {
+    --ratio: 0;
+    --default-ratio: 0;
+    position: relative;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    touch-action: none;
+  }
+
+  .slider-rail {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 11px;
+    height: 4px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk-deep);
+    box-shadow: inset 0 0.5px 1px rgba(28, 26, 23, 0.08);
+    pointer-events: none;
+  }
+
+  .slider-fill {
+    position: absolute;
+    left: 0;
+    top: 11px;
+    height: 4px;
+    width: calc(11px + (100% - 22px) * var(--ratio));
+    border-radius: var(--r-pill);
+    background: var(--accent-mark);
+    pointer-events: none;
+  }
+
+  /* 轨上默认刻度（圆钮移开默认值时清晰留在轨道上，配极细素瓷描边以防与陶土轨混色） */
+  .slider-tick-track {
+    position: absolute;
+    left: calc(11px + (100% - 22px) * var(--default-ratio));
+    top: 8px;
+    width: 2px;
+    height: 10px;
+    transform: translateX(-50%);
+    border-radius: 1px;
+    background: var(--border-strong);
+    box-shadow: 0 0 0 1px var(--surface-elevated);
+    pointer-events: none;
+  }
+
+  /* 轨下微标刻度（仅当圆钮正停在默认值上时显现，替代被遮住的轨上刻度，避免拖开后出现双断线） */
+  .slider-tick-notch {
+    position: absolute;
+    left: calc(11px + (100% - 22px) * var(--default-ratio));
+    top: 26px;
+    width: 1.5px;
+    height: 4px;
+    transform: translateX(-50%);
+    border-radius: 1px;
+    background: var(--text-muted);
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 150ms ease;
+  }
+
+  .slider-control.at-default .slider-tick-notch {
+    opacity: 0; /* 停在默认值上时不再加标记，避免像多出来的杂点 */
+  }
+
+  .slider-thumb {
+    position: absolute;
+    left: calc(11px + (100% - 22px) * var(--ratio));
+    top: 2px;
+    width: 22px;
+    height: 22px;
+    transform: translateX(-50%);
+    border-radius: var(--r-pill);
+    background: linear-gradient(
+      180deg,
+      rgba(255, 254, 251, 0.96) 0%,
+      rgba(249, 247, 241, 0.90) 100%
+    );
+    -webkit-backdrop-filter: blur(8px) saturate(1.15);
+    backdrop-filter: blur(8px) saturate(1.15);
+    border: 0.5px solid rgba(190, 182, 168, 0.92);
+    box-shadow:
+      0 3px 10px rgba(28, 26, 23, 0.14),
+      0 1px 2.5px rgba(28, 26, 23, 0.08),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+    pointer-events: none;
+    transition: transform 150ms cubic-bezier(0.22, 1, 0.36, 1),
+      background 150ms ease,
+      box-shadow 150ms ease;
+  }
+
+  .slider-control.is-dragging .slider-thumb {
+    transform: translateX(-50%) scale(1.09);
+    background: rgba(255, 254, 251, 0.78);
+    box-shadow:
+      0 5px 14px rgba(28, 26, 23, 0.16),
+      0 1.5px 3px rgba(28, 26, 23, 0.09),
+      inset 0 1px 0 rgba(255, 255, 255, 0.98);
+  }
+
+  .slider-input {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: -6px;
+    width: 100%;
+    height: 44px;
+    margin: 0;
+    opacity: 0;
+    cursor: pointer;
+    -webkit-appearance: none;
+    appearance: none;
+    z-index: 3;
+  }
+
+  .slider-input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 22px;
+    height: 22px;
+  }
+
+  .slider-input::-moz-range-thumb {
+    width: 22px;
+    height: 22px;
+    border: none;
+  }
+
+  .slider-input:focus-visible + .slider-thumb {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* 底部「全部恢复默认」文字按钮 */
+  .reset-wrap {
+    display: flex;
+    justify-content: center;
+    padding-top: 2px;
+  }
+
+  .reset-btn {
+    min-height: 44px;
+    padding: 0 20px;
+    border: none;
+    border-radius: var(--r-pill);
+    background: transparent;
+    font-family: var(--font-sans);
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    letter-spacing: 0.01em;
+    cursor: pointer;
+    transition: color 160ms ease, background-color 160ms ease, transform 140ms ease;
+  }
+
+  .reset-btn.is-modified {
+    color: var(--accent-text);
+  }
+
+  .reset-btn:hover {
+    background: var(--surface-sunk);
+  }
+
+  .reset-btn:active {
+    background: var(--surface-sunk-deep);
+    transform: scale(0.98);
+  }
+
+  .reset-btn.is-modified:active {
+    color: var(--accent-text-pressed);
+  }
+
+  .reset-btn:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+  }
+
+  /* 底部横条（沿用 light.html） */
+  .home-indicator {
+    position: absolute;
+    bottom: 8px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 136px;
+    height: 5px;
+    border-radius: var(--r-pill);
+    background: rgba(28, 26, 23, 0.22);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .nav-circle,
+    .preview-fade,
+    .slider-tick-notch,
+    .slider-thumb,
+    .reset-btn {
+      transition: none;
+    }
+  }
+</style>
+</head>
+<body>
+  <div class="device-shell">
+    <main class="screen" aria-label="Clio 陶土主题 浅色阅读设置">
+
+      <!-- 状态栏与灵动岛 -->
+      <header class="status-bar">
+        <span class="status-time">9:41</span>
+        <div class="dynamic-island"></div>
+        <div class="status-icons">
+          <svg width="17" height="12" viewBox="0 0 17 12" fill="currentColor" aria-hidden="true">
+            <rect x="0.5" y="7.5" width="2.8" height="4" rx="0.9"/>
+            <rect x="4.8" y="5.2" width="2.8" height="6.3" rx="0.9"/>
+            <rect x="9.1" y="2.8" width="2.8" height="8.7" rx="0.9"/>
+            <rect x="13.4" y="0.5" width="2.8" height="11" rx="0.9"/>
+          </svg>
+          <svg width="15" height="12" viewBox="0 0 16 12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" aria-hidden="true">
+            <path d="M1.5 4.2C5.2 0.9 10.8 0.9 14.5 4.2"/>
+            <path d="M4.1 6.9C6.3 4.9 9.7 4.9 11.9 6.9"/>
+            <circle cx="8" cy="10" r="1.2" fill="currentColor" stroke="none"/>
+          </svg>
+          <svg width="25" height="12" viewBox="0 0 25 12" fill="none" aria-hidden="true">
+            <rect x="0.75" y="1" width="20.5" height="10" rx="2.8" stroke="currentColor" stroke-opacity="0.36" stroke-width="1.1"/>
+            <rect x="2.4" y="2.6" width="15.4" height="6.8" rx="1.5" fill="currentColor"/>
+            <path d="M22.8 4.2V7.8C23.5 7.4 23.9 6.7 23.9 6C23.9 5.3 23.5 4.6 22.8 4.2Z" fill="currentColor" fill-opacity="0.45"/>
+          </svg>
+        </div>
+      </header>
+
+      <div class="top-fade"></div>
+
+      <!-- 悬浮顶栏：左返回玻璃圆钮 + 正中标题「阅读」+ 右侧留空 -->
+      <nav class="top-bar" aria-label="顶栏">
+        <button type="button" class="glass nav-circle" aria-label="返回设置">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 12H5"/>
+            <polyline points="12 19 5 12 12 5"/>
+          </svg>
+        </button>
+        <h1 class="nav-title">阅读</h1>
+        <span class="nav-spacer" aria-hidden="true"></span>
+      </nav>
+
+      <div class="page">
+        <!-- 上部实时预览区：直接铺在暖象牙纸面，排版与会话页一致 -->
+        <section class="preview-wrap" id="previewWrap" aria-label="阅读效果实时预览">
+          <div class="preview-scroll" id="previewScroll">
+            <!-- 用户提问气泡 + 右侧 28px 占位头像 -->
+            <div class="user-row">
+              <div class="user-bubble">这版字号和行距，读长文会累眼吗？</div>
+              <span class="user-avatar" aria-hidden="true">
+                <svg width="100%" height="100%" viewBox="0 0 28 28" fill="none">
+                  <circle cx="14" cy="14" r="14" fill="#E6E0D3"/>
+                  <circle cx="14" cy="10.8" r="4.0" fill="#676158"/>
+                  <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#676158"/>
+                  <circle cx="14" cy="14" r="13.5" stroke="#1C1A17" stroke-opacity="0.06"/>
+                </svg>
+              </span>
+            </div>
+
+            <!-- 助手署名行：28px 头像 + 8px 间距 + 14px「知白」 -->
+            <div class="assistant-byline">
+              <span class="byline-avatar" aria-hidden="true">
+                <svg width="100%" height="100%" viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+                  <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+                  <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+                  <circle cx="16" cy="16" r="15.5" stroke="#1C1A17" stroke-opacity="0.08"/>
+                </svg>
+              </span>
+              <span class="byline-name">知白</span>
+            </div>
+
+            <!-- 两段衬线正文：中英数字混排，左对齐 -->
+            <p class="prose">晚上躺着读长文时，字号合适、行距松一点，换行的落点就稳，读到第 <span class="nw">3</span> 屏也不容易串行。</p>
+            <p class="prose">正文用 <span class="nw">Source Serif 4</span> 搭配思源宋体，中英文和 <span class="nw">2026</span>、<span class="nw">v0.4</span> 这样的数字放在一起也匀称；习惯离屏幕远一点的话，把字号调大、字重稍加，会更省力。</p>
+          </div>
+          <div class="preview-fade" aria-hidden="true"></div>
+        </section>
+
+        <!-- 下部滑块控制区：正文排版（3 项）与头像大小（1 项）分卡 -->
+        <section class="controls-panel" aria-label="阅读排版调节">
+          <!-- 第一组：正文排版（回答字号、回答字重、行距） -->
+          <div class="setting-card" role="group" aria-label="正文排版">
+            <!-- 1. 回答字号 -->
+            <div class="setting-row">
+              <div class="setting-head">
+                <label class="setting-label" for="slider-size">回答字号</label>
+                <output class="setting-value" id="val-size" for="slider-size">15.5 pt</output>
+              </div>
+              <div class="slider-control at-default" data-key="size" style="--ratio: 0.15; --default-ratio: 0.15;">
+                <div class="slider-rail"></div>
+                <div class="slider-fill"></div>
+                <div class="slider-tick-track" aria-hidden="true"></div>
+                <div class="slider-tick-notch" aria-hidden="true"></div>
+                <input
+                  class="slider-input"
+                  id="slider-size"
+                  type="range"
+                  min="14"
+                  max="24"
+                  step="0.5"
+                  value="15.5"
+                  aria-label="回答字号"
+                  aria-valuetext="15.5 pt"
+                >
+                <div class="slider-thumb" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <!-- 2. 回答字重 -->
+            <div class="setting-row">
+              <div class="setting-head">
+                <label class="setting-label" for="slider-weight">回答字重</label>
+                <output class="setting-value" id="val-weight" for="slider-weight">400</output>
+              </div>
+              <div class="slider-control at-default" data-key="weight" style="--ratio: 0.333333; --default-ratio: 0.333333;">
+                <div class="slider-rail"></div>
+                <div class="slider-fill"></div>
+                <div class="slider-tick-track" aria-hidden="true"></div>
+                <div class="slider-tick-notch" aria-hidden="true"></div>
+                <input
+                  class="slider-input"
+                  id="slider-weight"
+                  type="range"
+                  min="300"
+                  max="600"
+                  step="1"
+                  value="400"
+                  aria-label="回答字重"
+                  aria-valuetext="400"
+                >
+                <div class="slider-thumb" aria-hidden="true"></div>
+              </div>
+              <p class="setting-note">只调回答正文，界面文字不变</p>
+            </div>
+
+            <!-- 3. 行距 -->
+            <div class="setting-row">
+              <div class="setting-head">
+                <label class="setting-label" for="slider-leading">行距</label>
+                <output class="setting-value" id="val-leading" for="slider-leading">1.65 倍</output>
+              </div>
+              <div class="slider-control at-default" data-key="leading" style="--ratio: 0.416667; --default-ratio: 0.416667;">
+                <div class="slider-rail"></div>
+                <div class="slider-fill"></div>
+                <div class="slider-tick-track" aria-hidden="true"></div>
+                <div class="slider-tick-notch" aria-hidden="true"></div>
+                <input
+                  class="slider-input"
+                  id="slider-leading"
+                  type="range"
+                  min="1.40"
+                  max="2.00"
+                  step="0.05"
+                  value="1.65"
+                  aria-label="行距"
+                  aria-valuetext="1.65 倍"
+                >
+                <div class="slider-thumb" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 第二组：头像大小 -->
+          <div class="setting-card" role="group" aria-label="头像大小">
+            <div class="setting-row">
+              <div class="setting-head">
+                <label class="setting-label" for="slider-avatar">头像大小</label>
+                <output class="setting-value" id="val-avatar" for="slider-avatar">28 pt</output>
+              </div>
+              <div class="slider-control at-default" data-key="avatar" style="--ratio: 0.4; --default-ratio: 0.4;">
+                <div class="slider-rail"></div>
+                <div class="slider-fill"></div>
+                <div class="slider-tick-track" aria-hidden="true"></div>
+                <div class="slider-tick-notch" aria-hidden="true"></div>
+                <input
+                  class="slider-input"
+                  id="slider-avatar"
+                  type="range"
+                  min="20"
+                  max="40"
+                  step="1"
+                  value="28"
+                  aria-label="头像大小"
+                  aria-valuetext="28 pt"
+                >
+                <div class="slider-thumb" aria-hidden="true"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- 底部恢复默认 -->
+          <div class="reset-wrap">
+            <button type="button" class="reset-btn" id="resetBtn">全部恢复默认</button>
+          </div>
+        </section>
+      </div>
+
+      <div class="home-indicator"></div>
+    </main>
+  </div>
+
+  <script>
+    (function () {
+      var root = document.documentElement;
+      var previewWrap = document.getElementById("previewWrap");
+      var previewScroll = document.getElementById("previewScroll");
+      var resetBtn = document.getElementById("resetBtn");
+
+      var specs = {
+        size: {
+          min: 14,
+          max: 24,
+          def: 15.5,
+          format: function (n) { return n.toFixed(1).replace(/\.0$/, "") + " pt"; },
+          apply: function (n) {
+            root.style.setProperty("--prose-size", n.toFixed(1) + "px");
+            root.style.setProperty("--prose-gap", (n * 0.68).toFixed(2) + "px");
+          }
+        },
+        weight: {
+          min: 300,
+          max: 600,
+          def: 400,
+          format: function (n) { return String(Math.round(n)); },
+          apply: function (n) {
+            root.style.setProperty("--prose-weight", String(Math.round(n)));
+          }
+        },
+        leading: {
+          min: 1.40,
+          max: 2.00,
+          def: 1.65,
+          format: function (n) { return n.toFixed(2) + " 倍"; },
+          apply: function (n) {
+            root.style.setProperty("--prose-leading", n.toFixed(2));
+          }
+        },
+        avatar: {
+          min: 20,
+          max: 40,
+          def: 28,
+          format: function (n) { return String(Math.round(n)) + " pt"; },
+          apply: function (n) {
+            root.style.setProperty("--avatar-size", String(Math.round(n)) + "px");
+          }
+        }
+      };
+
+      var controls = Array.prototype.slice.call(document.querySelectorAll(".slider-control"));
+
+      function updateFade() {
+        var remaining = previewScroll.scrollHeight - previewScroll.clientHeight - previewScroll.scrollTop;
+        previewWrap.classList.toggle("has-overflow", remaining > 3);
+      }
+
+      function updateResetState() {
+        var modified = controls.some(function (ctrl) {
+          var key = ctrl.getAttribute("data-key");
+          var input = ctrl.querySelector(".slider-input");
+          return Math.abs(parseFloat(input.value) - specs[key].def) > 0.001;
+        });
+        resetBtn.classList.toggle("is-modified", modified);
+      }
+
+      function syncControl(ctrl) {
+        var key = ctrl.getAttribute("data-key");
+        var spec = specs[key];
+        var input = ctrl.querySelector(".slider-input");
+        var out = document.getElementById("val-" + key);
+        var val = parseFloat(input.value);
+        var ratio = (val - spec.min) / (spec.max - spec.min);
+        var defaultRatio = (spec.def - spec.min) / (spec.max - spec.min);
+        var label = spec.format(val);
+
+        ctrl.style.setProperty("--ratio", ratio.toFixed(6));
+        ctrl.style.setProperty("--default-ratio", defaultRatio.toFixed(6));
+        ctrl.classList.toggle("at-default", Math.abs(val - spec.def) < 0.001);
+
+        out.textContent = label;
+        input.setAttribute("aria-valuetext", label);
+        spec.apply(val);
+      }
+
+      controls.forEach(function (ctrl) {
+        var input = ctrl.querySelector(".slider-input");
+        var key = ctrl.getAttribute("data-key");
+
+        input.addEventListener("input", function () {
+          syncControl(ctrl);
+          updateResetState();
+          updateFade();
+        });
+
+        input.addEventListener("pointerdown", function () {
+          ctrl.classList.add("is-dragging");
+        });
+
+        ["pointerup", "pointercancel", "blur"].forEach(function (evt) {
+          input.addEventListener(evt, function () {
+            ctrl.classList.remove("is-dragging");
+          });
+        });
+
+        /* 双击单项滑块可单独回到该项默认值 */
+        input.addEventListener("dblclick", function () {
+          input.value = String(specs[key].def);
+          syncControl(ctrl);
+          updateResetState();
+          updateFade();
+        });
+
+        syncControl(ctrl);
+      });
+
+      resetBtn.addEventListener("click", function () {
+        controls.forEach(function (ctrl) {
+          var key = ctrl.getAttribute("data-key");
+          var input = ctrl.querySelector(".slider-input");
+          input.value = String(specs[key].def);
+          syncControl(ctrl);
+        });
+        previewScroll.scrollTop = 0;
+        updateResetState();
+        updateFade();
+      });
+
+      previewScroll.addEventListener("scroll", updateFade, { passive: true });
+      window.addEventListener("resize", updateFade);
+      updateResetState();
+      updateFade();
+    })();
+  </script>
+</body>
+</html>
