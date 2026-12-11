@@ -1,0 +1,788 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 斜体字标候选对比</title>
+<style>
+  :root {
+    /* 展示舞台与陶土（Taotu）· 浅色用途变量（离线自包含，零外部资源） */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    --bg-canvas: #F9F7F1;
+    --surface-elevated: #FFFEFB;
+    --surface-glass: rgba(255, 254, 251, 0.72);
+    --surface-sunk: #F1EEE5;
+    --top-specular: rgba(255, 255, 255, 0.92);
+
+    --border-hairline: #E4DFD4;
+    --border-strong: #D0C9BC;
+
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    --accent-mark: #DE7040;
+    --accent-text: #B44A22;
+
+    /* 字体栈（零外部字体加载） */
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+    /* 圆角阶梯（DESIGN 5.1） */
+    --r-card: 24px;
+    --r-inner: 14px;
+    --r-bubble: 20px;
+    --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 28px 20px 36px;
+    background:
+      radial-gradient(ellipse 72% 40% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  .sheet {
+    width: 1180px;
+    max-width: 100%;
+    flex: none;
+  }
+
+  /* 顶部说明区 */
+  .page-head {
+    padding-bottom: 16px;
+    margin-bottom: 20px;
+    border-bottom: 0.75px solid var(--border-strong);
+  }
+
+  .page-head-top {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 16px;
+    margin-bottom: 8px;
+  }
+
+  .page-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--text-prose);
+    letter-spacing: 0.01em;
+  }
+
+  .page-badge {
+    display: inline-flex;
+    align-items: center;
+    height: var(--size-control-chip);
+    padding: 0 12px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    border: 0.5px solid var(--border-hairline);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+  }
+
+  .page-note {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    text-align: left;
+  }
+
+  .page-note strong {
+    color: var(--text-prose);
+    font-weight: 500;
+  }
+
+  /* 分区标题 */
+  .section-label {
+    font-size: 13px;
+    font-weight: 400;
+    color: var(--text-muted);
+    margin-bottom: 12px;
+    padding-left: 4px;
+    text-align: left;
+  }
+
+  /* 上半区：4 款放大字形详看（2 × 2 网格） */
+  .cand-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 28px;
+  }
+
+  .cand-card {
+    background: var(--surface-elevated);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--border-hairline);
+    box-shadow:
+      0 6px 20px rgba(28, 26, 23, 0.042),
+      0 1px 2.5px rgba(28, 26, 23, 0.022),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96);
+    padding: 18px 20px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+
+  .cand-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+  }
+
+  .cand-title-group {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+    min-width: 0;
+  }
+
+  .cand-num {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--accent-text);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .cand-name {
+    font-size: 16px;
+    font-weight: 500;
+    color: var(--text-prose);
+    line-height: 1.3;
+  }
+
+  .cand-sub {
+    margin-top: 2px;
+    font-size: 13px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .license-chip {
+    display: inline-flex;
+    align-items: center;
+    height: var(--size-control-chip);
+    padding: 0 10px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .specimen-stage {
+    background: var(--bg-canvas);
+    border-radius: var(--r-inner);
+    border: 0.5px solid var(--border-hairline);
+    padding: 18px 24px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 112px;
+    color: var(--text-prose);
+  }
+
+  .specimen-svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .cand-compare {
+    font-size: 14px;
+    line-height: 1.55;
+    color: var(--text-secondary);
+    text-align: left;
+  }
+
+  /* 下半区：放入侧边栏顶部的实景一行对照（约 30 pt，暖墨色） */
+  .sb-row {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+  }
+
+  .sb-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    min-width: 0;
+  }
+
+  .sb-caption {
+    display: flex;
+    align-items: baseline;
+    gap: 6px;
+    padding: 0 4px;
+  }
+
+  .sb-caption-num {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--accent-text);
+    font-variant-numeric: tabular-nums;
+    flex: none;
+  }
+
+  .sb-caption-name {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-prose);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .sb-caption-pt {
+    font-size: 12px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+    flex: none;
+  }
+
+  .sb-frame {
+    background: var(--bg-canvas);
+    border-radius: var(--r-card);
+    border: 0.5px solid var(--border-strong);
+    box-shadow:
+      0 8px 24px rgba(28, 26, 23, 0.065),
+      0 1.5px 4px rgba(28, 26, 23, 0.03),
+      inset 0 1px 0 rgba(255, 255, 255, 0.85);
+    overflow: hidden;
+    position: relative;
+  }
+
+  .sb-head {
+    padding: 18px 16px 12px;
+  }
+
+  .sb-brand-row {
+    height: var(--size-control-float);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  .sb-wordmark-wrap {
+    display: inline-flex;
+    align-items: center;
+    padding-left: 2px;
+    color: var(--text-prose);
+  }
+
+  .sidebar-wordmark-svg {
+    display: block;
+    overflow: visible;
+  }
+
+  .glass {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.86);
+    box-shadow:
+      0 7px 22px rgba(28, 26, 23, 0.068),
+      0 1.5px 4px rgba(28, 26, 23, 0.032),
+      inset 0 1px 0 var(--top-specular),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.055),
+      0 0 0 0.5px rgba(208, 201, 188, 0.52);
+  }
+
+  .sb-search-btn {
+    width: var(--size-control-float);
+    height: var(--size-control-float);
+    border-radius: var(--r-pill);
+    color: var(--text-ui);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .sb-filter-row {
+    margin-top: 12px;
+    display: flex;
+    align-items: center;
+  }
+
+  .sb-filter-pill {
+    height: var(--size-control-inline);
+    padding: 0 12px 0 14px;
+    border-radius: var(--r-pill);
+    color: var(--text-secondary);
+    font-size: 13px;
+    font-weight: 400;
+    line-height: 1;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .ic-float {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
+  }
+
+  .ic-chip {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+    color: var(--text-muted);
+  }
+
+  /* 侧边栏前两行示意（底部纸面渐隐，帮助感知字标与列表比例） */
+  .sb-ghost-list {
+    padding: 4px 8px 16px;
+    position: relative;
+    -webkit-mask-image: linear-gradient(to bottom, #000 42%, transparent 100%);
+    mask-image: linear-gradient(to bottom, #000 42%, transparent 100%);
+  }
+
+  .sb-ghost-label {
+    padding: 0 10px 6px;
+    font-size: 13px;
+    color: var(--text-muted);
+  }
+
+  .sb-ghost-row {
+    height: 44px;
+    padding: 0 10px;
+    border-radius: var(--r-bubble);
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .sb-ghost-row.is-active {
+    background: var(--surface-sunk);
+  }
+
+  .sb-ghost-av {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .sb-ghost-av svg {
+    width: 24px;
+    height: 24px;
+    display: block;
+  }
+
+  .sb-ghost-title {
+    font-size: 16px;
+    color: var(--text-prose);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* 页底说明与许可归属 */
+  .page-foot {
+    padding-top: 12px;
+    border-top: 0.75px solid var(--border-strong);
+    font-size: 12px;
+    line-height: 1.6;
+    color: var(--text-muted);
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px 24px;
+  }
+
+  .page-foot strong {
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  @media (max-width: 960px) {
+    .cand-grid {
+      grid-template-columns: 1fr;
+    }
+    .sb-row {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+</style>
+</head>
+<body>
+  <!-- 四款候选字形内联 SVG 定义（由 fontTools 按 advance 与 GPOS 字距导出，离线复用） -->
+  <svg width="0" height="0" style="position:absolute;overflow:hidden" aria-hidden="true">
+    <defs>
+      <symbol id="wm-ebg" viewBox="61.9 -718.1 1572.5 742.1"><path d="M325.4 14Q280.3 14 235.4 -4.4Q190.6 -22.7 153.4 -57Q116.3 -91.2 94.1 -138.6Q71.9 -186.1 71.9 -243.8Q71.9 -333.8 105.3 -410.2Q138.7 -486.6 197.2 -543.7Q255.8 -600.9 331.9 -632.8Q408.1 -664.7 493.1 -664.7Q523.1 -664.7 550.5 -659.6Q577.9 -654.6 603.5 -645.4Q622.5 -639.4 635.7 -634.9Q648.8 -630.3 659.4 -630.3Q665 -630.3 670.2 -632.4Q675.5 -634.4 681.8 -637.7Q688.4 -640.6 694.8 -643.2Q701.3 -645.9 706.9 -645.9Q716.1 -645.9 717.2 -639.7Q718.3 -633.6 714.1 -627.6Q702.6 -612 688.3 -585.2Q674 -558.5 662.2 -529.6Q650.4 -500.7 644.5 -476.9Q643 -469 637.2 -462.5Q631.5 -456 624.8 -456Q615.5 -456 611.9 -466.2Q608.2 -476.5 609.2 -489.5Q613.3 -512.2 610.4 -535.4Q607.4 -558.7 591.9 -579.8Q575.2 -602.9 549 -617.5Q522.8 -632 490.4 -632Q444.5 -632 399.5 -609.5Q354.5 -587 315.7 -547.4Q277 -507.7 246.8 -455.1Q216.6 -402.4 199.9 -341.4Q183.1 -280.3 183.1 -215.8Q183.1 -161.7 197.9 -124.5Q212.6 -87.3 237.5 -64Q262.3 -40.7 293.1 -30.3Q323.8 -19.9 355.8 -19.9Q403.4 -19.9 437 -36.7Q470.6 -53.5 496.6 -82.6Q522.7 -111.7 546.7 -148.6Q552.6 -157.4 557.7 -163.7Q562.9 -169.9 570.6 -169.9Q576.5 -169.9 578.8 -164Q581.1 -158.1 580.2 -147.9Q578.2 -135.6 568.6 -109.8Q559 -84 546 -56.7Q533 -29.4 521.5 -10.2Q510 9 504.4 9Q498.7 9 493.7 5.5Q488.7 2 483.4 -2Q478.8 -6 472.5 -8.5Q466.1 -11 457.2 -11Q448.7 -11 437.6 -7.9Q426.4 -4.7 411.6 0.3Q395.7 5 374 9.5Q352.2 14 325.4 14Z" fill="currentColor"/><path d="M703.9 14Q687.4 14 671.2 -1.6Q654.9 -17.2 654.9 -34.1Q654.9 -40.6 657.7 -49.2L840.5 -575.8Q847.8 -596.7 848 -610.1Q848.2 -623.6 842.4 -633.7Q837.7 -640.7 830.1 -647.6Q822.5 -654.6 812.9 -658.8Q806.3 -662.2 803.1 -665.9Q799.8 -669.5 803.3 -673.2Q811.4 -677.4 821.1 -680.6Q830.7 -683.7 840.2 -686.7Q849.7 -689.7 856 -691.5Q870.4 -695.3 891 -698.9Q911.6 -702.6 929.7 -705.4Q947.9 -708.1 954.1 -708.1Q959.4 -708.1 962.9 -703.3Q966.4 -698.5 965.8 -691.4Q965.3 -685.1 962.7 -676Q960.1 -666.9 957.2 -657.9L762.2 -100.7Q759.8 -94.2 758.9 -88Q758.1 -81.8 758.1 -76.9Q758.1 -61.8 768.6 -61.8Q780.9 -61.8 799.4 -75.4Q817.8 -89 836.4 -108.6Q854.9 -128.1 867.2 -144Q871.8 -149.9 877.8 -155.5Q883.7 -161.2 886.9 -161.2Q892 -161.2 893.1 -156.6Q894.2 -152.1 894.2 -147Q894.2 -128.4 880.4 -106.9Q866.6 -85.3 844 -63.7Q821.4 -42 795.6 -24.6Q769.7 -7.2 745.5 3.4Q721.4 14 703.9 14Z" fill="currentColor"/><path d="M1012 14Q992.6 14 979 0.5Q965.4 -12.9 965.4 -27Q965.4 -31.2 966.1 -35.7Q966.7 -40.1 969 -45Q1005.7 -121 1032.6 -190.6Q1059.6 -260.2 1082.2 -316.1Q1085.6 -326 1077.5 -326Q1071.6 -326 1058.4 -320.8Q1045.2 -315.6 1030.8 -307.3Q1016.4 -299.1 1004.7 -290.9Q996.8 -285.8 991.5 -288.5Q986.2 -291.2 986.2 -297.1Q986.2 -303 995.8 -314.2Q1005.3 -325.4 1021.5 -339.3Q1037.8 -353.2 1058.8 -368Q1079.9 -382.8 1102.6 -396.3Q1125.4 -409.8 1147.2 -419.1Q1158.3 -423.7 1169.6 -417.2Q1180.9 -410.8 1187.6 -400.5Q1194.2 -390.2 1191.4 -382.9L1072.8 -98.2Q1069.7 -91.7 1068.5 -85.3Q1067.3 -79 1067.3 -74.1Q1067.3 -68.3 1071.6 -66Q1076 -63.6 1080.1 -63.6Q1092.1 -63.6 1110.4 -76.5Q1128.7 -89.4 1149.3 -107.8Q1169.9 -126.1 1187.2 -143.4Q1189.5 -145.7 1191.2 -145.7Q1194.4 -145.7 1196.9 -143.2Q1199.5 -140.6 1199.5 -137.5Q1199.5 -120.9 1179.7 -95.7Q1159.8 -70.4 1130 -45.4Q1100.2 -20.3 1068.4 -3.1Q1036.7 14 1012 14ZM1207.4 -509.8Q1189.9 -509.8 1178.2 -523.7Q1166.5 -537.6 1166.5 -554.9Q1166.5 -582.4 1185.3 -603.7Q1204.2 -624.9 1232.4 -624.9Q1251.2 -624.9 1261.7 -609.2Q1272.1 -593.5 1272.1 -575.5Q1272.1 -550.2 1253.2 -530Q1234.3 -509.8 1207.4 -509.8Z" fill="currentColor"/><path d="M1356.5 14Q1327.6 14 1302.2 -2.7Q1276.9 -19.4 1261.6 -47.5Q1246.4 -75.5 1246.4 -109.1Q1246.4 -155.9 1265.3 -209.8Q1284.3 -263.7 1319 -311.6Q1353.7 -359.5 1400.9 -390.1Q1448 -420.7 1504.4 -420.7Q1560.2 -420.7 1592.3 -385.4Q1624.4 -350.1 1624.4 -294Q1624.4 -248.7 1605.9 -195.5Q1587.3 -142.3 1552.2 -94.7Q1517.1 -47.1 1467.8 -16.6Q1418.6 14 1356.5 14ZM1373.7 -19.2Q1396.2 -19.2 1419.3 -40.6Q1442.3 -62.1 1463.5 -96.9Q1484.7 -131.8 1501.2 -173.8Q1517.7 -215.8 1527.6 -257.8Q1537.5 -299.9 1537.5 -334.4Q1537.5 -358.7 1529.2 -373.5Q1520.8 -388.3 1497.7 -388.3Q1476.8 -388.3 1453.9 -368.3Q1430.9 -348.3 1409.6 -314.9Q1388.3 -281.4 1371.1 -240.5Q1354 -199.5 1343.8 -156.6Q1333.6 -113.7 1333.6 -74.8Q1333.6 -45.6 1344.5 -32.4Q1355.4 -19.2 1373.7 -19.2Z" fill="currentColor"/></symbol>
+      <symbol id="wm-caslon" viewBox="61 -821 1835.5 841.5"><path d="M303.5 10.5Q187 10.5 129 -45Q71 -100.5 71 -210.5Q71 -294.5 102.2 -376Q133.5 -457.5 188.2 -529Q243 -600.5 314.5 -655.2Q386 -710 467.8 -741Q549.5 -772 634 -772Q681.5 -772 722 -760.8Q762.5 -749.5 789.5 -729.5L825 -761.5H847L751 -534.5H722Q730 -562 733.5 -585Q737 -608 737 -627.5Q737 -680.5 709.5 -704.5Q682 -728.5 624 -728.5Q557.5 -728.5 493 -700.2Q428.5 -672 371.8 -622Q315 -572 271.8 -507Q228.5 -442 204 -367.5Q179.5 -293 179.5 -216.5Q179.5 -126.5 217.5 -81.5Q255.5 -36.5 330.5 -36.5Q394 -36.5 452.8 -67Q511.5 -97.5 560.2 -154.5Q609 -211.5 643 -290H671.5L562 0H535L543 -76.5H539Q480 -30 425.2 -9.8Q370.5 10.5 303.5 10.5Z" fill="currentColor"/><path d="M788 10.5Q764.5 10.5 751 -6.5Q737.5 -23.5 737.5 -52Q737.5 -62.5 740.8 -76.8Q744 -91 752.8 -116.2Q761.5 -141.5 778.8 -184.2Q796 -227 824 -294.5Q852 -362 893.5 -461L1029 -784.5L953.5 -797L951 -811H1147.5L928.5 -301.5Q891.5 -215 871.5 -168Q851.5 -121 844 -99.2Q836.5 -77.5 836.5 -66Q836.5 -58.5 843.2 -53.5Q850 -48.5 857 -48.5Q865 -48.5 877.2 -54.2Q889.5 -60 909.5 -77Q929.5 -94 961.5 -128L983.5 -115.5Q933.5 -55 880.8 -22.2Q828 10.5 788 10.5Z" fill="currentColor"/><path d="M1124 10.5Q1095 10.5 1077.2 -3.5Q1059.5 -17.5 1059.5 -45.5Q1059.5 -58 1062.8 -74.2Q1066 -90.5 1074.5 -109.5L1235 -462.5Q1238 -469 1239 -473.2Q1240 -477.5 1240 -481Q1240 -490 1227.5 -490Q1210 -490 1186.2 -473.5Q1162.5 -457 1140 -428.5L1117.5 -446Q1151.5 -487.5 1195.8 -511Q1240 -534.5 1279.5 -534.5Q1307 -534.5 1325.2 -522Q1343.5 -509.5 1343.5 -486Q1343.5 -472 1339.8 -455Q1336 -438 1328 -420.5L1169 -80.5Q1167 -77 1166.5 -73.8Q1166 -70.5 1166 -67.5Q1166 -48.5 1185.5 -48.5Q1199.5 -48.5 1220 -64.2Q1240.5 -80 1289 -128L1309.5 -115.5Q1263 -57 1212 -23.2Q1161 10.5 1124 10.5ZM1341.5 -648.5Q1313 -648.5 1296.5 -663.8Q1280 -679 1280 -704.5Q1280 -732 1302 -752Q1324 -772 1352 -772Q1377.5 -772 1396.8 -756.5Q1416 -741 1416 -717.5Q1416 -700 1405.2 -684.2Q1394.5 -668.5 1377.5 -658.5Q1360.5 -648.5 1341.5 -648.5Z" fill="currentColor"/><path d="M1536 10.5Q1465.5 10.5 1427.5 -33.8Q1389.5 -78 1389.5 -153.5Q1389.5 -206.5 1409.8 -260.5Q1430 -314.5 1465.2 -363.5Q1500.5 -412.5 1545.2 -451Q1590 -489.5 1640 -512Q1690 -534.5 1739 -534.5Q1809.5 -534.5 1848 -490.8Q1886.5 -447 1886.5 -372Q1886.5 -318.5 1866 -264.2Q1845.5 -210 1810.2 -160.8Q1775 -111.5 1730 -72.8Q1685 -34 1635 -11.8Q1585 10.5 1536 10.5ZM1524.5 -25Q1554 -25 1590.5 -52.8Q1627 -80.5 1663.5 -126Q1700 -171.5 1730.8 -226Q1761.5 -280.5 1780 -334.5Q1798.5 -388.5 1798.5 -432.5Q1798.5 -465.5 1787.2 -482.8Q1776 -500 1750.5 -500Q1719.5 -500 1683 -473.5Q1646.5 -447 1610.5 -402.8Q1574.5 -358.5 1545 -305.2Q1515.5 -252 1497.8 -197.5Q1480 -143 1480 -96.5Q1480 -61.5 1490.5 -43.2Q1501 -25 1524.5 -25Z" fill="currentColor"/></symbol>
+      <symbol id="wm-crimson" viewBox="51.5 -687.7 1459.5 706.5"><path d="M323.2 8.8Q202.1 8.8 131.8 -53.2Q61.5 -115.2 61.5 -221.7Q61.5 -293 88.9 -357.4Q116.2 -421.9 166 -472.7Q215.8 -523.4 284.7 -552.7Q353.5 -582 435.5 -582Q484.4 -582 529.3 -574.2Q574.2 -566.4 606.4 -551.8L583 -418.9L540 -417L532.2 -506.8Q516.6 -519.5 486.8 -525.9Q457 -532.2 421.9 -532.2Q359.4 -532.2 311 -506.8Q262.7 -481.4 229.5 -438Q196.3 -394.5 179.7 -340.8Q163.1 -287.1 163.1 -231.4Q163.1 -142.6 210 -92.3Q256.8 -42 339.8 -42Q368.2 -42 395 -48.8Q421.9 -55.7 443.4 -69.3L502 -161.1L551.8 -156.2L501 -34.2Q470.7 -19.5 439.9 -10.3Q409.2 -1 379.9 3.9Q350.6 8.8 323.2 8.8Z" fill="currentColor"/><path d="M663.1 7.8Q644.5 7.8 634.8 -2.9Q625 -13.7 625 -30.3Q625 -41 627.9 -58.6Q630.9 -76.2 638.7 -109.4Q646.5 -142.6 660.2 -199.2L753.9 -598.6L683.6 -608.4L689.5 -635.7L831.1 -677.7L846.7 -664.1Q835 -621.1 824.2 -577.1Q813.5 -533.2 799.8 -476.6L725.6 -169.9Q719.7 -148.4 714.8 -124Q710 -99.6 706.5 -79.6Q703.1 -59.6 702.1 -47.9Q724.6 -59.6 743.7 -77.6Q762.7 -95.7 782.2 -120.1L805.7 -91.8Q781.2 -61.5 755.9 -39.1Q730.5 -16.6 707 -4.4Q683.6 7.8 663.1 7.8Z" fill="currentColor"/><path d="M930.7 7.8Q912.1 7.8 901.4 -3.4Q890.6 -14.6 890.6 -35.2Q890.6 -48.8 898.4 -82Q906.2 -115.2 918.5 -157.7Q930.7 -200.2 942.4 -243.2Q954.1 -286.1 961.9 -320.3Q969.7 -354.5 969.7 -371.1Q948.2 -360.4 928.7 -342.3Q909.2 -324.2 889.6 -295.9L866.2 -327.1Q890.6 -357.4 915.5 -379.9Q940.4 -402.3 964.4 -415Q988.3 -427.7 1007.8 -427.7Q1027.3 -427.7 1037.6 -416.5Q1047.9 -405.3 1047.9 -382.8Q1047.9 -369.1 1040 -335.4Q1032.2 -301.8 1020.5 -259.3Q1008.8 -216.8 996.6 -173.8Q984.4 -130.9 976.6 -96.7Q968.8 -62.5 968.8 -47.9Q990.2 -59.6 1009.8 -77.6Q1029.3 -95.7 1048.8 -120.1L1072.3 -91.8Q1047.9 -61.5 1022.5 -39.1Q997.1 -16.6 973.6 -4.4Q950.2 7.8 930.7 7.8ZM1037.1 -536.1Q1017.6 -536.1 1003.9 -549.3Q990.2 -562.5 990.2 -582Q990.2 -602.5 999.5 -618.2Q1008.8 -633.8 1024.4 -642.6Q1040 -651.4 1056.6 -651.4Q1076.2 -651.4 1088.9 -638.7Q1101.6 -626 1101.6 -606.4Q1101.6 -585 1092.8 -568.8Q1084 -552.7 1069.3 -544.4Q1054.7 -536.1 1037.1 -536.1Z" fill="currentColor"/><path d="M1268.6 7.8Q1231.4 7.8 1201.2 -10.3Q1170.9 -28.3 1153.3 -62Q1135.7 -95.7 1135.7 -141.6Q1135.7 -194.3 1153.3 -245.1Q1170.9 -295.9 1202.6 -337.4Q1234.4 -378.9 1276.4 -403.3Q1318.4 -427.7 1366.2 -427.7Q1403.3 -427.7 1434.1 -409.7Q1464.8 -391.6 1482.9 -357.9Q1501 -324.2 1501 -278.3Q1501 -225.6 1482.9 -174.3Q1464.8 -123 1433.1 -82Q1401.4 -41 1359.4 -16.6Q1317.4 7.8 1268.6 7.8ZM1290 -38.1Q1319.3 -38.1 1343.3 -57.6Q1367.2 -77.1 1384.3 -109.9Q1401.4 -142.6 1410.6 -183.6Q1419.9 -224.6 1419.9 -267.6Q1419.9 -321.3 1398.9 -352.5Q1377.9 -383.8 1346.7 -383.8Q1317.4 -383.8 1293.5 -364.3Q1269.5 -344.7 1252.9 -311.5Q1236.3 -278.3 1227.1 -236.8Q1217.8 -195.3 1217.8 -152.3Q1217.8 -95.7 1238.8 -66.9Q1259.8 -38.1 1290 -38.1Z" fill="currentColor"/></symbol>
+      <symbol id="wm-ss4" viewBox="34 -751 1582.5 776.2"><path d="M307.8 15.2Q225.8 15.2 166.6 -20.8Q107.5 -56.8 75.8 -121.2Q44 -185.8 44 -272Q44 -335.5 62.2 -396.1Q80.5 -456.8 113.9 -509Q147.2 -561.2 193.9 -601Q240.5 -640.8 297.1 -663Q353.8 -685.2 418 -685.2Q443.5 -685.2 470.2 -680.6Q497 -676 525.2 -664.9Q553.5 -653.8 582.8 -633.8L561 -490H514.2L507 -638.2L543.8 -602.8Q517.2 -622.8 481 -632.8Q444.8 -642.8 409.8 -642.8Q359.2 -642.8 316 -622Q272.8 -601.2 238.2 -564.9Q203.8 -528.5 179.2 -481Q154.8 -433.5 142.1 -379.8Q129.5 -326 129.5 -270.8Q129.5 -190 156.8 -135.8Q184 -81.5 230 -54.4Q276 -27.2 333.2 -27.2Q368 -27.2 404.2 -36.9Q440.5 -46.5 475.2 -66.2L419.5 -25.2L475.8 -178.2H524.8L497.2 -30.5Q455.5 -10.8 410.8 2.2Q366 15.2 307.8 15.2Z" fill="currentColor"/><path d="M692 12.8Q670.2 12.8 654.4 -0.9Q638.5 -14.5 638.5 -41.8Q638.5 -52.2 640.8 -66.8Q643 -81.2 647.2 -107.2L724 -491.8Q734.2 -541 743 -589.2Q751.8 -637.5 758 -686.5L776.5 -657.5L664 -667.8L667.5 -693L833.5 -741L843.8 -733L721.2 -129.5Q717.5 -110.5 715 -96.1Q712.5 -81.8 712.5 -73.8Q712.5 -63.2 719.5 -57.5Q726.5 -51.8 735.8 -51.8Q751.5 -51.8 776 -70.5Q800.5 -89.2 829.5 -122.2L849.8 -105.5Q830.2 -77.5 806.8 -49.9Q783.2 -22.2 755.1 -4.8Q727 12.8 692 12.8Z" fill="currentColor"/><path d="M930.5 -36.5Q930.5 -47 932.4 -61.9Q934.2 -76.8 940 -106.5L1004.2 -411.5L1020.5 -398.8L906.2 -408L909.8 -433.2L1074.2 -482L1086.2 -472.5L1014.8 -128Q1011 -109.8 1008.5 -95.4Q1006 -81 1006 -73Q1006 -63.2 1012.6 -57.5Q1019.2 -51.8 1027 -51.8Q1044 -51.8 1068.2 -69.8Q1092.5 -87.8 1121.5 -122.2L1143.2 -105.5Q1123 -76.8 1098.9 -49.5Q1074.8 -22.2 1046.5 -4.8Q1018.2 12.8 983.5 12.8Q963.2 12.8 946.9 0.2Q930.5 -12.2 930.5 -36.5ZM1082.2 -612.8Q1061.2 -612.8 1047.4 -626.5Q1033.5 -640.2 1033.5 -663.8Q1033.5 -689.2 1050.2 -707.4Q1067 -725.5 1089 -725.5Q1111.2 -725.5 1125 -711.6Q1138.8 -697.8 1138.8 -674.8Q1138.8 -649.2 1121.6 -631Q1104.5 -612.8 1082.2 -612.8Z" fill="currentColor"/><path d="M1356.2 12.8Q1311.5 12.8 1274.9 -7Q1238.2 -26.8 1216.4 -66Q1194.5 -105.2 1194.5 -162.2Q1194.5 -228.2 1214.1 -285.8Q1233.8 -343.2 1268.5 -387.8Q1303.2 -432.2 1349.4 -457.1Q1395.5 -482 1447.5 -482Q1493 -482 1528.9 -462.2Q1564.8 -442.5 1585.6 -403.8Q1606.5 -365 1606.5 -307.8Q1606.5 -244 1587.2 -186.1Q1568 -128.2 1533.6 -83.4Q1499.2 -38.5 1453.9 -12.9Q1408.5 12.8 1356.2 12.8ZM1365.2 -22.2Q1393.5 -22.2 1418.8 -37.1Q1444 -52 1464.1 -78.6Q1484.2 -105.2 1499.1 -140.1Q1514 -175 1521.8 -215.6Q1529.5 -256.2 1529.5 -298.2Q1529.5 -376.8 1505.2 -411.9Q1481 -447 1439.2 -447Q1411.8 -447 1386.5 -432.9Q1361.2 -418.8 1340 -393.2Q1318.8 -367.8 1303.6 -332.9Q1288.5 -298 1280 -256.8Q1271.5 -215.5 1271.5 -169.8Q1271.5 -92.8 1297.2 -57.5Q1323 -22.2 1365.2 -22.2Z" fill="currentColor"/></symbol>
+    </defs>
+  </svg>
+
+  <main class="sheet" aria-label="Clio 陶土主题 斜体字标候选对比">
+
+    <header class="page-head">
+      <div class="page-head-top">
+        <h1 class="page-title">Clio · 侧边栏斜体字标候选对比</h1>
+        <span class="page-badge">SIL OFL 1.1 · 内联 SVG 字形</span>
+      </div>
+      <p class="page-note">
+        <strong>说明：</strong>这是给主人挑选的 4 款开源衬线斜体候选，对照老版侧边栏左上角的 Hoefler Text Italic 气质（斜度、笔画粗细对比、C 与 l 的收笔）选出。<strong>Hoefler Text Italic 本身不在下方对比里</strong>（当前环境没有 Mac，取不到它的字形，且无法跨平台打包）。每款字标均按字体自身的 advance 宽度与 GPOS 字距由 fontTools 导出为内联 SVG 路径，无需安装字体即可离线查看；当前侧边栏稿暂未替换，待主人选定后再统一更新。
+      </p>
+    </header>
+
+    <p class="section-label">字形细看（同一 em 比例对照；虚线为大写高与 x 高度，实线为基线；逐款对照参照气质）</p>
+    <section class="cand-grid" aria-label="四款候选字形放大对比">
+      <article class="cand-card">
+        <header class="cand-head">
+          <div class="cand-title-group">
+            <span class="cand-num">01</span>
+            <div>
+              <h2 class="cand-name">EB Garamond Medium Italic</h2>
+              <p class="cand-sub">Medium 500 · 斜度 17.2° · 字距修正 0 / 0 / -14</p>
+            </div>
+          </div>
+          <span class="license-chip">SIL OFL 1.1</span>
+        </header>
+
+        <div class="specimen-stage">
+          <svg class="specimen-svg" viewBox="31.9 -860 1652.5 960" width="132.2" height="76.8" role="img" aria-label="Clio — EB Garamond Medium Italic">
+            <line x1="31.9" y1="-650" x2="1684.4" y2="-650" stroke="currentColor" stroke-opacity="0.16" stroke-width="7" stroke-dasharray="18 14"/>
+            <line x1="31.9" y1="-407" x2="1684.4" y2="-407" stroke="currentColor" stroke-opacity="0.13" stroke-width="6" stroke-dasharray="12 14"/>
+            <line x1="31.9" y1="0" x2="1684.4" y2="0" stroke="currentColor" stroke-opacity="0.22" stroke-width="7"/>
+            <use href="#wm-ebg" x="61.9" y="-718.1" width="1572.5" height="742.1"/>
+          </svg>
+        </div>
+
+        <p class="cand-compare">和参照最像：斜度（17.2°）、墨色厚度、C 上挑尖喙与下端微收，以及 l 略高于 C 且带轻快手写挑尾都几乎同源；差在字身略收窄、o 偏瘦长，笔锋比参照稍锐一点。</p>
+      </article>
+      <article class="cand-card">
+        <header class="cand-head">
+          <div class="cand-title-group">
+            <span class="cand-num">02</span>
+            <div>
+              <h2 class="cand-name">Libre Caslon Text Italic</h2>
+              <p class="cand-sub">Regular 400 · 斜度 22.6° · 字距修正 0 / 0 / -6</p>
+            </div>
+          </div>
+          <span class="license-chip">SIL OFL 1.1</span>
+        </header>
+
+        <div class="specimen-stage">
+          <svg class="specimen-svg" viewBox="31 -860 1915.5 960" width="153.24" height="76.8" role="img" aria-label="Clio — Libre Caslon Text Italic">
+            <line x1="31" y1="-761.5" x2="1946.5" y2="-761.5" stroke="currentColor" stroke-opacity="0.16" stroke-width="7" stroke-dasharray="18 14"/>
+            <line x1="31" y1="-524.5" x2="1946.5" y2="-524.5" stroke="currentColor" stroke-opacity="0.13" stroke-width="6" stroke-dasharray="12 14"/>
+            <line x1="31" y1="0" x2="1946.5" y2="0" stroke="currentColor" stroke-opacity="0.22" stroke-width="7"/>
+            <use href="#wm-caslon" x="61" y="-821" width="1835.5" height="841.5"/>
+          </svg>
+        </div>
+
+        <p class="cand-compare">和参照像在墨色饱满度、笔画粗细对比和 C / l 利落的笔锋收笔，都有厚实的旧体书卷感；差在斜度明显更前倾（22.6°），C 与 o 字身偏宽、x 高度更高，l 相对没那么高挑。</p>
+      </article>
+      <article class="cand-card">
+        <header class="cand-head">
+          <div class="cand-title-group">
+            <span class="cand-num">03</span>
+            <div>
+              <h2 class="cand-name">Crimson Pro Italic</h2>
+              <p class="cand-sub">Regular 400 · 斜度 12.0° · 字距修正 0 / 0 / 0</p>
+            </div>
+          </div>
+          <span class="license-chip">SIL OFL 1.1</span>
+        </header>
+
+        <div class="specimen-stage">
+          <svg class="specimen-svg" viewBox="21.5 -860 1539.5 960" width="123.16" height="76.8" role="img" aria-label="Clio — Crimson Pro Italic">
+            <line x1="21.5" y1="-573.2" x2="1561" y2="-573.2" stroke="currentColor" stroke-opacity="0.16" stroke-width="7" stroke-dasharray="18 14"/>
+            <line x1="21.5" y1="-419.9" x2="1561" y2="-419.9" stroke="currentColor" stroke-opacity="0.13" stroke-width="6" stroke-dasharray="12 14"/>
+            <line x1="21.5" y1="0" x2="1561" y2="0" stroke="currentColor" stroke-opacity="0.22" stroke-width="7"/>
+            <use href="#wm-crimson" x="51.5" y="-687.7" width="1459.5" height="706.5"/>
+          </svg>
+        </div>
+
+        <p class="cand-compare">和参照像在紧凑字距、笔画粗细对比与温润饱满的墨色，C 的上喙和 l 的挑尾走向也很接近；差在斜度更稳更直（12.0°），手写流动感略收，l 底端挑尾稍敛。</p>
+      </article>
+      <article class="cand-card">
+        <header class="cand-head">
+          <div class="cand-title-group">
+            <span class="cand-num">04</span>
+            <div>
+              <h2 class="cand-name">Source Serif 4 Italic</h2>
+              <p class="cand-sub">opsz 30 · 400 · 正文同源 · 斜度 12.0° · 字距修正 0 / -2 / +1</p>
+            </div>
+          </div>
+          <span class="license-chip">SIL OFL 1.1</span>
+        </header>
+
+        <div class="specimen-stage">
+          <svg class="specimen-svg" viewBox="4 -860 1662.5 960" width="133.0" height="76.8" role="img" aria-label="Clio — Source Serif 4 Italic">
+            <line x1="4" y1="-670" x2="1666.5" y2="-670" stroke="currentColor" stroke-opacity="0.16" stroke-width="7" stroke-dasharray="18 14"/>
+            <line x1="4" y1="-475" x2="1666.5" y2="-475" stroke="currentColor" stroke-opacity="0.13" stroke-width="6" stroke-dasharray="12 14"/>
+            <line x1="4" y1="0" x2="1666.5" y2="0" stroke="currentColor" stroke-opacity="0.22" stroke-width="7"/>
+            <use href="#wm-ss4" x="34" y="-751" width="1582.5" height="776.2"/>
+          </svg>
+        </div>
+
+        <p class="cand-compare">和参照像在端正克制的书刊衬线气质，且直接复用 Clio 已内置的正文衬线体（无需多打包一款字）；差在斜度偏正（12.0°）、粗细对比更平缓，C 开口偏直爽、l 收笔利落偏现代而非手写挑尾。</p>
+      </article>
+    </section>
+
+    <p class="section-label">放进侧边栏顶部的样子（按相同视觉大写高 21.5 pt 对齐，约 28–38 pt 字号 · 暖墨色 #1C1A17 · 配 46 pt 搜索圆钮与 36 pt 筛选胶囊）</p>
+    <section class="sb-row" aria-label="侧边栏顶部实景一行对比">
+      <article class="sb-cell">
+        <div class="sb-caption">
+          <span class="sb-caption-num">01</span>
+          <span class="sb-caption-name">EB Garamond Medium Italic</span>
+          <span class="sb-caption-pt">约 33 pt</span>
+        </div>
+        <div class="sb-frame">
+          <div class="sb-head">
+            <div class="sb-brand-row">
+              <div class="sb-wordmark-wrap"><svg class="sidebar-wordmark-svg" viewBox="61.9 -718.1 1572.5 742.1" width="52.01" height="24.55" role="img" aria-label="Clio（EB Garamond Medium Italic）"><use href="#wm-ebg" x="61.9" y="-718.1" width="1572.5" height="742.1"/></svg></div>
+              <div class="glass sb-search-btn" aria-hidden="true">
+                <svg class="ic-float" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
+            </div>
+            <div class="sb-filter-row">
+              <div class="glass sb-filter-pill" aria-hidden="true">
+                <span>全部助手</span>
+                <svg class="ic-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="sb-ghost-list" aria-hidden="true">
+            <div class="sb-ghost-label">进行中</div>
+            <div class="sb-ghost-row is-active">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+                  <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+                  <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">整理 v0.4 主题参数差异</span>
+            </div>
+            <div class="sb-ghost-row">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#E3E7E1"/>
+                  <rect x="8.5" y="13.5" width="9" height="9" rx="2.2" fill="#2D3530"/>
+                  <circle cx="20.4" cy="12" r="4.1" fill="#6D8074"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">SQLite 断点续传单测</span>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="sb-cell">
+        <div class="sb-caption">
+          <span class="sb-caption-num">02</span>
+          <span class="sb-caption-name">Libre Caslon Text Italic</span>
+          <span class="sb-caption-pt">约 28 pt</span>
+        </div>
+        <div class="sb-frame">
+          <div class="sb-head">
+            <div class="sb-brand-row">
+              <div class="sb-wordmark-wrap"><svg class="sidebar-wordmark-svg" viewBox="61 -821 1835.5 841.5" width="51.82" height="23.76" role="img" aria-label="Clio（Libre Caslon Text Italic）"><use href="#wm-caslon" x="61" y="-821" width="1835.5" height="841.5"/></svg></div>
+              <div class="glass sb-search-btn" aria-hidden="true">
+                <svg class="ic-float" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
+            </div>
+            <div class="sb-filter-row">
+              <div class="glass sb-filter-pill" aria-hidden="true">
+                <span>全部助手</span>
+                <svg class="ic-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="sb-ghost-list" aria-hidden="true">
+            <div class="sb-ghost-label">进行中</div>
+            <div class="sb-ghost-row is-active">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+                  <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+                  <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">整理 v0.4 主题参数差异</span>
+            </div>
+            <div class="sb-ghost-row">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#E3E7E1"/>
+                  <rect x="8.5" y="13.5" width="9" height="9" rx="2.2" fill="#2D3530"/>
+                  <circle cx="20.4" cy="12" r="4.1" fill="#6D8074"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">SQLite 断点续传单测</span>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="sb-cell">
+        <div class="sb-caption">
+          <span class="sb-caption-num">03</span>
+          <span class="sb-caption-name">Crimson Pro Italic</span>
+          <span class="sb-caption-pt">约 38 pt</span>
+        </div>
+        <div class="sb-frame">
+          <div class="sb-head">
+            <div class="sb-brand-row">
+              <div class="sb-wordmark-wrap"><svg class="sidebar-wordmark-svg" viewBox="51.5 -687.7 1459.5 706.5" width="54.74" height="26.5" role="img" aria-label="Clio（Crimson Pro Italic）"><use href="#wm-crimson" x="51.5" y="-687.7" width="1459.5" height="706.5"/></svg></div>
+              <div class="glass sb-search-btn" aria-hidden="true">
+                <svg class="ic-float" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
+            </div>
+            <div class="sb-filter-row">
+              <div class="glass sb-filter-pill" aria-hidden="true">
+                <span>全部助手</span>
+                <svg class="ic-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="sb-ghost-list" aria-hidden="true">
+            <div class="sb-ghost-label">进行中</div>
+            <div class="sb-ghost-row is-active">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+                  <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+                  <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">整理 v0.4 主题参数差异</span>
+            </div>
+            <div class="sb-ghost-row">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#E3E7E1"/>
+                  <rect x="8.5" y="13.5" width="9" height="9" rx="2.2" fill="#2D3530"/>
+                  <circle cx="20.4" cy="12" r="4.1" fill="#6D8074"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">SQLite 断点续传单测</span>
+            </div>
+          </div>
+        </div>
+      </article>
+      <article class="sb-cell">
+        <div class="sb-caption">
+          <span class="sb-caption-num">04</span>
+          <span class="sb-caption-name">Source Serif 4 Italic</span>
+          <span class="sb-caption-pt">约 32 pt</span>
+        </div>
+        <div class="sb-frame">
+          <div class="sb-head">
+            <div class="sb-brand-row">
+              <div class="sb-wordmark-wrap"><svg class="sidebar-wordmark-svg" viewBox="34 -751 1582.5 776.2" width="50.78" height="24.91" role="img" aria-label="Clio（Source Serif 4 Italic）"><use href="#wm-ss4" x="34" y="-751" width="1582.5" height="776.2"/></svg></div>
+              <div class="glass sb-search-btn" aria-hidden="true">
+                <svg class="ic-float" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="11" cy="11" r="8"/>
+                  <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+                </svg>
+              </div>
+            </div>
+            <div class="sb-filter-row">
+              <div class="glass sb-filter-pill" aria-hidden="true">
+                <span>全部助手</span>
+                <svg class="ic-chip" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </div>
+            </div>
+          </div>
+          <div class="sb-ghost-list" aria-hidden="true">
+            <div class="sb-ghost-label">进行中</div>
+            <div class="sb-ghost-row is-active">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+                  <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+                  <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">整理 v0.4 主题参数差异</span>
+            </div>
+            <div class="sb-ghost-row">
+              <span class="sb-ghost-av">
+                <svg viewBox="0 0 32 32" fill="none">
+                  <circle cx="16" cy="16" r="16" fill="#E3E7E1"/>
+                  <rect x="8.5" y="13.5" width="9" height="9" rx="2.2" fill="#2D3530"/>
+                  <circle cx="20.4" cy="12" r="4.1" fill="#6D8074"/>
+                </svg>
+              </span>
+              <span class="sb-ghost-title">SQLite 断点续传单测</span>
+            </div>
+          </div>
+        </div>
+      </article>
+    </section>
+
+    <footer class="page-foot">
+      <div><strong>字形与许可：</strong>EB Garamond（SIL OFL 1.1 · The EB Garamond Project Authors）、Libre Caslon Text（SIL OFL 1.1 · The Libre Caslon Text Project Authors）、Crimson Pro（SIL OFL 1.1 · The Crimson Pro Project Authors）、Source Serif 4（SIL OFL 1.1 · Adobe）。</div>
+      <div><strong>说明：</strong>字形仅导出为本页内联 SVG 路径，字体文件未进入仓库。</div>
+    </footer>
+
+  </main>
+</body>
+</html>

@@ -73,6 +73,14 @@
     --r-bubble: 20px;
     --r-pill: 9999px;
 
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
+
     /* 电脑侧栏与正文布局变量（DESIGN 0 / 4.1 / 4.5，待校准） */
     --sidebar-width: 292px;
     --sidebar-row-h: 50px;
@@ -80,11 +88,7 @@
     --sidebar-row-pad-x: 10px;
     --sidebar-row-avatar: 24px;
     --sidebar-group-gap: 24px;
-    --sidebar-action-size: 36px;
-    --sidebar-filter-h: 32px;
-    --sidebar-footer-avatar: 40px;
-    --sidebar-pill-h: 40px;
-    --sidebar-footer-clearance: 100px;
+    --sidebar-footer-clearance: 108px;
     --sidebar-toggle-ms: 260ms;
     --sidebar-search-ms: 240ms;
     --prose-col-width: 680px;
@@ -183,8 +187,8 @@
   }
 
   .icon-btn {
-    width: 32px;
-    height: 32px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border: none;
     border-radius: var(--r-pill);
     background: transparent;
@@ -195,6 +199,12 @@
     cursor: pointer;
     flex: none;
     transition: background-color 140ms ease, color 140ms ease;
+  }
+
+  .icon-btn svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
   }
 
   .icon-btn:hover {
@@ -217,7 +227,7 @@
 
   .sidebar-brand-row {
     position: relative;
-    height: var(--sidebar-action-size);
+    height: var(--size-control-float);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -244,13 +254,13 @@
     pointer-events: none;
   }
 
-  /* 圆形玻璃搜索按钮 ↔ 全圆角玻璃搜索胶囊（展开时向左铺满至字标位，右侧仍留收起按钮） */
+  /* 圆形玻璃搜索按钮（46px） ↔ 全圆角玻璃搜索胶囊（展开后 36px 垂直居中，右侧仍留 46px 收起按钮） */
   .search-morph {
     position: absolute;
-    right: calc(var(--sidebar-action-size) + var(--space-sm));
+    right: calc(var(--size-control-float) + var(--space-sm));
     top: 0;
-    width: var(--sidebar-action-size);
-    height: var(--sidebar-action-size);
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     display: flex;
     align-items: center;
@@ -263,6 +273,8 @@
       0 0 0 0.5px rgba(208, 201, 188, 0.52);
     transition:
       width var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1),
+      height var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1),
+      top var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1),
       box-shadow 160ms ease,
       transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
   }
@@ -272,7 +284,9 @@
   }
 
   .sidebar-brand-row.is-searching .search-morph {
-    width: calc(100% - var(--sidebar-action-size) - var(--space-sm));
+    width: calc(100% - var(--size-control-float) - var(--space-sm));
+    height: var(--size-control-inline);
+    top: calc((var(--size-control-float) - var(--size-control-inline)) / 2);
     padding-right: 4px;
   }
 
@@ -285,8 +299,8 @@
   }
 
   .search-trigger {
-    width: var(--sidebar-action-size);
-    height: var(--sidebar-action-size);
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border: none;
     border-radius: var(--r-pill);
     background: transparent;
@@ -296,7 +310,19 @@
     justify-content: center;
     cursor: pointer;
     flex: none;
-    transition: color 140ms ease, width var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1);
+    transition:
+      color 140ms ease,
+      width var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1),
+      height var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .search-trigger svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
+    transition:
+      width var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1),
+      height var(--sidebar-search-ms) cubic-bezier(0.22, 1, 0.36, 1);
   }
 
   .search-trigger:hover {
@@ -309,10 +335,16 @@
   }
 
   .sidebar-brand-row.is-searching .search-trigger {
-    width: 34px;
-    padding-left: 4px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
+    padding-left: 2px;
     color: var(--text-muted);
     cursor: default;
+  }
+
+  .sidebar-brand-row.is-searching .search-trigger svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
   }
 
   .search-input {
@@ -344,7 +376,7 @@
 
   .search-close {
     width: 0;
-    height: 26px;
+    height: var(--size-control-chip);
     border: none;
     border-radius: var(--r-pill);
     background: transparent;
@@ -360,8 +392,14 @@
     transition: opacity 160ms ease, background-color 140ms ease, color 140ms ease;
   }
 
+  .search-close svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+  }
+
   .sidebar-brand-row.is-searching .search-close {
-    width: 26px;
+    width: var(--size-control-chip);
     opacity: 1;
     pointer-events: auto;
   }
@@ -376,10 +414,10 @@
     outline-offset: 1px;
   }
 
-  /* 侧栏收起圆钮（与搜索圆钮同款玻璃圆钮） */
+  /* 侧栏收起圆钮（浮层独立档 46px，图标 20px） */
   .sidebar-collapse-btn {
-    width: var(--sidebar-action-size);
-    height: var(--sidebar-action-size);
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     color: var(--text-ui);
     display: inline-flex;
@@ -394,6 +432,12 @@
       inset 0 -0.5px 0 rgba(28, 26, 23, 0.05),
       0 0 0 0.5px rgba(208, 201, 188, 0.52);
     transition: color 140ms ease, transform 140ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .sidebar-collapse-btn svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
   }
 
   .sidebar-collapse-btn:hover {
@@ -418,8 +462,8 @@
   }
 
   .filter-pill {
-    height: var(--sidebar-filter-h);
-    padding: 0 11px 0 13px;
+    height: var(--size-control-inline);
+    padding: 0 12px 0 14px;
     border-radius: var(--r-pill);
     color: var(--text-secondary);
     font-family: var(--font-sans);
@@ -464,12 +508,18 @@
   }
 
   .filter-pill-avatar {
-    width: 18px;
-    height: 18px;
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
     border-radius: var(--r-pill);
     overflow: hidden;
     display: none;
     flex: none;
+  }
+
+  .filter-pill-avatar svg {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 
   .filter-pill.is-filtered .filter-pill-avatar {
@@ -482,6 +532,12 @@
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
   }
 
+  .filter-chevron svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+  }
+
   .filter-pill[aria-expanded="true"] .filter-chevron {
     transform: rotate(180deg);
   }
@@ -489,7 +545,7 @@
   /* 助手筛选浮层（外圆角 --r-bubble 20px，内边距 6px，内项 --r-inner 14px 同心，无分割线） */
   .filter-popover {
     position: absolute;
-    top: 38px;
+    top: calc(var(--size-control-inline) + 6px);
     left: 0;
     width: 204px;
     padding: 6px;
@@ -510,7 +566,7 @@
   }
 
   .filter-option {
-    height: 36px;
+    height: var(--size-control-inline);
     padding: 0 10px;
     border: none;
     border-radius: var(--r-inner);
@@ -542,8 +598,8 @@
   }
 
   .filter-opt-avatar {
-    width: 20px;
-    height: 20px;
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
     border-radius: var(--r-pill);
     overflow: hidden;
     display: inline-flex;
@@ -551,6 +607,17 @@
     justify-content: center;
     color: var(--text-secondary);
     flex: none;
+  }
+
+  .filter-opt-avatar svg {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .filter-opt-avatar .opt-all-ic {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
   }
 
   .filter-opt-name {
@@ -568,6 +635,12 @@
     color: var(--text-prose);
     display: none;
     flex: none;
+  }
+
+  .filter-check svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .filter-option.is-active .filter-check {
@@ -661,12 +734,18 @@
   }
 
   .group-chevron {
-    width: 14px;
-    height: 14px;
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
     display: inline-flex;
     align-items: center;
     justify-content: center;
     transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .group-chevron svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .conv-group.is-collapsed .group-chevron {
@@ -748,13 +827,19 @@
   }
 
   .remote-icon {
-    width: 14px;
-    height: 14px;
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
     color: var(--text-muted);
     flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+
+  .remote-icon svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .row-right {
@@ -783,8 +868,8 @@
   }
 
   .row-status {
-    width: 14px;
-    height: 14px;
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
     flex: none;
     display: inline-flex;
     align-items: center;
@@ -792,15 +877,15 @@
   }
 
   .mini-orb {
-    width: 14px;
-    height: 14px;
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
     display: block;
     color: var(--accent-mark);
   }
 
   .mini-pause {
-    width: 14px;
-    height: 14px;
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
     display: block;
     color: var(--accent-text);
   }
@@ -817,7 +902,7 @@
     display: block;
   }
 
-  /* 侧栏底部悬浮区：无分割线，上方渐隐到纸面色（在控件顶缘前即实色不透字）；左下角只留 40pt 圆形头像（点进设置），右下角深色实心「新对话」胶囊 */
+  /* 侧栏底部悬浮区：无分割线，上方渐隐到纸面色（在控件顶缘前即实色不透字）；左下角只留 46pt 圆形头像（点进设置），右下角 46pt 深色实心「新对话」胶囊 */
   .sidebar-float-footer {
     position: absolute;
     left: 0;
@@ -827,8 +912,8 @@
     background: linear-gradient(
       to bottom,
       var(--bg-canvas-clear) 0%,
-      var(--bg-canvas-soft) 24%,
-      var(--bg-canvas) 38%,
+      var(--bg-canvas-soft) 22%,
+      var(--bg-canvas) 35%,
       var(--bg-canvas) 100%
     );
     display: flex;
@@ -840,8 +925,8 @@
   }
 
   .footer-avatar-link {
-    width: var(--sidebar-footer-avatar);
-    height: var(--sidebar-footer-avatar);
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     overflow: hidden;
     display: inline-flex;
@@ -854,6 +939,12 @@
       0 4px 12px rgba(28, 26, 23, 0.08),
       0 1px 3px rgba(28, 26, 23, 0.04);
     transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 140ms ease;
+  }
+
+  .footer-avatar-link svg {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 
   .footer-avatar-link:hover {
@@ -872,8 +963,8 @@
   }
 
   .new-chat-pill {
-    height: var(--sidebar-pill-h);
-    padding: 0 var(--space-lg) 0 13px;
+    height: var(--size-control-float);
+    padding: 0 20px 0 15px;
     border: none;
     border-radius: var(--r-pill);
     background: var(--action-primary-bg);
@@ -892,6 +983,12 @@
       0 8px 20px rgba(28, 26, 23, 0.16),
       0 2px 5px rgba(28, 26, 23, 0.08);
     transition: transform 140ms cubic-bezier(0.22, 1, 0.36, 1), opacity 140ms ease;
+  }
+
+  .new-chat-pill svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
   }
 
   .new-chat-pill:active {
@@ -936,7 +1033,7 @@
     top: 0;
     left: 0;
     right: 0;
-    height: 46px;
+    height: var(--size-control-float);
     padding: 0 16px;
     display: flex;
     align-items: center;
@@ -1006,6 +1103,12 @@
     color: var(--text-muted);
     white-space: nowrap;
     flex: none;
+  }
+
+  .card-node-badge svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .card-node-badge[hidden] {
@@ -1106,6 +1209,13 @@
     align-items: center;
   }
 
+  .trace-icon svg,
+  .trace-chevron {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+  }
+
   .prose {
     font-family: var(--font-serif);
     font-size: 15.5px;
@@ -1185,7 +1295,7 @@
   }
 
   .code-head {
-    height: 28px;
+    height: var(--size-control-chip);
     padding: 0 12px;
     background: var(--surface-sunk-deep);
     border-bottom: 0.5px solid var(--border-hairline);
@@ -1242,8 +1352,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
-    padding: 0 10px;
+    height: var(--size-control-chip);
+    padding: 0 11px;
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     font-size: 12px;
@@ -1267,6 +1377,12 @@
     padding-left: 2px;
     margin-bottom: 24px;
     color: var(--text-muted);
+  }
+
+  .actions svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   .working-row {
@@ -1321,7 +1437,7 @@
   .composer-pill {
     width: 100%;
     max-width: var(--composer-width);
-    height: 52px;
+    height: calc(var(--size-control-inline) + 16px);
     border-radius: var(--r-pill);
     padding: 0 8px;
     display: flex;
@@ -1331,8 +1447,8 @@
   }
 
   .composer-plus {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -1340,6 +1456,12 @@
     align-items: center;
     justify-content: center;
     flex: none;
+  }
+
+  .composer-plus svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
   }
 
   .composer-placeholder {
@@ -1353,8 +1475,8 @@
   }
 
   .composer-stop {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-primary-bg);
     box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
@@ -1541,14 +1663,14 @@
 
             <div class="glass search-morph" id="searchMorph">
               <button type="button" class="search-trigger" id="searchTrigger" aria-label="搜索会话" aria-expanded="false" aria-controls="searchInput">
-                <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <circle cx="11" cy="11" r="8"/>
                   <line x1="21" y1="21" x2="16.65" y2="16.65"/>
                 </svg>
               </button>
               <input class="search-input" id="searchInput" type="text" placeholder="搜索会话" autocomplete="off" tabindex="-1">
               <button type="button" class="search-close" id="searchClose" aria-label="收起搜索" tabindex="-1">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                   <line x1="18" y1="6" x2="6" y2="18"/>
                   <line x1="6" y1="6" x2="18" y2="18"/>
                 </svg>
@@ -1556,7 +1678,7 @@
             </div>
 
             <button type="button" class="glass sidebar-collapse-btn" id="collapseBtn" title="收起侧栏" aria-label="收起侧栏">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="3" width="18" height="18" rx="2"/>
                 <line x1="9" y1="3" x2="9" y2="21"/>
               </svg>
@@ -1566,11 +1688,11 @@
           <div class="filter-row">
             <button type="button" class="glass filter-pill" id="filterPill" aria-haspopup="listbox" aria-expanded="false">
               <span class="filter-pill-avatar" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 32 32"><use id="filterPillUse" href="#av-zhibai" width="32" height="32"/></svg>
+                <svg viewBox="0 0 32 32"><use id="filterPillUse" href="#av-zhibai" width="32" height="32"/></svg>
               </span>
               <span id="filterPillText">全部助手</span>
               <span class="filter-chevron" aria-hidden="true">
-                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="6 9 12 15 18 9"/>
                 </svg>
               </span>
@@ -1579,7 +1701,7 @@
             <div class="filter-popover" id="filterPopover" role="listbox" aria-label="按助手筛选">
               <button type="button" class="filter-option is-active" data-assistant="all" role="option" aria-selected="true">
                 <span class="filter-opt-avatar" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                  <svg class="opt-all-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                     <circle cx="9" cy="9" r="3"/>
                     <circle cx="17" cy="9" r="2.5"/>
                     <path d="M3 19a6 6 0 0 1 12 0"/>
@@ -1589,56 +1711,56 @@
                 <span class="filter-opt-name">全部助手</span>
                 <span class="filter-count">16</span>
                 <span class="filter-check" aria-hidden="true">
-                  <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
                 </span>
               </button>
               <button type="button" class="filter-option" data-assistant="zhibai" data-label="知白" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-zhibai" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">知白</span>
                 <span class="filter-count">3</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="yanqing" data-label="砚青" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-yanqing" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">砚青</span>
                 <span class="filter-count">2</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="suwen" data-label="素问" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-suwen" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">素问</span>
                 <span class="filter-count">2</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="xingzhi" data-label="行之" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-xingzhi" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">行之</span>
                 <span class="filter-count">2</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="chengming" data-label="澄明" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-chengming" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">澄明</span>
                 <span class="filter-count">2</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="weilan" data-label="微澜" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-weilan" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">微澜</span>
                 <span class="filter-count">1</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="songsheng" data-label="松声" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-songsheng" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">松声</span>
                 <span class="filter-count">2</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
               <button type="button" class="filter-option" data-assistant="jianshan" data-label="见山" role="option" aria-selected="false">
-                <span class="filter-opt-avatar" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
+                <span class="filter-opt-avatar" aria-hidden="true"><svg viewBox="0 0 32 32"><use href="#av-jianshan" width="32" height="32"/></svg></span>
                 <span class="filter-opt-name">见山</span>
                 <span class="filter-count">2</span>
-                <span class="filter-check" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
+                <span class="filter-check" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg></span>
               </button>
             </div>
           </div>
@@ -1652,7 +1774,7 @@
             <button type="button" class="group-toggle" id="activeGroupToggle" aria-expanded="true">
               <span class="group-label">进行中</span>
               <span class="group-chevron" aria-hidden="true">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="18 15 12 9 6 15"/>
                 </svg>
               </span>
@@ -1676,7 +1798,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">整理 v0.4 主题参数差异</span>
                   <span class="remote-icon" title="远端节点：家里电脑" aria-label="远端电脑节点">
-                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
+                    <svg viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
                   </span>
                 </span>
                 <span class="row-right">
@@ -1691,7 +1813,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">SQLite 断点续传单测</span>
                   <span class="remote-icon" title="远端节点：家里电脑" aria-label="远端电脑节点">
-                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
+                    <svg viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
                   </span>
                 </span>
                 <span class="row-right">
@@ -1719,7 +1841,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">排查夜间归档同步记录</span>
                   <span class="remote-icon" title="远端节点：香港节点" aria-label="远端云节点">
-                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
+                    <svg viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
                   </span>
                 </span>
                 <span class="row-right"><span class="row-time">08:42</span></span>
@@ -1772,7 +1894,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">多卡分栏拖出窗口动线</span>
                   <span class="remote-icon" title="远端节点：家里电脑" aria-label="远端电脑节点">
-                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
+                    <svg viewBox="0 0 24 24"><use href="#ic-monitor" width="24" height="24"/></svg>
                   </span>
                 </span>
                 <span class="row-right"><span class="row-time">周三</span></span>
@@ -1796,7 +1918,7 @@
                 <span class="row-title-wrap">
                   <span class="row-title">香港节点常驻内存巡检</span>
                   <span class="remote-icon" title="远端节点：香港节点" aria-label="远端云节点">
-                    <svg width="14" height="14" viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
+                    <svg viewBox="0 0 24 24"><use href="#ic-cloud" width="24" height="24"/></svg>
                   </span>
                 </span>
                 <span class="row-right"><span class="row-time">上周</span></span>
@@ -1850,14 +1972,14 @@
           </div>
         </div>
 
-        <!-- 侧栏底部悬浮区：左下角只留 40pt 圆形头像（点进设置），右下角深色实心胶囊「新对话」 -->
+        <!-- 侧栏底部悬浮区：左下角只留 46pt 圆形头像（点进设置），右下角 46pt 深色实心胶囊「新对话」 -->
         <footer class="sidebar-float-footer">
           <a href="settings.html" class="footer-avatar-link" title="设置" aria-label="设置">
-            <svg width="40" height="40" viewBox="0 0 28 28" aria-hidden="true"><use href="#av-user" width="28" height="28"/></svg>
+            <svg viewBox="0 0 28 28" aria-hidden="true"><use href="#av-user" width="28" height="28"/></svg>
           </a>
 
           <button type="button" class="new-chat-pill" id="newChatBtn" aria-label="新对话">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <line x1="12" y1="5" x2="12" y2="19"/>
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>
@@ -1874,7 +1996,7 @@
       <header class="main-topbar">
         <div class="main-topbar-left">
           <button type="button" class="icon-btn expand-btn" id="expandBtn" title="展开侧栏" aria-label="展开侧栏">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <rect x="3" y="3" width="18" height="18" rx="2"/>
               <line x1="9" y1="3" x2="9" y2="21"/>
             </svg>
@@ -1888,14 +2010,14 @@
             <span class="card-title-sep" aria-hidden="true">/</span>
             <span class="card-conv-title" id="topConvTitle">整理 v0.4 主题参数差异</span>
             <span class="card-node-badge" id="topNodeBadge">
-              <svg width="14" height="14" viewBox="0 0 24 24" aria-hidden="true"><use id="topNodeUse" href="#ic-monitor" width="24" height="24"/></svg>
+              <svg viewBox="0 0 24 24" aria-hidden="true"><use id="topNodeUse" href="#ic-monitor" width="24" height="24"/></svg>
               <span id="topNodeText">家里电脑</span>
             </span>
           </div>
         </div>
 
         <button type="button" class="icon-btn" aria-label="会话选项">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <circle cx="12" cy="12" r="1"/>
             <circle cx="19" cy="12" r="1"/>
             <circle cx="5" cy="12" r="1"/>
@@ -1921,7 +2043,7 @@
 
           <div class="trace-row">
             <span class="trace-icon" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
                 <path d="M12 10v4"/>
                 <path d="M10 12h4"/>
@@ -1929,7 +2051,7 @@
               </svg>
             </span>
             <span>读了 3 个文件、比对 2 处变更</span>
-            <svg class="trace-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <svg class="trace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
               <polyline points="9 18 15 12 9 6"/>
             </svg>
           </div>
@@ -1986,20 +2108,20 @@
           </div>
 
           <div class="actions" aria-label="回答操作">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
               <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
               <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
             </svg>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
               <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
               <path d="M21 3v5h-5"/>
             </svg>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
               <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
               <polyline points="16 6 12 2 8 6"/>
               <line x1="12" y1="2" x2="12" y2="15"/>
             </svg>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <circle cx="12" cy="12" r="1"/>
               <circle cx="19" cy="12" r="1"/>
               <circle cx="5" cy="12" r="1"/>
@@ -2036,7 +2158,7 @@
       <div class="composer-dock">
         <footer class="glass composer-pill" aria-label="输入栏">
           <div class="composer-plus" aria-label="添加">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
               <line x1="12" y1="5" x2="12" y2="19"/>
               <line x1="5" y1="12" x2="19" y2="12"/>
             </svg>

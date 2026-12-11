@@ -46,6 +46,14 @@
     --r-inner: 14px;
     --r-bubble: 20px;
     --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
   }
 
   * {
@@ -231,7 +239,7 @@
   }
 
   .bg-code-head {
-    height: 26px;
+    height: var(--size-control-chip);
     padding: 0 12px;
     background: var(--surface-sunk-deep);
     border-bottom: 0.5px solid var(--border-hairline);
@@ -272,8 +280,8 @@
     display: inline-flex;
     align-items: center;
     gap: 5px;
-    height: 24px;
-    padding: 0 10px;
+    height: var(--size-control-chip);
+    padding: 0 11px;
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     font-size: 12px;
@@ -396,7 +404,7 @@
     left: 16px;
     right: 16px;
     bottom: 43px;
-    height: 52px;
+    height: calc(var(--size-control-inline) + 16px);
     border-radius: var(--r-pill);
     padding: 0 8px;
     display: flex;
@@ -467,8 +475,8 @@
   }
 
   .btn-expand {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -478,10 +486,10 @@
     flex: none;
   }
 
-  /* 内部圆形按钮 */
+  /* 内部圆形按钮（容器内嵌档 36px，图标 18px） */
   .btn-plus {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-sunk);
     color: var(--text-secondary);
@@ -492,8 +500,8 @@
   }
 
   .btn-send-disabled {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-disabled-bg);
     color: var(--action-disabled-fg);
@@ -504,8 +512,8 @@
   }
 
   .btn-send-primary {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-primary-bg);
     color: var(--action-primary-fg);
@@ -514,6 +522,15 @@
     justify-content: center;
     flex: none;
     box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
+  }
+
+  .btn-expand svg,
+  .btn-plus svg,
+  .btn-send-disabled svg,
+  .btn-send-primary svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
   }
 
   .stop-square {
@@ -708,14 +725,14 @@
 
             <div class="glass-composer composer-pill">
               <div class="btn-plus" aria-label="添加">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"/>
                   <line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
               </div>
               <span class="pill-placeholder">给知白发消息…</span>
               <div class="btn-send-disabled" aria-label="发送（不可用）">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5"/>
                   <polyline points="6 11 12 5 18 11"/>
                 </svg>
@@ -754,14 +771,14 @@
 
             <div class="glass-composer composer-pill">
               <div class="btn-plus" aria-label="添加">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"/>
                   <line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>
               </div>
               <span class="pill-text-lg">核对深色字阶对比度<span class="caret"></span></span>
               <div class="btn-send-primary" aria-label="发送">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                   <line x1="12" y1="19" x2="12" y2="5"/>
                   <polyline points="6 11 12 5 18 11"/>
                 </svg>
@@ -805,13 +822,13 @@
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
                 </div>
                 <div class="btn-send-primary" aria-label="发送">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                     <line x1="12" y1="19" x2="12" y2="5"/>
                     <polyline points="6 11 12 5 18 11"/>
                   </svg>
@@ -859,7 +876,7 @@
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
@@ -867,7 +884,7 @@
                 <div class="card-controls-right">
                   <!-- 超过 5 行时出现：紧挨发送键左侧 -->
                   <div class="btn-expand" aria-label="全屏展开编辑">
-                    <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="15 3 21 3 21 9"/>
                       <polyline points="9 21 3 21 3 15"/>
                       <line x1="21" y1="3" x2="14" y2="10"/>
@@ -875,7 +892,7 @@
                     </svg>
                   </div>
                   <div class="btn-send-primary" aria-label="发送">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                       <line x1="12" y1="19" x2="12" y2="5"/>
                       <polyline points="6 11 12 5 18 11"/>
                     </svg>
@@ -931,14 +948,14 @@
               </div>
               <div class="card-controls">
                 <div class="btn-plus" aria-label="添加">
-                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                     <line x1="12" y1="5" x2="12" y2="19"/>
                     <line x1="5" y1="12" x2="19" y2="12"/>
                   </svg>
                 </div>
                 <div class="card-controls-right">
                   <div class="btn-expand" aria-label="全屏展开编辑">
-                    <svg width="15.5" height="15.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
                       <polyline points="15 3 21 3 21 9"/>
                       <polyline points="9 21 3 21 3 15"/>
                       <line x1="21" y1="3" x2="14" y2="10"/>
@@ -946,7 +963,7 @@
                     </svg>
                   </div>
                   <div class="btn-send-primary" aria-label="发送">
-                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
                       <line x1="12" y1="19" x2="12" y2="5"/>
                       <polyline points="6 11 12 5 18 11"/>
                     </svg>
@@ -1106,7 +1123,7 @@
             <!-- 干活空态：单行胶囊 + 陶土墨色实心停止键（无审批卡时为全屏唯一实心主钮） -->
             <div class="glass-composer composer-pill">
               <div class="btn-plus" aria-label="添加">
-                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
                   <line x1="12" y1="5" x2="12" y2="19"/>
                   <line x1="5" y1="12" x2="19" y2="12"/>
                 </svg>

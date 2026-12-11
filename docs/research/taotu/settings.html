@@ -41,6 +41,14 @@
     --r-inner: 14px;
     --r-bubble: 20px;
     --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
   }
 
   * {
@@ -185,7 +193,7 @@
     top: 58px;
     left: 16px;
     right: 16px;
-    height: 46px;
+    height: var(--size-control-float);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -193,8 +201,8 @@
   }
 
   .nav-circle {
-    width: 46px;
-    height: 46px;
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     display: flex;
     align-items: center;
@@ -203,6 +211,12 @@
     flex: none;
     cursor: pointer;
     transition: transform 160ms cubic-bezier(0.22, 1, 0.36, 1), background-color 160ms ease;
+  }
+
+  .nav-circle svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
   }
 
   .nav-circle:active {
@@ -226,8 +240,8 @@
   }
 
   .nav-spacer {
-    width: 46px;
-    height: 46px;
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     flex: none;
   }
 
@@ -369,20 +383,26 @@
     content: "";
     position: absolute;
     top: 0;
-    left: 48px;
+    left: calc(16px + var(--size-icon-inline) + 12px);
     right: 16px;
     height: 0.5px;
     background: var(--border-hairline);
   }
 
   .item-icon {
-    width: 20px;
-    height: 20px;
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
     flex: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     color: var(--text-secondary);
+  }
+
+  .item-icon svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
   }
 
   .item-label {
@@ -419,6 +439,12 @@
     display: inline-flex;
     align-items: center;
     flex: none;
+  }
+
+  .item-chevron svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   /* 底部横条（沿用 light.html） */
@@ -477,7 +503,7 @@
       <!-- 悬浮顶栏：左返回圆钮 + 居中标题「设置」+ 右侧留空 -->
       <nav class="top-bar" aria-label="顶栏">
         <button type="button" class="glass nav-circle" aria-label="返回会话">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M19 12H5"/>
             <polyline points="12 19 5 12 12 5"/>
           </svg>
@@ -512,7 +538,7 @@
               <div class="profile-about">平时用 Go 写工具软件，在意中文排版和本地优先的使用体验…</div>
             </div>
             <span class="item-chevron" aria-hidden="true">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                 <polyline points="9 18 15 12 9 6"/>
               </svg>
             </span>
@@ -526,7 +552,7 @@
             <!-- 主题 -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="13.5" cy="6.5" r="0.7" fill="currentColor"/>
                   <circle cx="17.5" cy="10.5" r="0.7" fill="currentColor"/>
                   <circle cx="8.5" cy="7.5" r="0.7" fill="currentColor"/>
@@ -538,7 +564,7 @@
               <span class="item-right">
                 <span class="item-value">陶土</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -548,7 +574,7 @@
             <!-- 颜色模式 -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 8a2.83 2.83 0 0 0 4 4 4 4 0 1 1-4-4"/>
                   <path d="M12 2v2"/>
                   <path d="M12 20v2"/>
@@ -564,7 +590,7 @@
               <span class="item-right">
                 <span class="item-value">跟随系统</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -574,7 +600,7 @@
             <!-- 阅读 -->
             <a href="reading.html" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M12 7v14"/>
                   <path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/>
                 </svg>
@@ -583,7 +609,7 @@
               <span class="item-right">
                 <span class="item-value">15.5 pt · 1.65 倍</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -593,7 +619,7 @@
             <!-- 字体（正文字体与代码字体可单独换，DESIGN 第 10 节第 1 条） -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <polyline points="4 7 4 4 20 4 20 7"/>
                   <line x1="9" y1="20" x2="15" y2="20"/>
                   <line x1="12" y1="4" x2="12" y2="20"/>
@@ -603,7 +629,7 @@
               <span class="item-right">
                 <span class="item-value">思源宋体</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -613,7 +639,7 @@
             <!-- 动效 -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M17.7 7.7a2.5 2.5 0 1 1 1.8 4.3H2"/>
                   <path d="M9.6 4.6A2 2 0 1 1 11 8H2"/>
                   <path d="M12.6 19.4A2 2 0 1 0 14 16H2"/>
@@ -623,7 +649,7 @@
               <span class="item-right">
                 <span class="item-value">安静</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -639,7 +665,7 @@
             <!-- 打开 App 时 -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="9"/>
                   <polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76"/>
                 </svg>
@@ -648,7 +674,7 @@
               <span class="item-right">
                 <span class="item-value">看情况</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -658,7 +684,7 @@
             <!-- 模型服务 -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <polygon points="12 2 2 7 12 12 22 7 12 2"/>
                   <polyline points="2 12 12 17 22 12"/>
                   <polyline points="2 17 12 22 22 17"/>
@@ -668,7 +694,7 @@
               <span class="item-right">
                 <span class="item-value">已接入 2 个</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -678,7 +704,7 @@
             <!-- 节点与设备 -->
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <path d="M18 8V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v7a2 2 0 0 0 2 2h8"/>
                   <path d="M10 19v-3.96 3.15"/>
                   <path d="M7 19h5"/>
@@ -689,7 +715,7 @@
               <span class="item-right">
                 <span class="item-value">本机 · 2 台远端</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>
@@ -703,7 +729,7 @@
           <div class="porcelain-card">
             <button type="button" class="setting-item">
               <span class="item-icon" aria-hidden="true">
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
                   <circle cx="12" cy="12" r="9"/>
                   <line x1="12" y1="16" x2="12" y2="12"/>
                   <line x1="12" y1="8" x2="12.01" y2="8"/>
@@ -713,7 +739,7 @@
               <span class="item-right">
                 <span class="item-value">Clio v0.4</span>
                 <span class="item-chevron" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                   </svg>
                 </span>

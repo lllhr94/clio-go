@@ -58,6 +58,14 @@
     --r-inner: 14px;
     --r-bubble: 20px;
     --r-pill: 9999px;
+
+    /* 控件尺寸三档与图标大小（DESIGN 0.1） */
+    --size-control-float: 46px;
+    --size-control-inline: 36px;
+    --size-control-chip: 28px;
+    --size-icon-float: 20px;
+    --size-icon-inline: 18px;
+    --size-icon-chip: 14px;
   }
 
   * {
@@ -199,13 +207,13 @@
       inset 0 -0.5px 0 rgba(0, 0, 0, 0.28);
   }
 
-  /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（高 46px） */
+  /* 悬浮玻璃顶栏：左菜单圆钮 + 中助手玻璃胶囊 + 右设置圆钮（浮层独立档 46px） */
   .top-bar {
     position: absolute;
     top: 58px;
     left: 16px;
     right: 16px;
-    height: 46px;
+    height: var(--size-control-float);
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -213,8 +221,8 @@
   }
 
   .nav-circle {
-    width: 46px;
-    height: 46px;
+    width: var(--size-control-float);
+    height: var(--size-control-float);
     border-radius: var(--r-pill);
     display: flex;
     align-items: center;
@@ -223,8 +231,14 @@
     flex: none;
   }
 
+  .nav-circle svg {
+    width: var(--size-icon-float);
+    height: var(--size-icon-float);
+    display: block;
+  }
+
   .assistant-capsule {
-    height: 46px;
+    height: var(--size-control-float);
     padding: 0 16px 0 3px;
     border-radius: var(--r-pill);
     display: inline-flex;
@@ -233,12 +247,18 @@
   }
 
   .capsule-avatar {
-    width: 40px;
-    height: 40px;
+    width: calc(var(--size-control-float) - 6px);
+    height: calc(var(--size-control-float) - 6px);
     border-radius: var(--r-pill);
     overflow: hidden;
     flex: none;
     display: inline-flex;
+  }
+
+  .capsule-avatar svg {
+    width: 100%;
+    height: 100%;
+    display: block;
   }
 
   .assistant-name {
@@ -355,6 +375,13 @@
     align-items: center;
   }
 
+  .trace-icon svg,
+  .trace-chevron {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+  }
+
   .trace-chevron {
     color: var(--text-muted);
     margin-left: -2px;
@@ -448,7 +475,7 @@
   }
 
   .code-head {
-    height: 26px;
+    height: var(--size-control-chip);
     padding: 0 12px;
     background: var(--surface-code-head);
     border-bottom: 0.5px solid var(--border-hairline);
@@ -507,8 +534,8 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    height: 24px;
-    padding: 0 10px;
+    height: var(--size-control-chip);
+    padding: 0 11px;
     border-radius: var(--r-pill);
     background: var(--surface-chip);
     border: 0.5px solid var(--border-hairline);
@@ -534,6 +561,12 @@
     padding-left: 2px;
     margin-bottom: 16px;
     color: var(--text-muted);
+  }
+
+  .actions svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
   }
 
   /* 粒子球「等你批准」状态行（暂停双竖条 + 状态文，紧接下方审批卡） */
@@ -611,6 +644,12 @@
     flex: none;
   }
 
+  .approval-icon svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
+  }
+
   .approval-title {
     font-size: 16px;
     font-weight: 500;
@@ -637,7 +676,7 @@
     font-weight: 400;
     line-height: 1.45;
     color: var(--text-secondary);
-    padding-left: 23px;
+    padding-left: calc(var(--size-icon-inline) + 8px);
     text-align: left;
   }
 
@@ -661,6 +700,12 @@
     white-space: nowrap;
   }
 
+  .approval-scope svg {
+    width: var(--size-icon-chip);
+    height: var(--size-icon-chip);
+    display: block;
+  }
+
   .approval-btns {
     display: flex;
     align-items: center;
@@ -668,7 +713,7 @@
   }
 
   .btn {
-    height: 34px;
+    height: var(--size-control-inline);
     padding: 0 16px;
     border-radius: var(--r-pill);
     font-family: var(--font-sans);
@@ -703,7 +748,7 @@
     left: 16px;
     right: 16px;
     bottom: 43px;
-    height: 52px;
+    height: calc(var(--size-control-inline) + 16px);
     border-radius: var(--r-pill);
     padding: 0 8px;
     display: flex;
@@ -713,8 +758,8 @@
   }
 
   .composer-plus {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--surface-btn-sec);
     color: var(--text-secondary);
@@ -723,6 +768,12 @@
     justify-content: center;
     flex: none;
     box-shadow: inset 0 1px 0 rgba(255, 248, 236, 0.05);
+  }
+
+  .composer-plus svg {
+    width: var(--size-icon-inline);
+    height: var(--size-icon-inline);
+    display: block;
   }
 
   .composer-placeholder {
@@ -737,8 +788,8 @@
 
   /* 柔和暗环停止钮（同屏有审批卡时让出唯一实心主钮给「批准」） */
   .composer-stop {
-    width: 36px;
-    height: 36px;
+    width: var(--size-control-inline);
+    height: var(--size-control-inline);
     border-radius: var(--r-pill);
     background: var(--action-stop-bg);
     border: 0.75px solid var(--action-stop-border);
@@ -804,7 +855,7 @@
       <!-- 悬浮玻璃顶栏：左菜单圆钮、中助手玻璃胶囊、右设置圆钮 -->
       <nav class="top-bar" aria-label="顶栏">
         <div class="glass nav-circle" aria-label="菜单">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <line x1="4" y1="7" x2="20" y2="7"/>
             <line x1="4" y1="12" x2="20" y2="12"/>
             <line x1="4" y1="17" x2="14" y2="17"/>
@@ -814,7 +865,7 @@
         <div class="glass assistant-capsule" aria-label="当前助手：知白">
           <span class="capsule-avatar" aria-hidden="true">
             <!-- 深色助手几何占位头像 -->
-            <svg width="40" height="40" viewBox="0 0 32 32" fill="none">
+            <svg viewBox="0 0 32 32" fill="none">
               <circle cx="16" cy="16" r="16" fill="#3B342D"/>
               <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#EFEAE0"/>
               <circle cx="20.4" cy="16" r="4.1" fill="#F08752"/>
@@ -825,7 +876,7 @@
         </div>
 
         <div class="glass nav-circle" aria-label="设置">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="3"/>
             <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"/>
           </svg>
@@ -863,7 +914,7 @@
         <!-- 过程摘要 -->
         <div class="trace-row">
           <span class="trace-icon" aria-hidden="true">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
               <path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/>
               <path d="M12 10v4"/>
               <path d="M10 12h4"/>
@@ -871,7 +922,7 @@
             </svg>
           </span>
           <span>读了 3 个文件、比对 2 处变更</span>
-          <svg class="trace-chevron" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg class="trace-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <polyline points="9 18 15 12 9 6"/>
           </svg>
         </div>
@@ -933,20 +984,20 @@
 
         <!-- 操作图标行 -->
         <div class="actions" aria-label="回答操作">
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
             <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
           </svg>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/>
             <path d="M21 3v5h-5"/>
           </svg>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round">
             <path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/>
             <polyline points="16 6 12 2 8 6"/>
             <line x1="12" y1="2" x2="12" y2="15"/>
           </svg>
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
             <circle cx="12" cy="12" r="1"/>
             <circle cx="19" cy="12" r="1"/>
             <circle cx="5" cy="12" r="1"/>
@@ -1010,7 +1061,7 @@
             <div class="approval-head">
               <div class="approval-title-wrap">
                 <span class="approval-icon" aria-hidden="true">
-                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                     <path d="m18 5-2.414-2.414A2 2 0 0 0 14.172 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2"/>
                     <path d="M21.378 12.626a1 1 0 0 0-3.004-3.004l-4.01 4.012a2 2 0 0 0-.506.854l-.837 2.87a.5.5 0 0 0 .62.62l2.87-.837a2 2 0 0 0 .854-.506z"/>
                   </svg>
@@ -1023,7 +1074,7 @@
           </div>
           <div class="approval-foot">
             <span class="approval-scope">
-              <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
                 <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
               </svg>
@@ -1040,7 +1091,7 @@
       <!-- 底部单行磨砂玻璃输入胶囊（无麦克风，无底条渐隐） -->
       <footer class="glass composer-pill" aria-label="输入栏">
         <div class="composer-plus" aria-label="添加">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
             <line x1="12" y1="5" x2="12" y2="19"/>
             <line x1="5" y1="12" x2="19" y2="12"/>
           </svg>
