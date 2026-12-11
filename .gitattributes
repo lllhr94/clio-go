@@ -1,2 +1,5 @@
 # Go source must use LF so gofmt passes on Windows checkouts with core.autocrlf.
 *.go text eol=lf
+
+# Test fixtures are compared byte for byte; keep them LF on Windows too.
+testdata/** text eol=lf
