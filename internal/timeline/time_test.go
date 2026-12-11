@@ -82,19 +82,16 @@ func TestLocationFallback(t *testing.T) {
 	}
 }
 
-func TestName(t *testing.T) {
-	at := parseTime(t, "2026-12-11T10:50:00Z")
-	for _, tc := range []struct {
-		loc  *time.Location
-		want string
-	}{
-		{Location("Asia/Shanghai"), "Asia/Shanghai"},
-		{time.UTC, "UTC"},
-		{time.FixedZone("Local", 8*3600), "UTC+08:00"},
-		{time.FixedZone("Local", -(9*3600 + 30*60)), "UTC-09:30"},
+func TestOffsetName(t *testing.T) {
+	for offset, want := range map[int]string{
+		0:                 "UTC+00:00",
+		8 * 3600:          "UTC+08:00",
+		-10 * 3600:        "UTC-10:00",
+		5*3600 + 30*60:    "UTC+05:30",
+		-(9*3600 + 30*60): "UTC-09:30",
 	} {
-		if got := Name(tc.loc, at); got != tc.want {
-			t.Fatalf("Name(%s) = %q; want %q", tc.loc, got, tc.want)
+		if got := OffsetName(offset); got != want {
+			t.Fatalf("OffsetName(%d) = %q; want %q", offset, got, want)
 		}
 	}
 }

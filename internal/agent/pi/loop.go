@@ -55,7 +55,12 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 		definitions = append(definitions, upstream.AgentTool{Name: spec.Name, Description: spec.Description, Parameters: &schema})
 	}
 	var checkpointErr error
-	system := fmt.Sprintf("每条用户消息标注发送时的本地时间，当前用户时区为 %s，以最新一条的时间作为现在，回答涉及时间或经过多久时按时间和间隔标注计算，时间未知时如实说明。", timeline.Name(loc, time.Now()))
+	// Send only the UTC offset of the current turn, never the IANA zone name.
+	_, offset := time.Now().In(loc).Zone()
+	if input.UTCOffsetSeconds != nil {
+		offset = *input.UTCOffsetSeconds
+	}
+	system := fmt.Sprintf("每条用户消息标注发送时的本地时间，当前用户时区为 %s，以最新一条的时间作为现在，回答涉及时间或经过多久时按时间和间隔标注计算，时间未知时如实说明。", timeline.OffsetName(offset))
 	a := upstream.NewAgent(upstream.AgentOptions{
 		InitialState: &upstream.AgentState{SystemPrompt: system, Model: model, Messages: messages, Tools: definitions}, StreamFn: stream,
 		// Pi receives declarations only. Its temporary blocked results are

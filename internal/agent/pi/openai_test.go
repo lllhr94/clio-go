@@ -87,7 +87,7 @@ func TestOpenAIStreamHistory(t *testing.T) {
 			Role    string
 			Content any
 		}{
-			{"system", "每条用户消息标注发送时的本地时间，当前用户时区为 UTC，以最新一条的时间作为现在，回答涉及时间或经过多久时按时间和间隔标注计算，时间未知时如实说明。"},
+			{"system", "每条用户消息标注发送时的本地时间，当前用户时区为 UTC+00:00，以最新一条的时间作为现在，回答涉及时间或经过多久时按时间和间隔标注计算，时间未知时如实说明。"},
 			{"user", "[时间未知] 一"}, {"assistant", "二"},
 			{"user", "[时间未知] 没回完的问题"}, {"assistant", "[Incomplete assistant reply]\n半截"},
 			{"user", "[时间未知] 未收到回复的问题\n\n[时间未知] 三"},

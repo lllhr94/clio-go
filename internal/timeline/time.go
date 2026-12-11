@@ -21,13 +21,9 @@ func Location(name string) *time.Location {
 	return time.UTC
 }
 
-// Name labels loc for the model. The node's fallback zone is called "Local",
-// which tells the model nothing, so it is shown as its UTC offset at instead.
-func Name(loc *time.Location, at time.Time) string {
-	if name := loc.String(); name != "" && name != "Local" {
-		return name
-	}
-	_, offset := at.In(loc).Zone()
+// OffsetName labels a UTC offset for the model, such as "UTC+08:00". Models get
+// only the offset, never the IANA name, so prompts do not name a place.
+func OffsetName(offset int) string {
 	sign := '+'
 	if offset < 0 {
 		sign, offset = '-', -offset

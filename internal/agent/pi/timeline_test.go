@@ -107,8 +107,9 @@ func TestTimelineAnthropicHistoryStable(t *testing.T) {
 		if len(third.Messages) != 5 || len(fourth.Messages) != 7 || len(fifth.Messages) != 9 {
 			t.Fatalf("unexpected message counts: %d, %d, %d", len(third.Messages), len(fourth.Messages), len(fifth.Messages))
 		}
-		if !bytes.Equal(third.System, fourth.System) || !bytes.Contains(third.System, []byte(zone)) ||
-			regexp.MustCompile(`\b\d{2}:\d{2}\b`).Match(third.System) {
+		clock := regexp.MustCompile(`\b\d{2}:\d{2}\b`)
+		if !bytes.Equal(third.System, fourth.System) || !bytes.Contains(third.System, []byte("UTC+08:00")) ||
+			bytes.Contains(third.System, []byte(zone)) || clock.Match(bytes.ReplaceAll(third.System, []byte("UTC+08:00"), nil)) {
 			t.Fatalf("system prompt changed or included a clock: %s / %s", third.System, fourth.System)
 		}
 		for i, msg := range third.Messages[:4] {
@@ -138,7 +139,7 @@ func TestTimelineAnthropicHistoryStable(t *testing.T) {
 		if bytes.Equal(oldCurrent, third.Messages[4]) || !bytes.Equal(oldCurrent, fourth.Messages[4]) {
 			t.Fatalf("current prompt changed when it became history: %s / %s", third.Messages[4], fourth.Messages[4])
 		}
-		if !bytes.Contains(fifth.System, []byte("Pacific/Honolulu")) ||
+		if !bytes.Contains(fifth.System, []byte("UTC-10:00")) || bytes.Contains(fifth.System, []byte("Honolulu")) ||
 			!bytes.Contains(fifth.Messages[8], []byte("[2000-01-06 周四 14:02] 五")) {
 			t.Fatalf("new timezone did not apply to the new prompt: %s / %s", fifth.System, fifth.Messages[8])
 		}
