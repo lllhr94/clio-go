@@ -6,7 +6,7 @@ tool github.com/egoist/mygo/cmd/mygo
 
 require (
 	github.com/danieljoos/wincred v1.2.3
-	github.com/egoist/mygo v1.0.0-beta.9
+	github.com/egoist/mygo v1.0.0-beta.11
 	github.com/gofrs/flock v0.13.2
 	github.com/keybase/go-keychain v0.0.2-0.20261102153259-0458296a73e7
 	github.com/sky-valley/pi v1.9.36
