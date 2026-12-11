@@ -21,6 +21,18 @@ go run ./cmd/clio-session events clio.db demo 0
 
 发送超时后，可用 `result clio.db demo req-1` 查询原请求的状态。若先前已将 `show` 的输出保存为 `snapshot.json`，运行 `go run ./cmd/clio-session show clio.db demo snapshot.json` 即可从该快照补齐，遇到事件缺口时自动读取新快照。
 
+## 阅读小样
+
+`go run .` 打开约 5,000 字的阅读小样，用模拟模型流式出字。可以切换出字节奏，种子固定，可复现：
+
+```sh
+go run . -rhythm steady                 # 默认，每 80 ms 40 字
+go run . -rhythm burst -rhythm-seed 14  # 突发：一次很多字，间隔不均
+go run . -rhythm pause -rhythm-seed 14  # 停顿：正常出字，表格中间停 1.5 秒
+```
+
+表格和停止/收尾的自动检查、数据与待真机确认的点见 `docs/research/streaming-table.md`。
+
 ## 致谢
 
 - [MyGo](https://github.com/egoist/mygo)（MIT）：用 Go 开发原生界面应用的框架。
