@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-if [[ $# != 1 ]]; then
-    echo "Usage: bash $0 /path/to/clio-go.tar" >&2
+if [[ $# -lt 1 || $# -gt 2 || ( $# == 2 && $2 != ios-deps ) ]]; then
+    echo "Usage: bash $0 /path/to/clio-go.tar [ios-deps]" >&2
     exit 2
 fi
 source_archive=$(realpath "$1")
@@ -82,19 +82,26 @@ cd "$work/mygo"
 echo 'Building the MyGo CLI'
 time go build -o "$work/bin/mygo" ./cmd/mygo
 
-cd "$work/src"
-echo 'Building the unsigned iOS app'
-time mygo build -platform ios
+verify_app() {
+    local app=$1 executable headers
+    executable=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
+    test -f "$app/PrivacyInfo.xcprivacy"
+    test ! -e "$app/embedded.mobileprovision"
+    test ! -e "$app/_CodeSignature"
+    headers=$(llvm-objdump --macho --private-headers "$app/$executable")
+    if [[ $headers == *LC_CODE_SIGNATURE* ]]; then
+        echo 'Unexpected code signature in the app executable' >&2
+        exit 1
+    fi
+    file "$app/$executable"
+    du -sb "$app"
+}
 
-app="$work/src/dist/ios-arm64/Clio Reading Probe.app"
-executable=$(plutil -extract CFBundleExecutable raw "$app/Info.plist")
-test -f "$app/PrivacyInfo.xcprivacy"
-test ! -e "$app/embedded.mobileprovision"
-test ! -e "$app/_CodeSignature"
-headers=$(llvm-objdump --macho --private-headers "$app/$executable")
-if [[ $headers == *LC_CODE_SIGNATURE* ]]; then
-    echo 'Unexpected code signature in the app executable' >&2
-    exit 1
+cd "$work/src"
+if [[ ${2:-} == ios-deps ]]; then
+    source probes/ios-deps/build-variants.sh
+else
+    echo 'Building the unsigned iOS app'
+    time mygo build -platform ios
+    verify_app "$work/src/dist/ios-arm64/Clio Reading Probe.app"
 fi
-file "$app/$executable"
-du -sb "$app"
