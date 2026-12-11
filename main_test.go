@@ -366,3 +366,25 @@ func countHan(s string) (n int) {
 	}
 	return n
 }
+
+// On phones a finger dragged over the reply's text scrolls it.
+func TestFingerDragScrollsReplyOnPhones(t *testing.T) {
+	defer func(was bool) { touchScreen = was }(touchScreen)
+	touchScreen = true
+	app := newReadingProbe()
+	window := ui.NewTester(app.view, 390, 760)
+	defer window.Close()
+	finish(t, app, window)
+	before := app.scroll.Y()
+	window.FingerDown(ui.Point{X: 200, Y: 500})
+	window.Advance(150 * time.Millisecond)
+	for i := 1; i <= 20; i++ {
+		window.FingerMove(ui.Point{X: 200, Y: 500 - float32(i)*15})
+		window.Advance(16 * time.Millisecond)
+	}
+	window.FingerUp(ui.Point{X: 200, Y: 200})
+	window.Advance(16 * time.Millisecond)
+	if moved := app.scroll.Y() - before; moved < 200 {
+		t.Fatalf("a finger held then dragged over the text scrolled %.0f DIPs", moved)
+	}
+}
