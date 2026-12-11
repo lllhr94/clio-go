@@ -24,10 +24,12 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 		if err != nil {
 			return result, err
 		}
-		if !exchange.Incomplete {
-			messages = append(messages, reply(model, exchange.Reply))
-		} else if exchange.Reply != "" {
-			messages = append(messages, reply(model, "[Incomplete assistant reply]\n"+exchange.Reply))
+		if strings.TrimSpace(exchange.Reply) != "" {
+			text := exchange.Reply
+			if exchange.Incomplete {
+				text = "[Incomplete assistant reply]\n" + text
+			}
+			messages = append(messages, reply(model, text))
 		}
 	}
 	if len(input.Steps) > 0 {
@@ -116,15 +118,16 @@ func toolBatch(message *ai.AssistantMessage) (*agent.ToolBatch, error) {
 
 func appendSteps(messages []upstream.AgentMessage, model *ai.Model, steps []agent.ToolStep) ([]upstream.AgentMessage, error) {
 	for _, step := range steps {
-		if len(step.Results) != len(step.Batch.Calls) {
+		if len(step.Batch.Calls) == 0 || len(step.Results) != len(step.Batch.Calls) {
 			return nil, agent.ErrSave
 		}
 		var message upstream.AgentMessage
 		if len(step.Batch.Message) > 0 {
 			var err error
 			message, err = ai.UnmarshalMessage(step.Batch.Message)
-			if err != nil {
-				return nil, err
+			assistant, ok := message.(ai.AssistantMessage)
+			if err != nil || !ok || !matchesCalls(assistant, step.Batch.Calls) {
+				return nil, agent.ErrSave
 			}
 		} else {
 			assistant := reply(model, step.Batch.Text)
@@ -149,6 +152,22 @@ func appendSteps(messages []upstream.AgentMessage, model *ai.Model, steps []agen
 		}
 	}
 	return messages, nil
+}
+
+func matchesCalls(message ai.AssistantMessage, calls []agent.ToolCall) bool {
+	if message.StopReason != ai.StopToolUse {
+		return false
+	}
+	i := 0
+	for _, block := range message.Content {
+		if call, ok := block.(ai.ToolCall); ok {
+			if i >= len(calls) || call.ID != calls[i].ID || call.Name != calls[i].Name || call.ArgumentsError != "" {
+				return false
+			}
+			i++
+		}
+	}
+	return i == len(calls)
 }
 
 func reply(model *ai.Model, text string) *ai.AssistantMessage {

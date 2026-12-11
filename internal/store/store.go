@@ -30,6 +30,8 @@ type Store struct {
 // is public and stable across renames. A new database gets its own namespace.
 func (s *Store) NodeID() string { return s.nodeID }
 
+func (s *Store) DataDir() string { return filepath.Dir(s.binding.path) }
+
 const schema = `
 CREATE TABLE sessions(id TEXT PRIMARY KEY, last_seq INTEGER NOT NULL DEFAULT 0);
 CREATE TABLE turns(

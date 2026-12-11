@@ -6,11 +6,13 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"flag"
 	"fmt"
 	"io"
 	"os"
 	"os/signal"
 	"strconv"
+	"strings"
 
 	"github.com/lllhr94/clio-go/internal/agent"
 	"github.com/lllhr94/clio-go/internal/agent/pi"
@@ -30,72 +32,126 @@ func main() {
 }
 
 func run(ctx context.Context, args []string, out io.Writer) error {
-	return runNode(ctx, args, out, credentials.OpenAI, readKey)
+	return runNode(ctx, args, out, credentials.Open, readKey)
 }
 
-func runNode(ctx context.Context, args []string, out io.Writer, vault func(string) credentials.Store, input func() ([]byte, error)) error {
-	usage := errors.New("usage: clio-session key-set DB | send [--mock] DB SESSION REQUEST TEXT | result DB SESSION REQUEST | show DB SESSION [SNAPSHOT.json] | events DB SESSION AFTER")
-	mock := len(args) >= 2 && args[0] == "send" && args[1] == "--mock"
-	if mock {
-		args = append([]string{"send"}, args[2:]...)
-	}
-	if len(args) < 2 || args[1] == "" || (len(args) > 2 && args[2] == "") {
+func runNode(ctx context.Context, args []string, out io.Writer, vault func(dataDir, nodeID, instance string) credentials.Store, input func() ([]byte, error)) error {
+	usage := errors.New("usage: clio-session providers [TYPE] | key-set [--no-key] DB SERVICE TYPE [BASE_URL] | send [--service SERVICE --model MODEL | --mock] DB SESSION REQUEST TEXT | result DB SESSION REQUEST | show DB SESSION [SNAPSHOT.json] | events DB SESSION AFTER")
+	if len(args) == 0 {
 		return usage
 	}
+	command := args[0]
+	args = args[1:]
+	if command == "providers" {
+		return listProviders(args, out, usage)
+	}
+	var mock, keyless bool
+	var instance, modelID string
+	if command == "send" {
+		flags := flag.NewFlagSet(command, flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		flags.BoolVar(&mock, "mock", false, "")
+		flags.StringVar(&instance, "service", "", "")
+		flags.StringVar(&modelID, "model", "", "")
+		if err := flags.Parse(args); err != nil || mock && (instance != "" || modelID != "") {
+			return usage
+		}
+		args = flags.Args()
+	}
+	if command == "key-set" {
+		flags := flag.NewFlagSet(command, flag.ContinueOnError)
+		flags.SetOutput(io.Discard)
+		flags.BoolVar(&keyless, "no-key", false, "")
+		if err := flags.Parse(args); err != nil {
+			return usage
+		}
+		args = flags.Args()
+	}
+	if len(args) == 0 || args[0] == "" || len(args) > 1 && args[1] == "" {
+		return usage
+	}
+	var record credentials.ModelKey
 	var after int64
-	switch args[0] {
+	switch command {
 	case "key-set":
-		if len(args) != 2 {
-			return usage
-		}
-	case "send":
-		if len(args) != 5 {
-			return usage
-		}
-	case "show":
 		if len(args) != 3 && len(args) != 4 {
 			return usage
 		}
-	case "result":
+		instance = args[1]
+		if !credentials.ValidInstance(instance) {
+			return errInstanceName
+		}
+		var baseURL string
+		if len(args) == 4 {
+			baseURL = args[3]
+		}
+		var err error
+		record, err = pi.Configure(args[2], baseURL)
+		if err != nil {
+			return err
+		}
+		if keyless && record.Provider != pi.Compatible {
+			return errors.New("只有 OpenAI 兼容模型服务可以选择无密钥（--no-key）。")
+		}
+		record.Keyless = keyless
+	case "send":
 		if len(args) != 4 {
+			return usage
+		}
+		if !mock {
+			switch {
+			case instance == "":
+				return agent.ErrNoService
+			case !credentials.ValidInstance(instance):
+				return errInstanceName
+			case strings.TrimSpace(modelID) == "":
+				return agent.ErrNoModel
+			}
+		}
+	case "show":
+		if len(args) != 2 && len(args) != 3 {
+			return usage
+		}
+	case "result":
+		if len(args) != 3 {
 			return usage
 		}
 	case "events":
-		if len(args) != 4 {
+		if len(args) != 3 {
 			return usage
 		}
 		var err error
-		after, err = strconv.ParseInt(args[3], 10, 64)
+		after, err = strconv.ParseInt(args[2], 10, 64)
 		if err != nil || after < 0 {
 			return usage
 		}
 	default:
 		return usage
 	}
-	db, err := store.Open(ctx, args[1])
+	db, err := store.Open(ctx, args[0])
 	if err != nil {
 		return err
 	}
 	defer db.Close()
 	enc := json.NewEncoder(out)
-	switch args[0] {
+	switch command {
 	case "key-set":
+		if record.Keyless {
+			return record.Save(vault(db.DataDir(), db.NodeID(), instance))
+		}
 		key, err := input()
 		defer clear(key)
 		if err != nil {
 			return errors.New("读取密钥失败，请重新输入。")
 		}
-		key = bytes.TrimSuffix(bytes.TrimSuffix(key, []byte("\n")), []byte("\r"))
-		if len(key) == 0 || len(key) > 2560 || bytes.IndexFunc(key, func(r rune) bool { return r < '!' || r > '~' }) >= 0 {
-			return errors.New("请输入单行有效密钥。")
-		}
-		return vault(db.NodeID()).Save(key)
+		record.Key = bytes.TrimSuffix(bytes.TrimSuffix(key, []byte("\n")), []byte("\r"))
+		return record.Save(vault(db.DataDir(), db.NodeID(), instance))
 	case "send":
 		var engine agent.Engine = pi.Mock{}
 		if !mock {
-			engine = pi.OpenAI(vault(db.NodeID()))
+			engine = pi.New(instance, modelID, vault(db.DataDir(), db.NodeID(), instance))
 		}
-		t, err := session.Send(ctx, db, engine, session.Command{SessionID: args[2], RequestID: args[3], Prompt: args[4]})
+		t, err := session.Send(ctx, db, engine, session.Command{SessionID: args[1], RequestID: args[2], Prompt: args[3]})
 		if err != nil {
 			return err
 		}
@@ -111,22 +167,22 @@ func runNode(ctx context.Context, args []string, out io.Writer, vault func(strin
 			return fmt.Errorf("request %s: %s", t.RequestID, t.Status)
 		}
 	case "show":
-		if len(args) == 4 {
-			return catchUp(ctx, db, args[2], args[3], enc)
+		if len(args) == 3 {
+			return catchUp(ctx, db, args[1], args[2], enc)
 		}
-		snap, err := db.Snapshot(ctx, args[2])
+		snap, err := db.Snapshot(ctx, args[1])
 		if err != nil {
 			return err
 		}
 		return enc.Encode(snap)
 	case "result":
-		t, err := db.Result(ctx, args[2], args[3])
+		t, err := db.Result(ctx, args[1], args[2])
 		if err != nil {
 			return err
 		}
 		return enc.Encode(t)
 	case "events":
-		events, err := db.EventsAfter(ctx, args[2], after)
+		events, err := db.EventsAfter(ctx, args[1], after)
 		if err != nil {
 			return err
 		}
@@ -139,15 +195,39 @@ func runNode(ctx context.Context, args []string, out io.Writer, vault func(strin
 	return nil
 }
 
+var errInstanceName = errors.New("模型服务名称须以小写字母开头，最多 64 个字符，可用小写字母、数字和连字符。")
+
+func listProviders(args []string, out io.Writer, usage error) error {
+	var names []string
+	switch len(args) {
+	case 0:
+		names = pi.Providers()
+	case 1:
+		if args[0] == pi.Compatible {
+			_, err := fmt.Fprintln(out, "请在发送时填写兼容服务提供的模型 ID。")
+			return err
+		}
+		names = pi.Models(args[0])
+		if len(names) == 0 {
+			return agent.ErrUnknownService
+		}
+	default:
+		return usage
+	}
+	_, err := fmt.Fprintln(out, strings.Join(names, "\n"))
+	return err
+}
+
 func readKey() ([]byte, error) {
 	fd := int(os.Stdin.Fd())
 	if term.IsTerminal(fd) {
-		fmt.Fprint(os.Stderr, "输入此节点的 OpenAI 密钥（输入时不显示）：")
+		fmt.Fprint(os.Stderr, "输入这个节点的模型服务密钥（输入时不显示）：")
 		defer fmt.Fprintln(os.Stderr)
 		return term.ReadPassword(fd)
 	}
-	// Windows generic credentials allow at most 2560 bytes, plus optional CRLF.
-	return io.ReadAll(io.LimitReader(os.Stdin, 2563))
+	// Allow one extra byte beyond a valid key and its optional CRLF so
+	// overlong input cannot be silently stored as a truncated key.
+	return io.ReadAll(io.LimitReader(os.Stdin, credentials.MaxKeyBytes+3))
 }
 
 func catchUp(ctx context.Context, db *store.Store, id, path string, enc *json.Encoder) error {

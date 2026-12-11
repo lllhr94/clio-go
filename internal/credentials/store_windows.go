@@ -18,6 +18,9 @@ func (s systemStore) Load() ([]byte, error) {
 }
 
 func (s systemStore) Save(key []byte) error {
+	if len(key) > 2560 {
+		return ErrKeyTooLarge
+	}
 	item := wincred.NewGenericCredential(service + "/" + s.account)
 	item.Persist = wincred.PersistLocalMachine
 	item.CredentialBlob = key
