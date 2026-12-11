@@ -1,0 +1,201 @@
+package store
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/lllhr94/clio-go/internal/agent"
+	"github.com/lllhr94/clio-go/internal/session"
+)
+
+type engineFunc func(context.Context, []agent.Exchange, string, func(string) error) error
+
+func (f engineFunc) Run(ctx context.Context, h []agent.Exchange, p string, emit func(string) error) error {
+	return f(ctx, h, p, emit)
+}
+
+func TestConcurrentCommandsAndReplay(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	path := filepath.Join(t.TempDir(), "turns.db")
+	db := openDB(t, path)
+	c := session.Command{SessionID: "one", RequestID: "first", Prompt: "question"}
+	partial, resume := make(chan struct{}), make(chan struct{})
+	engine := engineFunc(func(ctx context.Context, h []agent.Exchange, p string, emit func(string) error) error {
+		if err := emit("part"); err != nil {
+			return err
+		}
+		close(partial)
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-resume:
+		}
+		return emit(" two")
+	})
+	type result struct {
+		turn session.Turn
+		err  error
+	}
+	send := func(db *Store, e agent.Engine, c session.Command) <-chan result {
+		done := make(chan result, 1)
+		go func() { turn, err := session.Send(ctx, db, e, c); done <- result{turn, err} }()
+		return done
+	}
+	first := send(db, engine, c)
+	select {
+	case <-partial:
+	case r := <-first:
+		t.Fatalf("no partial reply: %+v", r)
+	case <-ctx.Done():
+		t.Fatal(ctx.Err())
+	}
+	other := openDB(t, path)
+	snap, err := other.Snapshot(ctx, "one")
+	if err != nil || snap.LastSeq != 2 || len(snap.Turns) != 1 || snap.Turns[0].Status != session.Active || snap.Turns[0].Reply != "part" {
+		t.Fatalf("stream snapshot: %+v %v", snap, err)
+	}
+	// Any extra model invocation on a rejected or duplicate command is a failure.
+	unexpected := engineFunc(func(context.Context, []agent.Exchange, string, func(string) error) error {
+		return fmt.Errorf("unexpected model invocation")
+	})
+	waitCtx, stop := context.WithTimeout(ctx, 100*time.Millisecond)
+	_, err = session.Send(waitCtx, other, unexpected, c)
+	stop()
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("in-flight retry did not wait for the original result: %v", err)
+	}
+	duplicate := send(other, unexpected, c)
+	rejected := session.Command{SessionID: "one", RequestID: "second", Prompt: "later"}
+	busy, err := session.Send(ctx, other, unexpected, rejected)
+	if err != nil || busy.Status != session.Busy {
+		t.Fatalf("active turn lost: %+v %v", busy, err)
+	}
+	quick := engineFunc(func(_ context.Context, _ []agent.Exchange, p string, emit func(string) error) error { return emit(p) })
+	independent := session.Command{SessionID: "two", RequestID: "first", Prompt: "independent"}
+	turn, err := session.Send(ctx, other, quick, independent)
+	if err != nil || turn.Reply != independent.Prompt {
+		t.Fatalf("second session blocked: %+v %v", turn, err)
+	}
+	close(resume)
+	a, b := <-first, <-duplicate
+	if a.err != nil || b.err != nil || a.turn != b.turn || a.turn.Status != session.Completed || a.turn.Reply != "part two" {
+		t.Fatalf("replay mismatch: %+v %+v", a, b)
+	}
+	if again, err := session.Send(ctx, other, unexpected, rejected); err != nil || again != busy {
+		t.Fatalf("rejection changed: %+v %v", again, err)
+	}
+	if err := session.CatchUp(ctx, other, &snap); err != nil || snap.LastSeq != 4 || snap.Turns[0] != a.turn {
+		t.Fatalf("tail: %+v %v", snap, err)
+	}
+	conflict := c
+	conflict.Prompt = "different"
+	if _, err := session.Send(ctx, other, unexpected, conflict); err == nil {
+		t.Fatal("reused ID for different input")
+	}
+	var history []agent.Exchange
+	next := engineFunc(func(_ context.Context, h []agent.Exchange, p string, emit func(string) error) error {
+		history = h
+		return emit(p)
+	})
+	c.RequestID = "third"
+	_, err = session.Send(ctx, other, next, c)
+	want := []agent.Exchange{{Prompt: "question", Reply: "part two"}}
+	if err != nil || !reflect.DeepEqual(history, want) {
+		t.Fatalf("next turn history: %+v %v", history, err)
+	}
+}
+
+func TestFailedRunReplaysPartialResult(t *testing.T) {
+	ctx := t.Context()
+	db := openDB(t, filepath.Join(t.TempDir(), "failed.db"))
+	cmd := session.Command{SessionID: "one", RequestID: "r", Prompt: "hello"}
+	calls := 0
+	engine := engineFunc(func(_ context.Context, _ []agent.Exchange, _ string, emit func(string) error) error {
+		calls++
+		if err := emit("partial"); err != nil {
+			return err
+		}
+		return errors.New("model stopped")
+	})
+	first, err := session.Send(ctx, db, engine, cmd)
+	if err != nil || first.Status != session.Failed || first.Reply != "partial" || first.Detail != "model stopped" {
+		t.Fatalf("failed outcome: %+v %v", first, err)
+	}
+	again, err := session.Send(ctx, db, engine, cmd)
+	if err != nil || again != first || calls != 1 {
+		t.Fatalf("failed replay: %+v %v (%d calls)", again, err, calls)
+	}
+}
+
+func TestKilledOwnerKeepsPartialReply(t *testing.T) {
+	c := session.Command{SessionID: "one", RequestID: "r", Prompt: "question"}
+	if path := os.Getenv("CLIO_TEST_CHILD_DB"); path != "" {
+		db := openDB(t, path)
+		engine := engineFunc(func(_ context.Context, _ []agent.Exchange, _ string, emit func(string) error) error {
+			if err := emit("saved"); err != nil {
+				return err
+			}
+			fmt.Fprintln(os.Stdout, "committed")
+			_, err := io.Copy(io.Discard, os.Stdin)
+			return err
+		})
+		_, err := session.Send(t.Context(), db, engine, c)
+		t.Fatalf("child returned before kill: %v", err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+	defer cancel()
+	path := filepath.Join(t.TempDir(), "killed.db")
+	child := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestKilledOwnerKeepsPartialReply$")
+	child.Env = append(os.Environ(), "CLIO_TEST_CHILD_DB="+path)
+	child.Stderr = os.Stderr
+	in, err := child.StdinPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer in.Close()
+	out, err := child.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := child.Start(); err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if child.ProcessState == nil {
+			child.Process.Kill()
+			child.Wait()
+		}
+	}()
+	scanner := bufio.NewScanner(out)
+	if !scanner.Scan() || scanner.Text() != "committed" {
+		t.Fatalf("child did not commit: %q %v", scanner.Text(), scanner.Err())
+	}
+	if err := child.Process.Kill(); err != nil {
+		t.Fatal(err)
+	}
+	if err := child.Wait(); err == nil {
+		t.Fatal("child exited normally")
+	}
+	db := openDB(t, path)
+	snap, err := db.Snapshot(ctx, c.SessionID)
+	if err != nil || snap.LastSeq != 3 || len(snap.Turns) != 1 || snap.Turns[0].Status != session.Interrupted || snap.Turns[0].Reply != "saved" {
+		t.Fatalf("recovery: %+v %v", snap, err)
+	}
+	turn, release, err := db.Claim(ctx, c)
+	if err != nil || release != nil || turn != snap.Turns[0] {
+		t.Fatalf("interrupted replay: %+v %v", turn, err)
+	}
+	c.RequestID = "new"
+	release = claimTurn(t, db, c)
+	defer release()
+}
