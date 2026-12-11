@@ -508,22 +508,27 @@
     pointer-events: none;
   }
 
-  /* 默认值：轨道下方一个小圆点（停在默认值上时被圆钮盖住，拖开后露出来） */
-  .slider-tick-track {
+  /* 推荐档位：轨道下方一排小圆点；默认档的圆点稍深。停在某档上时被圆钮盖住 */
+  .slider-tick-track,
+  .slider-tick-notch {
+    display: none;
+  }
+
+  .slider-dot {
     position: absolute;
-    left: calc(var(--knob-w) / 2 + (100% - var(--knob-w)) * var(--default-ratio));
+    left: calc(var(--knob-w) / 2 + (100% - var(--knob-w)) * var(--d));
     top: 22px;
     width: 4px;
     height: 4px;
     transform: translateX(-50%);
     border-radius: var(--r-pill);
     background: var(--text-muted);
-    opacity: 0.55;
+    opacity: 0.4;
     pointer-events: none;
   }
 
-  .slider-tick-notch {
-    display: none;
+  .slider-dot.is-default {
+    opacity: 0.75;
   }
 
   .slider-thumb {
@@ -877,6 +882,7 @@
           min: 14,
           max: 24,
           def: 15.5,
+          detents: [14.5, 15.5, 17, 19, 21.5],
           format: function (n) { return n.toFixed(1).replace(/\.0$/, "") + " pt"; },
           apply: function (n) {
             root.style.setProperty("--prose-size", n.toFixed(1) + "px");
@@ -887,6 +893,7 @@
           min: 300,
           max: 600,
           def: 400,
+          detents: [350, 400, 450, 500],
           format: function (n) { return String(Math.round(n)); },
           apply: function (n) {
             root.style.setProperty("--prose-weight", String(Math.round(n)));
@@ -896,6 +903,7 @@
           min: 1.40,
           max: 2.00,
           def: 1.65,
+          detents: [1.5, 1.65, 1.8],
           format: function (n) { return n.toFixed(2) + " 倍"; },
           apply: function (n) {
             root.style.setProperty("--prose-leading", n.toFixed(2));
@@ -906,6 +914,7 @@
           min: 20,
           max: 40,
           def: 28,
+          detents: [24, 28, 32],
           format: function (n) { return String(Math.round(n)) + " pt"; },
           apply: function (n) {
             root.style.setProperty("--avatar-size", String(Math.round(n)) + "px");
@@ -922,8 +931,30 @@
         root.style.setProperty("--prose-gap", (size * leading * 0.5).toFixed(2) + "px");
       }
 
-      /* 字重是无极的，离默认 400 在 ±8 以内就吸到 400（真机同时「咔嗒」一震，见 DESIGN 3.4） */
-      var WEIGHT_SNAP = 8;
+      /* 推荐档位磁吸：手指离某个推荐档在轨道上 6px 以内就吸过去（真机同时「咔嗒」一震，见 DESIGN 3.4） */
+      var SNAP_PX = 6;
+      var KNOB_W = 36;
+
+      function snapToDetent(ctrl, spec, val) {
+        var usable = ctrl.getBoundingClientRect().width - KNOB_W;
+        var pxPerUnit = usable / (spec.max - spec.min);
+        for (var i = 0; i < spec.detents.length; i++) {
+          if (Math.abs(val - spec.detents[i]) * pxPerUnit <= SNAP_PX) {
+            return spec.detents[i];
+          }
+        }
+        return val;
+      }
+
+      function drawDots(ctrl, spec) {
+        spec.detents.forEach(function (d) {
+          var dot = document.createElement("div");
+          dot.className = "slider-dot" + (d === spec.def ? " is-default" : "");
+          dot.setAttribute("aria-hidden", "true");
+          dot.style.setProperty("--d", ((d - spec.min) / (spec.max - spec.min)).toFixed(6));
+          ctrl.insertBefore(dot, ctrl.querySelector(".slider-input"));
+        });
+      }
 
       function updateFade() {
         var remaining = previewScroll.scrollHeight - previewScroll.clientHeight - previewScroll.scrollTop;
@@ -963,8 +994,9 @@
         var key = ctrl.getAttribute("data-key");
 
         input.addEventListener("input", function () {
-          if (key === "weight" && Math.abs(parseFloat(input.value) - specs.weight.def) <= WEIGHT_SNAP) {
-            input.value = String(specs.weight.def);
+          var snapped = snapToDetent(ctrl, specs[key], parseFloat(input.value));
+          if (snapped !== parseFloat(input.value)) {
+            input.value = String(snapped);
           }
           syncControl(ctrl);
           updateResetState();
@@ -989,6 +1021,7 @@
           updateFade();
         });
 
+        drawDots(ctrl, specs[key]);
         syncControl(ctrl);
       });
 
