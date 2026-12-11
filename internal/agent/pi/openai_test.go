@@ -87,9 +87,10 @@ func TestOpenAIStreamHistory(t *testing.T) {
 			Role    string
 			Content any
 		}{
-			{"user", "一"}, {"assistant", "二"},
-			{"user", "没回完的问题"}, {"assistant", "[Incomplete assistant reply]\n半截"},
-			{"user", "未收到回复的问题\n\n三"},
+			{"system", "每条用户消息标注发送时的本地时间，当前用户时区为 UTC+00:00，以最新一条的时间作为现在，回答涉及时间或经过多久时按时间和间隔标注计算，时间未知时如实说明。"},
+			{"user", "[时间未知] 一"}, {"assistant", "二"},
+			{"user", "[时间未知] 没回完的问题"}, {"assistant", "[Incomplete assistant reply]\n半截"},
+			{"user", "[时间未知] 未收到回复的问题\n\n[时间未知] 三"},
 		}
 		if !reflect.DeepEqual(payload.Messages, want) {
 			t.Errorf("history: %v", payload.Messages)
@@ -113,7 +114,7 @@ func TestOpenAIStreamHistory(t *testing.T) {
 		{Prompt: "没回完的问题", Reply: "半截", Incomplete: true},
 		{Prompt: "未收到回复的问题", Incomplete: true},
 	}
-	_, err := engine.Run(ctx, agent.RunInput{History: history, Prompt: "三"}, func(s string) error {
+	_, err := engine.Run(ctx, agent.RunInput{History: history, Prompt: "三", TimeZone: "UTC"}, func(s string) error {
 		if len(deltas) == 0 {
 			close(release)
 		}
@@ -206,11 +207,11 @@ func TestOpenAIFailuresReopenAndReplay(t *testing.T) {
 			}
 			defer reopened.Close()
 			again, err := session.Send(ctx, reopened, engine, cmd)
-			if err != nil || again != turn || keys.loads.Load() != 1 {
+			if err != nil || !reflect.DeepEqual(again, turn) || keys.loads.Load() != 1 {
 				t.Fatalf("replay: %+v %v", again, err)
 			}
 			want, err := reopened.Snapshot(ctx, "one")
-			if err != nil || len(want.Turns) != 1 || want.Turns[0] != turn {
+			if err != nil || len(want.Turns) != 1 || !reflect.DeepEqual(want.Turns[0], turn) {
 				t.Fatalf("reopen: %+v %v", want, err)
 			}
 			snap := session.Snapshot{SessionID: "one"}

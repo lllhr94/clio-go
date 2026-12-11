@@ -162,14 +162,15 @@ func TestApprovalDecisionAndReplay(t *testing.T) {
 			for _, again := range []session.ApprovalState{session.Approved, session.Denied} {
 				d.Answer = again
 				got, err := session.Decide(t.Context(), db, engine, d, tool)
-				if err != nil || got != turn || continuations != 1 {
+				if err != nil || !reflect.DeepEqual(got, turn) || continuations != 1 {
 					t.Fatalf("approval replay: %+v, %d continuations, %v", got, continuations, err)
 				}
 			}
 			verifyTail(t, db, snap)
 			verifyTail(t, db, session.Snapshot{SessionID: approvalCommand.SessionID})
 			history, err := db.History(t.Context(), other)
-			if err != nil || !reflect.DeepEqual(history, []agent.Exchange{{Prompt: approvalCommand.Prompt, Reply: "已处理。", Steps: []agent.ToolStep{step}}}) {
+			if err != nil || !reflect.DeepEqual(history, []agent.Exchange{{Prompt: approvalCommand.Prompt, Reply: "已处理。",
+				Steps: []agent.ToolStep{step}, StartedAtMS: waiting.StartedAtMS, UTCOffsetSeconds: waiting.UTCOffsetSeconds}}) {
 				t.Fatalf("durable model history: %+v, %v", history, err)
 			}
 		})
@@ -225,7 +226,7 @@ func TestToolFailureReportsSafeCause(t *testing.T) {
 			if err != nil || turn.Status != session.Completed || turn.Detail != tc.detail || effects != 1 || modelRuns != 2 {
 				t.Fatalf("normal tool failure: %+v, %d effects, %d model runs, %v", turn, effects, modelRuns, err)
 			}
-			if replayed, err := resolve(); err != nil || replayed != turn || effects != 1 || modelRuns != 2 {
+			if replayed, err := resolve(); err != nil || !reflect.DeepEqual(replayed, turn) || effects != 1 || modelRuns != 2 {
 				t.Fatalf("replayed failure: %+v, %d effects, %d model runs, %v", replayed, effects, modelRuns, err)
 			}
 			events, err := db.EventsAfter(ctx, approvalCommand.SessionID, 0)
@@ -276,7 +277,7 @@ func TestUncertainEffectStopsTheTurn(t *testing.T) {
 			}) {
 				t.Fatalf("uncertain batch results: %+v, %v", p, err)
 			}
-			if replayed, err := resolve(); err != nil || replayed != turn || effects != 1 {
+			if replayed, err := resolve(); err != nil || !reflect.DeepEqual(replayed, turn) || effects != 1 {
 				t.Fatalf("uncertain replay: %+v, %d effects, %v", replayed, effects, err)
 			}
 			verifyTail(t, db, session.Snapshot{SessionID: approvalCommand.SessionID})
@@ -376,7 +377,7 @@ func TestConcurrentApprovalsUseFirstAnswer(t *testing.T) {
 	second := answer(other, session.Denied)
 	close(allowFinish)
 	a, b := <-first, <-second
-	if a.err != nil || b.err != nil || a.turn != b.turn || a.turn.Status != session.Completed || effects.Load() != 1 {
+	if a.err != nil || b.err != nil || !reflect.DeepEqual(a.turn, b.turn) || a.turn.Status != session.Completed || effects.Load() != 1 {
 		t.Fatalf("answers replayed differently: %+v, %+v, %d effects", a, b, effects.Load())
 	}
 }
@@ -472,7 +473,7 @@ func TestKilledApprovalNode(t *testing.T) {
 					t.Fatalf("unpaired interrupted calls: %+v, %v", p, err)
 				}
 				got, err := session.Send(t.Context(), db, engine, approvalCommand, tool)
-				if err != nil || got != turn || effects != 0 {
+				if err != nil || !reflect.DeepEqual(got, turn) || effects != 0 {
 					t.Fatalf("interrupted replay: %+v, %d effects, %v", got, effects, err)
 				}
 				verifyTail(t, db, session.Snapshot{SessionID: approvalCommand.SessionID})
@@ -514,7 +515,7 @@ func verifyAnswerLimit(t *testing.T, db *Store, answered session.Turn) {
 	}) {
 		t.Fatalf("stopped batch results: %+v, %v", p, err)
 	}
-	if replayed, err := session.Decide(ctx, db, engine, d, tool); err != nil || replayed != turn || prepares != 0 || modelRuns != 0 {
+	if replayed, err := session.Decide(ctx, db, engine, d, tool); err != nil || !reflect.DeepEqual(replayed, turn) || prepares != 0 || modelRuns != 0 {
 		t.Fatalf("replayed stopped outcome: %+v, %d prepares, %d model runs, %v", replayed, prepares, modelRuns, err)
 	}
 	events, err := db.EventsAfter(ctx, d.SessionID, snap.LastSeq)

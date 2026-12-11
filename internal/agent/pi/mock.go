@@ -12,10 +12,13 @@ type Mock struct{}
 
 func (Mock) Run(ctx context.Context, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
 	model := &ai.Model{ID: "mock", Name: "Mock", Api: "mock", Provider: "mock"}
-	return runLoop(ctx, model, mockStream, input, emit)
+	stream := func(_ context.Context, model *ai.Model, req ai.TranscriptContext, _ *ai.SimpleStreamOptions) *ai.AssistantMessageEventStream {
+		return mockStream(model, req, input.Prompt)
+	}
+	return runLoop(ctx, model, stream, input, emit)
 }
 
-func mockStream(_ context.Context, model *ai.Model, req ai.TranscriptContext, _ *ai.SimpleStreamOptions) *ai.AssistantMessageEventStream {
+func mockStream(model *ai.Model, req ai.TranscriptContext, prompt string) *ai.AssistantMessageEventStream {
 	s := ai.NewAssistantMessageEventStream()
 	if len(req.Messages) == 0 {
 		return mockError(s, model)
@@ -24,15 +27,14 @@ func mockStream(_ context.Context, model *ai.Model, req ai.TranscriptContext, _ 
 	if !ok || len(user.Content) != 1 {
 		return mockError(s, model)
 	}
-	text, ok := user.Content[0].(ai.TextContent)
-	if !ok {
+	if _, ok := user.Content[0].(ai.TextContent); !ok {
 		return mockError(s, model)
 	}
 	prefix := "收到："
 	s.Push(ai.AssistantMessageEvent{Type: ai.EventStart, Partial: reply(model, "")})
 	s.Push(ai.AssistantMessageEvent{Type: ai.EventTextDelta, Delta: prefix, Partial: reply(model, prefix)})
-	full := reply(model, prefix+text.Text)
-	s.Push(ai.AssistantMessageEvent{Type: ai.EventTextDelta, Delta: text.Text, Partial: full.Clone()})
+	full := reply(model, prefix+prompt)
+	s.Push(ai.AssistantMessageEvent{Type: ai.EventTextDelta, Delta: prompt, Partial: full.Clone()})
 	s.Push(ai.AssistantMessageEvent{Type: ai.EventDone, Reason: ai.StopStop, Message: full})
 	s.End()
 	return s

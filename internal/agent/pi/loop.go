@@ -5,9 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
+	"time"
 
 	"github.com/lllhr94/clio-go/internal/agent"
+	"github.com/lllhr94/clio-go/internal/timeline"
 	upstream "github.com/sky-valley/pi/agent"
 	"github.com/sky-valley/pi/ai"
 )
@@ -15,9 +18,12 @@ import (
 func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, input agent.RunInput, emit func(string) error) (agent.RunResult, error) {
 	var result agent.RunResult
 	var messages []upstream.AgentMessage
+	loc := timeline.Location(input.TimeZone)
+	var previous *int64
 	for _, exchange := range input.History {
 		if !exchange.Incomplete || exchange.Prompt != "" {
-			messages = append(messages, ai.NewUserText(exchange.Prompt, 0))
+			messages = append(messages, userPrompt(exchange.Prompt, exchange.StartedAtMS, previous, loc, exchange.UTCOffsetSeconds))
+			previous = exchange.StartedAtMS
 		}
 		var err error
 		messages, err = appendSteps(messages, model, exchange.Steps)
@@ -32,9 +38,10 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 			messages = append(messages, reply(model, text))
 		}
 	}
+	prompt := userPrompt(input.Prompt, input.StartedAtMS, previous, loc, input.UTCOffsetSeconds)
 	if len(input.Steps) > 0 {
 		var err error
-		messages, err = appendSteps(append(messages, ai.NewUserText(input.Prompt, 0)), model, input.Steps)
+		messages, err = appendSteps(append(messages, prompt), model, input.Steps)
 		if err != nil {
 			return result, err
 		}
@@ -48,8 +55,14 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 		definitions = append(definitions, upstream.AgentTool{Name: spec.Name, Description: spec.Description, Parameters: &schema})
 	}
 	var checkpointErr error
+	// Send only the UTC offset of the current turn, never the IANA zone name.
+	_, offset := time.Now().In(loc).Zone()
+	if input.UTCOffsetSeconds != nil {
+		offset = *input.UTCOffsetSeconds
+	}
+	system := fmt.Sprintf("每条用户消息标注发送时的本地时间，当前用户时区为 %s，以最新一条的时间作为现在，回答涉及时间或经过多久时按时间和间隔标注计算，时间未知时如实说明。", timeline.OffsetName(offset))
 	a := upstream.NewAgent(upstream.AgentOptions{
-		InitialState: &upstream.AgentState{Model: model, Messages: messages, Tools: definitions}, StreamFn: stream,
+		InitialState: &upstream.AgentState{SystemPrompt: system, Model: model, Messages: messages, Tools: definitions}, StreamFn: stream,
 		// Pi receives declarations only. Its temporary blocked results are
 		// discarded and the node supplies the durable results on Continue.
 		BeforeToolCall: func(context.Context, upstream.BeforeToolCallContext) *upstream.BeforeToolCallResult {
@@ -69,7 +82,7 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 	})
 	var err error
 	if len(input.Steps) == 0 {
-		err = a.Prompt(ctx, input.Prompt)
+		err = a.PromptMessages(ctx, []upstream.AgentMessage{prompt})
 	} else {
 		err = a.Continue(ctx)
 	}
@@ -87,6 +100,17 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 		return agent.RunResult{}, errors.New(state.ErrorMessage)
 	}
 	return result, checkpointErr
+}
+
+func userPrompt(text string, at, previous *int64, loc *time.Location, offset *int) ai.UserMessage {
+	var timestamp int64
+	if at != nil {
+		timestamp = *at
+	}
+	if offset != nil {
+		loc = time.FixedZone("", *offset)
+	}
+	return ai.NewUserText(timeline.PromptPrefix(at, previous, loc)+text, timestamp)
 }
 
 func toolBatch(message *ai.AssistantMessage) (*agent.ToolBatch, error) {

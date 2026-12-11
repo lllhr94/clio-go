@@ -158,7 +158,7 @@ func checkWireOrder(t *testing.T, api ai.Api, body []byte) {
 				trace = append(trace, "result:"+m.ToolCallIDChat)
 			}
 		}
-		want = []string{"user", "assistant", "call:call_one", "call:call_two", "tool", "result:call_one", "tool", "result:call_two", "user"}
+		want = []string{"system", "user", "assistant", "call:call_one", "call:call_two", "tool", "result:call_one", "tool", "result:call_two", "user"}
 	case ai.APIOpenAIResponses:
 		for _, m := range raw.Input {
 			if m.Role != "" {
@@ -167,7 +167,7 @@ func checkWireOrder(t *testing.T, api ai.Api, body []byte) {
 				trace = append(trace, m.Type+":"+m.CallIDResponses)
 			}
 		}
-		want = []string{"user", "user", "function_call:call_one", "function_call:call_two", "function_call_output:call_one", "function_call_output:call_two", "user"}
+		want = []string{"system", "user", "user", "function_call:call_one", "function_call:call_two", "function_call_output:call_one", "function_call_output:call_two", "user"}
 	case ai.APIAnthropicMessages:
 		for _, m := range raw.Messages {
 			trace = append(trace, m.Role)
@@ -180,7 +180,7 @@ func checkWireOrder(t *testing.T, api ai.Api, body []byte) {
 				trace = append(trace, b.Type+":"+b.ID+b.ToolUseID+b.Text)
 			}
 		}
-		want = []string{"user", "text:Interrupted", "text:Read a note", "assistant", "tool_use:call_one", "tool_use:call_two", "user", "tool_result:call_one", "tool_result:call_two", "text:Continue"}
+		want = []string{"user", "text:[时间未知] Interrupted", "text:[时间未知] Read a note", "assistant", "tool_use:call_one", "tool_use:call_two", "user", "tool_result:call_one", "tool_result:call_two", "text:[时间未知] Continue"}
 	case ai.APIGoogleGenerativeAI:
 		for _, m := range raw.Contents {
 			trace = append(trace, m.Role)
@@ -195,7 +195,7 @@ func checkWireOrder(t *testing.T, api ai.Api, body []byte) {
 				}
 			}
 		}
-		want = []string{"user", "text:Interrupted", "text:Read a note", "model", "call:call_one", "call:call_two", "user", "result:call_one", "result:call_two", "text:Continue"}
+		want = []string{"user", "text:[时间未知] Interrupted", "text:[时间未知] Read a note", "model", "call:call_one", "call:call_two", "user", "result:call_one", "result:call_two", "text:[时间未知] Continue"}
 	case ai.APIPiMessages:
 		for _, m := range raw.Context.Messages {
 			trace = append(trace, m.Role)
@@ -211,7 +211,7 @@ func checkWireOrder(t *testing.T, api ai.Api, body []byte) {
 				trace = append(trace, "result:"+m.ToolCallID)
 			}
 		}
-		want = []string{"user", "assistant", "call:call_one", "call:call_two", "toolResult", "result:call_one", "toolResult", "result:call_two", "user"}
+		want = []string{"system", "user", "assistant", "call:call_one", "call:call_two", "toolResult", "result:call_one", "toolResult", "result:call_two", "user"}
 	}
 	if !reflect.DeepEqual(trace, want) {
 		t.Errorf("wire turn/call order = %v, want %v", trace, want)

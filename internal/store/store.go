@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/gofrs/flock"
 	"github.com/lllhr94/clio-go/internal/session"
@@ -81,6 +82,13 @@ CREATE TABLE approvals(
 );
 ALTER TABLE node_identity ADD COLUMN running INTEGER NOT NULL DEFAULT 0 CHECK(running IN (0,1));
 PRAGMA user_version=3;`
+
+const migrateV4 = `
+ALTER TABLE turns ADD COLUMN started_at_ms INTEGER;
+ALTER TABLE turns ADD COLUMN time_zone TEXT NOT NULL DEFAULT '';
+ALTER TABLE turns ADD COLUMN utc_offset_seconds INTEGER;
+ALTER TABLE events ADD COLUMN created_at_ms INTEGER;
+PRAGMA user_version=4;`
 
 func Open(ctx context.Context, path string) (*Store, error) {
 	if path == "" || path == ":memory:" {
@@ -168,7 +176,12 @@ func openDatabase(ctx context.Context, binding databaseBinding) (*Store, error) 
 			if _, err := tx.ExecContext(ctx, migrateV3); err != nil {
 				return fmt.Errorf("migrate to version 3: %w", err)
 			}
+			fallthrough
 		case 3:
+			if _, err := tx.ExecContext(ctx, migrateV4); err != nil {
+				return fmt.Errorf("migrate to version 4: %w", err)
+			}
+		case 4:
 		default:
 			return fmt.Errorf("unsupported database version %d", version)
 		}
@@ -217,15 +230,19 @@ func (s *Store) write(ctx context.Context, f func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
-// appendEvent allocates the next session-local sequence inside the same write
-// transaction as the turn projection. A rolled-back append consumes no cursor.
 func appendEvent(ctx context.Context, tx *sql.Tx, c session.Command, kind, text string) error {
+	return appendEventAt(ctx, tx, c, kind, text, time.Now().UnixMilli())
+}
+
+// appendEventAt allocates the next session-local sequence inside the same write
+// transaction as the turn projection. A rolled-back append consumes no cursor.
+func appendEventAt(ctx context.Context, tx *sql.Tx, c session.Command, kind, text string, createdAtMS int64) error {
 	_, err := tx.ExecContext(ctx, "UPDATE sessions SET last_seq=last_seq+1 WHERE id=?", c.SessionID)
 	if err != nil {
 		return err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO events(session,seq,request,kind,text)
-		SELECT id,last_seq,?,?,? FROM sessions WHERE id=?`, c.RequestID, kind, text, c.SessionID)
+	_, err = tx.ExecContext(ctx, `INSERT INTO events(session,seq,request,kind,text,created_at_ms)
+		SELECT id,last_seq,?,?,?,? FROM sessions WHERE id=?`, c.RequestID, kind, text, createdAtMS, c.SessionID)
 	return err
 }
 
