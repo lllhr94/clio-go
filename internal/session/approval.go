@@ -39,6 +39,8 @@ func (op Operation) level() Level {
 
 type PreparedTool struct {
 	Operation
+	// Execute may return ErrUncertainToolEffect if the effect may have
+	// happened and the tool cannot confirm the outcome.
 	Execute func(context.Context) (string, error)
 	Release func()
 }
@@ -74,7 +76,10 @@ type Decision struct {
 	Answer                           ApprovalState
 }
 
-var ErrApprovalNotFound = errors.New("审批不存在。")
+var (
+	ErrApprovalNotFound    = errors.New("审批不存在。")
+	ErrUncertainToolEffect = errors.New("工具报告操作可能已生效，已停止续跑。")
+)
 
 const (
 	toolSkipped        = "同批工具调用未执行。"
@@ -204,12 +209,12 @@ func (r turnRunner) run(ctx context.Context, progress ToolProgress) (Turn, error
 			if err := ctx.Err(); err != nil {
 				return r.finish(ctx, err)
 			}
-			waiting, err := r.handleCall(ctx, &progress, call)
+			turn, err := r.handleCall(ctx, &progress, call)
 			if err != nil {
 				return r.finish(ctx, agent.ErrSave)
 			}
-			if waiting.Status == WaitingApproval {
-				return waiting, nil
+			if turn.Status == WaitingApproval || turn.Status == Failed {
+				return turn, nil
 			}
 		}
 	}
@@ -230,22 +235,37 @@ func (r turnRunner) handleCall(ctx context.Context, p *ToolProgress, call agent.
 		if err := r.repo.SaveTools(ctx, r.cmd, *p, false); err != nil {
 			return Turn{}, err
 		}
-		execute(ctx, p, call, tool)
+		return r.execute(ctx, p, call, tool, false)
 	}
 	return Turn{}, r.repo.SaveTools(context.WithoutCancel(ctx), r.cmd, *p, false)
 }
 
-func execute(ctx context.Context, p *ToolProgress, call agent.ToolCall, tool PreparedTool) {
-	if ctx.Err() != nil {
-		p.result(call, toolSkipped, true)
-		return
+func (r turnRunner) execute(ctx context.Context, p *ToolProgress, call agent.ToolCall, tool PreparedTool, skipSiblings bool) (Turn, error) {
+	text, failed := toolSkipped, true
+	var detail string
+	var uncertain bool
+	if ctx.Err() == nil {
+		var err error
+		text, err = tool.Execute(ctx)
+		failed = err != nil
+		switch {
+		case errors.Is(err, ErrUncertainToolEffect):
+			detail, uncertain = ErrUncertainToolEffect.Error(), true
+		case failed:
+			detail = agent.PublicToolDetail(err)
+		}
+		if failed {
+			text = detail
+		}
 	}
-	text, err := tool.Execute(ctx)
-	if err != nil {
-		p.result(call, UnknownToolOutcome, true)
-		return
+	p.result(call, text, failed)
+	if uncertain || skipSiblings {
+		p.skipRemaining()
 	}
-	p.result(call, text, false)
+	if detail != "" {
+		return r.repo.RecordToolFailure(context.WithoutCancel(ctx), r.cmd, *p, detail, uncertain)
+	}
+	return Turn{}, r.repo.SaveTools(context.WithoutCancel(ctx), r.cmd, *p, false)
 }
 
 // Decide is the trusted node entry point for approval answers. A transport
@@ -277,7 +297,7 @@ func Decide(ctx context.Context, repo Repository, engine agent.Engine, d Decisio
 		}
 		return turn, err
 	}
-	if turn.Status == WaitingApproval {
+	if turn.Status == WaitingApproval || turn.Status == Failed {
 		return turn, nil
 	}
 	return r.run(ctx, p)
@@ -300,9 +320,11 @@ func (r turnRunner) applyAnswer(ctx context.Context, approval Approval, p *ToolP
 			if err != nil {
 				return turn, err
 			}
-			execute(ctx, p, call, tool)
-			p.skipRemaining()
-			return turn, r.repo.SaveTools(context.WithoutCancel(ctx), r.cmd, *p, false)
+			outcome, err := r.execute(ctx, p, call, tool, true)
+			if err != nil {
+				return turn, err
+			}
+			return outcome, nil
 		}
 		advance.Void = true
 		if blocked == "" {

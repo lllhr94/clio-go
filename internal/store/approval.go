@@ -42,6 +42,28 @@ func (s *Store) SaveTools(ctx context.Context, c session.Command, p session.Tool
 	return s.write(ctx, func(tx *sql.Tx) error { return saveTools(ctx, tx, c, p, checkpoint) })
 }
 
+func (s *Store) RecordToolFailure(ctx context.Context, c session.Command, p session.ToolProgress, detail string, uncertain bool) (session.Turn, error) {
+	var t session.Turn
+	err := s.write(ctx, func(tx *sql.Tx) error {
+		if err := saveTools(ctx, tx, c, p, false); err != nil {
+			return err
+		}
+		if uncertain {
+			var err error
+			t, err = finish(ctx, tx, c, session.Active, session.Failed, detail)
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE turns SET detail=? WHERE session=? AND request=?`, detail, c.SessionID, c.RequestID); err != nil {
+			return err
+		}
+		return appendEvent(ctx, tx, c, session.ToolFailedEvent, detail)
+	})
+	if err != nil {
+		return session.Turn{}, err
+	}
+	return t, nil
+}
+
 func (s *Store) Pause(ctx context.Context, c session.Command, pending session.Approval) (session.Turn, error) {
 	var t session.Turn
 	err := s.write(ctx, func(tx *sql.Tx) error {
@@ -61,7 +83,7 @@ func (s *Store) Pause(ctx context.Context, c session.Command, pending session.Ap
 
 func waitApproval(ctx context.Context, tx *sql.Tx, c session.Command, pending session.Approval, from session.Status) (session.Turn, error) {
 	pending.ID, pending.State = rand.Text(), session.Pending
-	payload, err := json.Marshal(pending)
+	payload, err := json.Marshal(session.ApprovalEvent{Approval: pending, ResetCrashRestarts: true})
 	if err != nil {
 		return session.Turn{}, err
 	}
@@ -70,7 +92,7 @@ func waitApproval(ctx context.Context, tx *sql.Tx, c session.Command, pending se
 		return session.Turn{}, err
 	}
 	var id string
-	err = tx.QueryRowContext(ctx, `UPDATE turns SET status='waiting_approval',approval_id=?
+	err = tx.QueryRowContext(ctx, `UPDATE turns SET status='waiting_approval',approval_id=?,crash_restarts=0
 		WHERE session=? AND request=? AND status=? RETURNING request`, pending.ID, c.SessionID, c.RequestID, from).Scan(&id)
 	if err != nil {
 		return session.Turn{}, err
@@ -113,8 +135,11 @@ func claimDecision(ctx context.Context, tx *sql.Tx, d session.Decision, tryLock 
 	}
 	switch t.Status {
 	case session.Active:
-		return finish(ctx, tx, c, session.Interrupted, "")
+		return finish(ctx, tx, c, session.Active, session.Interrupted, "")
 	case session.ApprovalAnswered:
+		if t.CrashRestarts >= session.MaxCrashRestarts {
+			return finish(ctx, tx, c, session.ApprovalAnswered, session.Failed, "节点多次崩溃，已停止续跑")
+		}
 		return t, nil
 	case session.WaitingApproval:
 		if d.Answer != session.Approved && d.Answer != session.Denied {
@@ -122,14 +147,15 @@ func claimDecision(ctx context.Context, tx *sql.Tx, d session.Decision, tryLock 
 		}
 		answer := *t.Approval
 		answer.State = d.Answer
-		_, err := tx.ExecContext(ctx, `UPDATE turns SET status='approval_answered' WHERE session=? AND request=?`, c.SessionID, c.RequestID)
+		// Time spent waiting for an answer has its own restart count.
+		_, err := tx.ExecContext(ctx, `UPDATE turns SET status='approval_answered',crash_restarts=0 WHERE session=? AND request=?`, c.SessionID, c.RequestID)
 		if err != nil {
 			return t, err
 		}
 		if err := recordApproval(ctx, tx, c, answer, string(session.ApprovalAnswered)); err != nil {
 			return t, err
 		}
-		t.Approval, t.Status = &answer, session.ApprovalAnswered
+		t.Approval, t.Status, t.CrashRestarts = &answer, session.ApprovalAnswered, 0
 		return t, nil
 	default:
 		return t, errors.New("unexpected turn status for approval")
@@ -137,7 +163,7 @@ func claimDecision(ctx context.Context, tx *sql.Tx, d session.Decision, tryLock 
 }
 
 func recordApproval(ctx context.Context, tx *sql.Tx, c session.Command, a session.Approval, kind string) error {
-	payload, err := json.Marshal(a)
+	payload, err := json.Marshal(session.ApprovalEvent{Approval: a, ResetCrashRestarts: kind == string(session.ApprovalAnswered)})
 	if err != nil {
 		return err
 	}

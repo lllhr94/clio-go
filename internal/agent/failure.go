@@ -3,6 +3,9 @@ package agent
 import (
 	"context"
 	"errors"
+	"io/fs"
+	"runtime"
+	"syscall"
 )
 
 var (
@@ -20,6 +23,35 @@ var (
 // PublicDetail returns only local, fixed messages. Even a known error may
 // have been wrapped with a URL, Authorization header or provider response.
 func PublicDetail(err error) string {
+	return publicDetail(err, ErrModel.Error())
+}
+
+// PublicToolDetail uses fixed messages for recognized causes. Wrapped tool
+// errors can include paths, credentials or subprocess output.
+func PublicToolDetail(err error) string {
+	const (
+		windowsHandleDiskFull = syscall.Errno(39)  // ERROR_HANDLE_DISK_FULL
+		windowsDiskFull       = syscall.Errno(112) // ERROR_DISK_FULL
+	)
+	switch {
+	case errors.Is(err, syscall.ENOSPC), runtime.GOOS == "windows" &&
+		(errors.Is(err, windowsDiskFull) || errors.Is(err, windowsHandleDiskFull)):
+		return "工具执行失败，存储空间不足。"
+	case errors.Is(err, fs.ErrPermission):
+		return "工具执行失败，权限不足。"
+	case errors.Is(err, fs.ErrNotExist):
+		return "工具执行失败，操作对象不存在。"
+	case errors.Is(err, fs.ErrExist):
+		return "工具执行失败，操作对象已存在。"
+	case errors.Is(err, context.DeadlineExceeded):
+		return "工具执行超时。"
+	case errors.Is(err, context.Canceled):
+		return "工具执行已取消。"
+	}
+	return publicDetail(err, "工具执行失败。")
+}
+
+func publicDetail(err error, fallback string) string {
 	for _, known := range []error{ErrNoKey, ErrKeyStore, ErrInvalidKey, ErrForbidden, ErrRateLimit, ErrNetwork, ErrStream, ErrSave} {
 		if errors.Is(err, known) {
 			return known.Error()
@@ -28,5 +60,5 @@ func PublicDetail(err error) string {
 	if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
 		return "回合已中断。"
 	}
-	return ErrModel.Error()
+	return fallback
 }

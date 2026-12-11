@@ -46,7 +46,7 @@ func (s *Store) recoverActive(ctx context.Context, tx *sql.Tx) error {
 			return err
 		}
 		if release != nil {
-			_, err = finish(ctx, tx, c, session.Interrupted, "")
+			_, err = finish(ctx, tx, c, session.Active, session.Interrupted, "")
 			if err := errors.Join(err, release()); err != nil {
 				return err
 			}
@@ -133,7 +133,7 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (b
 	}
 	if open != "" {
 		stale := session.Command{SessionID: c.SessionID, RequestID: open}
-		t, err = finish(ctx, tx, stale, session.Interrupted, "")
+		t, err = finish(ctx, tx, stale, session.Active, session.Interrupted, "")
 		if err != nil || open == c.RequestID {
 			return t, err
 		}

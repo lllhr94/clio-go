@@ -83,11 +83,16 @@ func (s *Snapshot) Apply(e Event) error {
 				return ErrGap
 			}
 			t.Reply += e.Text
-		case string(Completed), string(Interrupted), string(Failed):
+		case ToolFailedEvent:
 			if t.Status != Active {
 				return ErrGap
 			}
-			t.Status, t.Detail = Status(e.Kind), e.Text
+			t.Detail = e.Text
+		case string(Completed), string(Interrupted), string(Failed):
+			if t.Status != Active && (t.Status != ApprovalAnswered || e.Kind != string(Failed)) {
+				return ErrGap
+			}
+			t.Status, t.Detail, t.Approval = Status(e.Kind), e.Text, nil
 		default:
 			if err := t.applyApproval(e); err != nil {
 				return err
@@ -99,15 +104,21 @@ func (s *Snapshot) Apply(e Event) error {
 }
 
 const (
+	ToolFailedEvent        = "tool_failed"
 	ApprovalVoidedEvent    = "approval_voided"
 	ApprovalResumedEvent   = "approval_resumed"
 	ApprovalRecoveredEvent = "approval_recovered"
 )
 
+type ApprovalEvent struct {
+	Approval
+	ResetCrashRestarts bool `json:",omitempty"`
+}
+
 func (t *Turn) applyApproval(e Event) error {
 	switch e.Kind {
 	case string(WaitingApproval), string(ApprovalAnswered), ApprovalVoidedEvent:
-		var a Approval
+		var a ApprovalEvent
 		if err := json.Unmarshal([]byte(e.Text), &a); err != nil || a.ID == "" {
 			return ErrGap
 		}
@@ -127,7 +138,10 @@ func (t *Turn) applyApproval(e Event) error {
 				return ErrGap
 			}
 		}
-		t.Approval = &a
+		t.Approval = &a.Approval
+		if a.ResetCrashRestarts {
+			t.CrashRestarts = 0
+		}
 	case ApprovalResumedEvent:
 		if t.Status != ApprovalAnswered || t.Approval == nil || t.Approval.ID != e.Text {
 			return ErrGap
@@ -153,6 +167,8 @@ type Repository interface {
 	History(context.Context, Command) ([]agent.Exchange, error)
 	// A new checkpoint also records the boundary in the accumulated reply.
 	SaveTools(ctx context.Context, command Command, progress ToolProgress, checkpoint bool) error
+	// An uncertain effect commits a terminal turn along with the failure.
+	RecordToolFailure(ctx context.Context, command Command, progress ToolProgress, detail string, uncertain bool) (Turn, error)
 	ReadTools(context.Context, Command) (ToolProgress, error)
 	Pause(context.Context, Command, Approval) (Turn, error)
 	// ClaimDecision saves the first answer and owns continuation until release.

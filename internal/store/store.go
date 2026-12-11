@@ -4,6 +4,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -238,7 +239,7 @@ func (s *Store) Delta(ctx context.Context, c session.Command, delta string) erro
 	})
 }
 
-func finish(ctx context.Context, tx *sql.Tx, c session.Command, status session.Status, detail string) (session.Turn, error) {
+func finish(ctx context.Context, tx *sql.Tx, c session.Command, from, status session.Status, detail string) (session.Turn, error) {
 	switch status {
 	case session.Completed, session.Interrupted, session.Failed:
 	default:
@@ -249,20 +250,23 @@ func finish(ctx context.Context, tx *sql.Tx, c session.Command, status session.S
 		return session.Turn{}, err
 	}
 	uncertain := progress.InFlight
+	var toolProgress any
 	if progress.CloseUnfinished() {
 		if status == session.Completed {
 			return session.Turn{}, errors.New("cannot complete a turn with unfinished tool calls")
 		}
-		if err := saveTools(ctx, tx, c, progress, false); err != nil {
+		payload, err := json.Marshal(progress)
+		if err != nil {
 			return session.Turn{}, err
 		}
+		toolProgress = string(payload)
 	}
 	if uncertain {
 		detail = strings.TrimSpace(detail + " " + session.UnknownToolOutcome)
 	}
-	var id string
-	err = tx.QueryRowContext(ctx, `UPDATE turns SET status=?,detail=? WHERE session=? AND request=? AND status='active'
-		RETURNING request`, status, detail, c.SessionID, c.RequestID).Scan(&id)
+	err = tx.QueryRowContext(ctx, `UPDATE turns SET status=?,approval_id=NULL,detail=coalesce(nullif(?,''),detail),
+		tool_progress=coalesce(?,tool_progress) WHERE session=? AND request=? AND status=? RETURNING detail`,
+		status, detail, toolProgress, c.SessionID, c.RequestID, from).Scan(&detail)
 	if err != nil {
 		return session.Turn{}, err
 	}
@@ -276,7 +280,7 @@ func (s *Store) Finish(ctx context.Context, c session.Command, status session.St
 	var t session.Turn
 	err := s.write(ctx, func(tx *sql.Tx) error {
 		var err error
-		t, err = finish(ctx, tx, c, status, detail)
+		t, err = finish(ctx, tx, c, session.Active, status, detail)
 		return err
 	})
 	return t, err
