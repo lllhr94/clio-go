@@ -7,7 +7,7 @@
 | 编号 | 测什么 | 用谁 | 结果 |
 |---|---|---|---|
 | INIT-1 | 能不能读懂自己的角色、列出工具 | Codex gpt-6.2-sol | 通过 |
-| INIT-2 | 同上 | Antigravity | 失败：没登录 |
+| INIT-2 | 同上，外加一次设计审查 | Antigravity gemini-4-neon xhigh | 通过（主人登录后重测）。跑命令要人工批准；审查意见具体、带数值，有一处把「顶栏高度」理解错了 |
 | INIT-3 | 同上 | Pi deepseek-v4.1-flash | 通过 |
 | INIT-4 | 同上 | Grok composer-2.5 | 通过 |
 | INIT-5 | 在单独的 worktree 里改文件，不影响主工作区 | Codex | 通过 |

@@ -6,7 +6,7 @@
 |---|---|---|---|
 | Codex | gpt-6.2-sol、gpt-6.2-astra、gpt-6.1-terra、gpt-6.1-sol、gpt-6-sol、gpt-6-astra、gpt-6-luna、gpt-5.6-luna | 能用 | 能开单独的 worktree |
 | Claude | opus-5-5、sonnet-5-5、fable-5-2、haiku-5-5 | 能用 | 总指挥本身；子代理只能以 Claude 的名义干活 |
-| Antigravity | gemini-4-neon、gemini-4-carbon、gemini-4-hydrogen 等 | **没登录** | 主人登录后才能派活 |
+| Antigravity | gemini-4-neon、gemini-4-carbon、gemini-4-hydrogen 等 | 能用 | 跑命令要主人点批准，派活尽量只读文件 |
 | Pi | deepseek-v4.1-flash（只有这一个） | 能用 | 适合便宜的杂活 |
 | Grok Build | grok-4.7、grok-4.6、composer-2.5 等 | 能用，额度少 | 2026-12-15 到期，之后只作备用 |
 
