@@ -29,7 +29,7 @@
    - **Clio 用在哪**：标点挤压与中西文间距仍按 `DESIGN.md` 第 4.2 节由 MyGo 上游与 `pangu-go` 过渡解决，Clio 不可借鉴现成代码；数字+英文标签（如 `DESIGN.md` 第 5.2 节第 6 项出处芯片）可直接用组件间距代替手打空格；`DESIGN.md` 第 3.3-3.4 节可参考区分「回答正文（1.65）」与「列表/引用/表格（1.35-1.60）」行距档位。
    - **代价**：原生渲染若要利用 `halt` 特性，需确认 MyGo / Core Text / DirectWrite 是否默认开启 OpenType `halt`。
 6. **字体许可证核实结论**
-   - `README_CN.md:238`、`AGENTS.md:485`、`skills/kami/references/design.md:1413` 明确：仓耳今楷（`TsangerJinKai02`）**仅个人非商用免费**，商用需另购授权，且发行包不内置；Clio 为 GPL-3.0 开源项目，**禁止引入仓耳今楷**。思源宋体（`Source Han Serif`）与 `JetBrains Mono` 为 `SIL OFL 1.1`（`README_CN.md:238`、`LICENSE-SourceHanSerifK.txt:6-7`），与 Clio 兼容。
+   - `README_CN.md:238`、`AGENTS.md:485`、`skills/kami/references/design.md:1413` 明确：仓耳今楷（`TsangerJinKai02`）**仅个人非商用免费**，商用需另购授权，且发行包不内置；Clio 只给主人自己用、不商用，所以**使用**没有问题；但仓库在 GitHub 上公开，字体文件**不提交进仓库**，放在本机不进 git 的目录里，自己编译时带上。思源宋体（`Source Han Serif`）与 `JetBrains Mono` 为 `SIL OFL 1.1`（`README_CN.md:238`、`LICENSE-SourceHanSerifK.txt:6-7`），与 Clio 兼容。
 
 ---
 
@@ -131,7 +131,7 @@
 
 ## 不值得学或不适用的部分
 
-1. **仓耳今楷字体与 Kami 专属色板**：仓耳今楷仅个人非商用免费（`README_CN.md:238`），与 Clio GPL-3.0 冲突；暖米色+油墨蓝属于 Kami 视觉身份，Clio 已有陶土体系（且不搬色值）。
+1. **仓耳今楷字体与 Kami 专属色板**：仓耳今楷仅个人非商用免费（`README_CN.md:238`），个人用可以，但字体文件不进公开仓库；暖米色+油墨蓝属于 Kami 视觉身份，Clio 已有陶土体系（且不搬色值）。
 2. **WeasyPrint / HTML 专属补丁与静态多语镜像**：`lint.py` 的 `rgba` 双矩形、`0.5pt+radius` 双圈、`hangul.py` U+2060、`hant.py` 拆正则等均针对 WeasyPrint 渲染缺陷；`plugins/kami/` 多目录全量拷贝镜像对 Go/MyGo 原生应用无必要。
 3. **全局锁定衬线体单字重 500 与禁粗斜体**：`design.md:9, 181-190` 适合静态打印单字体，但 Clio 已在 `DESIGN.md` 第 3.3-3.4 节明确 Regular/Bold 与 `300-600` 无极字重，不应反向限制。
 4. **Marp / `python-pptx` / Node MathJax 与产品官网 SEO 规则**：节点上安装 Kami 即可作为外部技能提供文档/幻灯片交付，Clio 本体无需内置；`design.md` 第 11 节落地页与 `llms.txt` 规范属于官网推广，与个人客户端无关。
