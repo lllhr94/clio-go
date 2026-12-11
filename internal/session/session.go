@@ -175,6 +175,8 @@ type Repository interface {
 	Delta(context.Context, Command, string) error
 	Finish(context.Context, Command, Status, string) (Turn, error)
 	History(context.Context, Command) ([]agent.Exchange, error)
+	// ReserveModelCall records a model call before dispatch. It returns false at the turn limit.
+	ReserveModelCall(context.Context, Command) (bool, error)
 	// A new checkpoint also records the boundary in the accumulated reply.
 	SaveTools(ctx context.Context, command Command, progress ToolProgress, checkpoint bool) error
 	// An uncertain effect commits a terminal turn along with the failure.

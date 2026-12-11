@@ -206,7 +206,7 @@ func TestVersionTwoApprovalMigration(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		db := openDB(t, path)
 		var version int
-		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 4 || db.NodeID() != "fixture-node" {
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 5 || db.NodeID() != "fixture-node" {
 			t.Fatalf("database version %d, node ID %q, error %v", version, db.NodeID(), err)
 		}
 		snap, err := db.Snapshot(ctx, "one")
@@ -281,7 +281,7 @@ func TestVersionFourTimelineMigration(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		db := openDB(t, path)
 		var version int
-		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 5 {
 			t.Fatalf("open %d: version=%d, err=%v", i, version, err)
 		}
 		snap, err := db.Snapshot(ctx, "one")
@@ -293,6 +293,38 @@ func TestVersionFourTimelineMigration(t *testing.T) {
 			t.Fatalf("migrated events: %+v, %v", events, err)
 		}
 		verifyTail(t, db, session.Snapshot{SessionID: "one"})
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestVersionFiveBackfillsPausedModelCalls(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "version-4.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if _, err := old.Exec(schema + migrateV2 + migrateV3 + migrateV4 + `
+		INSERT INTO sessions(id) VALUES('waiting'),('answered');
+		INSERT INTO turns(session,request,prompt,status,tool_progress) VALUES
+			('waiting','r','old','waiting_approval','{"Steps":[{},{}],"InFlight":false}'),
+			('answered','r','old','approval_answered','{"Steps":[{}],"InFlight":false}');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		db := openDB(t, path)
+		for id, want := range map[string]int{"waiting": 2, "answered": 1} {
+			var calls int
+			if err := db.db.QueryRowContext(ctx, "SELECT model_calls FROM turns WHERE session=?", id).Scan(&calls); err != nil || calls != want {
+				t.Fatalf("open %d, session %s: got %d calls, want %d, error=%v", i, id, calls, want, err)
+			}
+		}
 		if err := db.Close(); err != nil {
 			t.Fatal(err)
 		}

@@ -69,6 +69,7 @@ func runLoop(ctx context.Context, model *ai.Model, stream upstream.StreamFn, inp
 			return &upstream.BeforeToolCallResult{Block: true, Terminate: true}
 		},
 		FinishTurn: func(_ context.Context, turn upstream.AgentTurnContext) upstream.AgentTurnDecision {
+			// End after one model response so the session can handle the tool batch.
 			result.Paused, checkpointErr = toolBatch(turn.Message)
 			return upstream.TurnEnd
 		},

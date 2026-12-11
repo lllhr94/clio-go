@@ -58,8 +58,9 @@ type RunResult struct {
 	Paused *ToolBatch // the session must handle this batch before calling Run again
 }
 
-// Engine delivers text in order and returns after the last callback. The
-// execution node handles every tool call before the model can continue.
+// Each Engine.Run makes at most one model call, delivers text in order,
+// and returns after the last callback. The execution node handles every
+// tool call before the model can continue.
 type Engine interface {
 	Run(ctx context.Context, input RunInput, emit func(string) error) (RunResult, error)
 }

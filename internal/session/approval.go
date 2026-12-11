@@ -39,8 +39,9 @@ func (op Operation) level() Level {
 
 type PreparedTool struct {
 	Operation
-	// Execute may return ErrUncertainToolEffect if the effect may have
-	// happened and the tool cannot confirm the outcome.
+	// Execute must honor cancellation and return after stopping the operation.
+	// Return ErrUncertainToolEffect if the effect may have happened and the
+	// tool cannot confirm the outcome.
 	Execute func(context.Context) (string, error)
 	Release func()
 }
@@ -193,6 +194,16 @@ func (r turnRunner) run(ctx context.Context, progress ToolProgress) (Turn, error
 		input.Tools = append(input.Tools, tool.Spec)
 	}
 	for {
+		reserved, err := r.repo.ReserveModelCall(ctx, r.cmd)
+		if err != nil {
+			if ctx.Err() != nil {
+				return r.finish(ctx, ctx.Err())
+			}
+			return r.finish(ctx, agent.ErrSave)
+		}
+		if !reserved {
+			return r.finish(ctx, agent.ErrTurnStepLimit)
+		}
 		input.Steps = progress.Steps
 		result, err := runBatched(ctx, r.engine, input, func(text string) error {
 			return r.repo.Delta(context.WithoutCancel(ctx), r.cmd, text)
@@ -247,17 +258,24 @@ func (r turnRunner) execute(ctx context.Context, p *ToolProgress, call agent.Too
 	var detail string
 	var uncertain bool
 	if ctx.Err() == nil {
-		var err error
-		text, err = tool.Execute(ctx)
-		failed = err != nil
+		// Wait for cancellation to stop the operation before releasing its guard.
+		toolCtx, cancel := context.WithTimeoutCause(ctx, agent.DefaultToolTimeout, agent.ErrToolTimeout)
+		output, err := tool.Execute(toolCtx)
+		cause := context.Cause(toolCtx)
+		cancel()
 		switch {
 		case errors.Is(err, ErrUncertainToolEffect):
 			detail, uncertain = ErrUncertainToolEffect.Error(), true
-		case failed:
+		// A tool that reports success did finish, even at the deadline.
+		case err != nil && cause == agent.ErrToolTimeout:
+			detail = agent.PublicToolDetail(cause)
+		case err != nil:
 			detail = agent.PublicToolDetail(err)
 		}
-		if failed {
+		if detail != "" {
 			text = detail
+		} else {
+			text, failed = output, false
 		}
 	}
 	p.result(call, text, failed)
