@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"math/rand"
+	"runtime"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -207,6 +208,11 @@ func (a *readingProbe) setBoard(kind string) {
 	a.board.Set(kind)
 }
 
+// touchScreen says fingers scroll the reply. MyGo's Selectable text takes a
+// finger's drag as a selection instead of a pan (egoist/mygo#3450), so on
+// phones the reply is not selectable until that is fixed.
+var touchScreen = runtime.GOOS == "ios" || runtime.GOOS == "android"
+
 func (a *readingProbe) view() {
 	a.frame = ui.OnFrame(a.stream)
 	options := &markdown.Options{
@@ -215,7 +221,8 @@ func (a *readingProbe) view() {
 			"clio-image": a.imageCard,
 			"clio-file":  a.fileCard,
 		},
-		Reveal: &markdown.Reveal{Unit: markdown.ByWord, CatchUp: 150 * time.Millisecond, Fade: 200 * time.Millisecond},
+		Reveal:         &markdown.Reveal{Unit: markdown.ByWord, CatchUp: 150 * time.Millisecond, Fade: 200 * time.Millisecond},
+		ShareSelection: touchScreen,
 	}
 	page := s.Of(s.Width(s.Fill), s.Height(s.Fill), s.Padding(16), s.Gap(12))
 	ui.Column().Style(page).Children(func() {
