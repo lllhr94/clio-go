@@ -16,7 +16,7 @@ func combineUserText(messages []ai.Message) []ai.Message {
 			a, aOK := userText(merged[n-1])
 			b, bOK := userText(m)
 			if aOK && bOK {
-				merged[n-1] = ai.NewUserText(a+"\n\n"+b, 0)
+				merged[n-1] = ai.NewUserText(a+"\n\n"+b, m.(ai.UserMessage).Timestamp)
 				continue
 			}
 		}
@@ -65,6 +65,13 @@ func normalizePayload(custom bool) func(any, *ai.Model) (any, error) {
 			// Claude combines consecutive roles server-side. Do this locally
 			// for compatible services and keep tool_result blocks first.
 			if messages, ok := body["messages"].([]map[string]any); ok {
+				// Pi adds cache_control to the last user block. Keep older user
+				// text in block form too so only the breakpoint moves.
+				for _, message := range messages {
+					if text, ok := message["content"].(string); ok && message["role"] == "user" {
+						message["content"] = contentBlocks(text)
+					}
+				}
 				body["messages"] = joinUserTurns(messages, "content")
 			}
 		case ai.APIGoogleGenerativeAI:

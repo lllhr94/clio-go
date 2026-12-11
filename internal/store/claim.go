@@ -4,8 +4,10 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"github.com/lllhr94/clio-go/internal/session"
+	"github.com/lllhr94/clio-go/internal/timeline"
 )
 
 // Kernel ownership spans model execution and drops even on a hard kill.
@@ -141,13 +143,19 @@ func claim(ctx context.Context, tx *sql.Tx, c session.Command, tryLock func() (b
 	if _, err := tx.ExecContext(ctx, "INSERT INTO sessions(id) VALUES(?) ON CONFLICT DO NOTHING", c.SessionID); err != nil {
 		return t, err
 	}
-	_, err = tx.ExecContext(ctx, `INSERT INTO turns(session,request,prompt,status,start_seq)
-		SELECT id,?,?,'active',last_seq+1 FROM sessions WHERE id=?`, c.RequestID, c.Prompt, c.SessionID)
+	now := time.Now()
+	loc := timeline.Location(c.TimeZone)
+	// Keep the original local time even if the node's zone or tzdata changes.
+	_, offset := now.In(loc).Zone()
+	startedAt, zone := now.UnixMilli(), loc.String()
+	_, err = tx.ExecContext(ctx, `INSERT INTO turns(session,request,prompt,status,start_seq,started_at_ms,time_zone,utc_offset_seconds)
+		SELECT id,?,?,'active',last_seq+1,?,?,? FROM sessions WHERE id=?`, c.RequestID, c.Prompt, startedAt, zone, offset, c.SessionID)
 	if err != nil {
 		return t, err
 	}
-	t = session.Turn{RequestID: c.RequestID, Prompt: c.Prompt, Status: session.Active}
-	return t, appendEvent(ctx, tx, c, "started", c.Prompt)
+	t = session.Turn{RequestID: c.RequestID, Prompt: c.Prompt, Status: session.Active,
+		StartedAtMS: &startedAt, TimeZone: zone, UTCOffsetSeconds: &offset}
+	return t, appendEventAt(ctx, tx, c, "started", c.Prompt, startedAt)
 }
 
 func rejectBusy(ctx context.Context, tx *sql.Tx, c session.Command) (session.Turn, error) {

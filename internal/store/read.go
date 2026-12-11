@@ -19,13 +19,14 @@ func result(ctx context.Context, db rowReader, id, request string) (session.Turn
 	return scanTurn(row)
 }
 
-const turnFields = `t.request,t.prompt,t.reply,t.status,t.detail,t.crash_restarts,a.payload`
+const turnFields = `t.request,t.prompt,t.reply,t.status,t.detail,t.crash_restarts,a.payload,t.started_at_ms,t.time_zone,t.utc_offset_seconds`
 const joinApproval = `LEFT JOIN approvals a ON a.session=t.session AND a.request=t.request AND a.id=t.approval_id`
 
 func scanTurn(row interface{ Scan(...any) error }, prefix ...any) (session.Turn, error) {
 	var t session.Turn
 	var payload sql.NullString
-	if err := row.Scan(append(prefix, &t.RequestID, &t.Prompt, &t.Reply, &t.Status, &t.Detail, &t.CrashRestarts, &payload)...); err != nil {
+	if err := row.Scan(append(prefix, &t.RequestID, &t.Prompt, &t.Reply, &t.Status, &t.Detail, &t.CrashRestarts, &payload,
+		&t.StartedAtMS, &t.TimeZone, &t.UTCOffsetSeconds)...); err != nil {
 		return t, err
 	}
 	if payload.Valid {
@@ -65,7 +66,7 @@ func (s *Store) Snapshot(ctx context.Context, id string) (session.Snapshot, erro
 // History reads the model transcript. The visual reply aggregates all deltas;
 // the checkpoint offset separates the final text from preceding tool batches.
 func (s *Store) History(ctx context.Context, c session.Command) ([]agent.Exchange, error) {
-	rows, err := s.db.QueryContext(ctx, `SELECT prompt,reply,reply_checkpoint,status,tool_progress
+	rows, err := s.db.QueryContext(ctx, `SELECT prompt,reply,reply_checkpoint,status,tool_progress,started_at_ms,utc_offset_seconds
 		FROM turns WHERE session=? AND request<>? AND status IN ('completed','interrupted','failed') ORDER BY start_seq`,
 		c.SessionID, c.RequestID)
 	if err != nil {
@@ -79,7 +80,7 @@ func (s *Store) History(ctx context.Context, c session.Command) ([]agent.Exchang
 		var checkpoint int
 		var status session.Status
 		var payload []byte
-		if err := rows.Scan(&exchange.Prompt, &reply, &checkpoint, &status, &payload); err != nil {
+		if err := rows.Scan(&exchange.Prompt, &reply, &checkpoint, &status, &payload, &exchange.StartedAtMS, &exchange.UTCOffsetSeconds); err != nil {
 			return nil, err
 		}
 		if checkpoint < 0 || checkpoint > len(reply) {
@@ -103,8 +104,10 @@ func (s *Store) EventsAfter(ctx context.Context, id string, after int64) ([]sess
 	}
 	// The LEFT JOIN retains the high water mark even if the whole tail was
 	// pruned. Reading it separately would race with both commits and pruning.
-	rows, err := s.db.QueryContext(ctx, `SELECT s.last_seq,e.seq,e.request,e.kind,e.text FROM sessions s
-		LEFT JOIN events e ON e.session=s.id AND e.seq>? WHERE s.id=? ORDER BY e.seq`, after, id)
+	rows, err := s.db.QueryContext(ctx, `SELECT s.last_seq,e.seq,e.request,e.kind,e.text,e.created_at_ms,COALESCE(t.time_zone,''),t.utc_offset_seconds
+		FROM sessions s LEFT JOIN events e ON e.session=s.id AND e.seq>?
+		LEFT JOIN turns t ON e.kind='started' AND t.session=e.session AND t.request=e.request
+		WHERE s.id=? ORDER BY e.seq`, after, id)
 	if err != nil {
 		return nil, err
 	}
@@ -114,7 +117,8 @@ func (s *Store) EventsAfter(ctx context.Context, id string, after int64) ([]sess
 	for rows.Next() {
 		var seq sql.NullInt64
 		var request, kind, body sql.NullString
-		if err := rows.Scan(&last, &seq, &request, &kind, &body); err != nil {
+		e := session.Event{SessionID: id}
+		if err := rows.Scan(&last, &seq, &request, &kind, &body, &e.CreatedAtMS, &e.TimeZone, &e.UTCOffsetSeconds); err != nil {
 			return nil, err
 		}
 		if !seq.Valid {
@@ -124,7 +128,8 @@ func (s *Store) EventsAfter(ctx context.Context, id string, after int64) ([]sess
 		if seq.Int64 != next {
 			return nil, session.ErrGap
 		}
-		events = append(events, session.Event{SessionID: id, Seq: next, RequestID: request.String, Kind: kind.String, Text: body.String})
+		e.Seq, e.RequestID, e.Kind, e.Text = next, request.String, kind.String, body.String
+		events = append(events, e)
 	}
 	if err := rows.Err(); err != nil {
 		return nil, err

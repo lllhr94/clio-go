@@ -145,6 +145,7 @@ type turnRunner struct {
 	repo   Repository
 	engine agent.Engine
 	cmd    Command
+	turn   Turn
 	tools  []Tool
 }
 
@@ -186,7 +187,8 @@ func (r turnRunner) run(ctx context.Context, progress ToolProgress) (Turn, error
 	if err != nil {
 		return r.finish(ctx, agent.ErrSave)
 	}
-	input := agent.RunInput{History: history, Prompt: r.cmd.Prompt}
+	input := agent.RunInput{History: history, Prompt: r.cmd.Prompt,
+		StartedAtMS: r.turn.StartedAtMS, TimeZone: r.turn.TimeZone, UTCOffsetSeconds: r.turn.UTCOffsetSeconds}
 	for _, tool := range r.tools {
 		input.Tools = append(input.Tools, tool.Spec)
 	}
@@ -281,7 +283,8 @@ func Decide(ctx context.Context, repo Repository, engine agent.Engine, d Decisio
 		return turn, err
 	}
 	defer func() { err = errors.Join(err, release()) }()
-	r := turnRunner{repo: repo, engine: engine, cmd: Command{d.SessionID, d.RequestID, turn.Prompt}, tools: tools}
+	cmd := Command{SessionID: d.SessionID, RequestID: d.RequestID, Prompt: turn.Prompt, TimeZone: turn.TimeZone}
+	r := turnRunner{repo: repo, engine: engine, cmd: cmd, turn: turn, tools: tools}
 	p, err := repo.ReadTools(ctx, r.cmd)
 	if err != nil {
 		return turn, err

@@ -11,7 +11,10 @@ import (
 	"github.com/lllhr94/clio-go/internal/agent"
 )
 
-type Command struct{ SessionID, RequestID, Prompt string }
+type Command struct {
+	SessionID, RequestID, Prompt string
+	TimeZone                     string `json:",omitempty"` // optional IANA time zone
+}
 
 type Status string
 
@@ -26,13 +29,16 @@ const (
 )
 
 type Turn struct {
-	RequestID     string
-	Prompt        string
-	Reply         string
-	Status        Status
-	Detail        string    `json:",omitempty"`
-	Approval      *Approval `json:",omitempty"`
-	CrashRestarts int       `json:",omitempty"`
+	RequestID        string
+	Prompt           string
+	Reply            string
+	Status           Status
+	Detail           string    `json:",omitempty"`
+	Approval         *Approval `json:",omitempty"`
+	CrashRestarts    int       `json:",omitempty"`
+	StartedAtMS      *int64    `json:",omitempty"`
+	TimeZone         string    `json:",omitempty"`
+	UTCOffsetSeconds *int      `json:"-"`
 }
 
 type Event struct {
@@ -40,6 +46,9 @@ type Event struct {
 	Seq                  int64
 	Kind                 string
 	Text                 string
+	CreatedAtMS          *int64 `json:",omitempty"`
+	TimeZone             string `json:",omitempty"` // set on started events
+	UTCOffsetSeconds     *int   `json:"-"`
 }
 
 type Snapshot struct {
@@ -68,7 +77,8 @@ func (s *Snapshot) Apply(e Event) error {
 				return ErrGap
 			}
 		}
-		s.Turns = append(s.Turns, Turn{RequestID: e.RequestID, Prompt: e.Text, Status: Active})
+		s.Turns = append(s.Turns, Turn{RequestID: e.RequestID, Prompt: e.Text, Status: Active,
+			StartedAtMS: e.CreatedAtMS, TimeZone: e.TimeZone, UTCOffsetSeconds: e.UTCOffsetSeconds})
 	} else {
 		if len(s.Turns) == 0 {
 			return ErrGap
@@ -208,7 +218,8 @@ func Send(ctx context.Context, repo Repository, engine agent.Engine, cmd Command
 		return turn, err
 	}
 	defer func() { err = errors.Join(err, release()) }()
-	return (turnRunner{repo: repo, engine: engine, cmd: cmd, tools: tools}).run(ctx, ToolProgress{})
+	cmd.TimeZone = turn.TimeZone
+	return (turnRunner{repo: repo, engine: engine, cmd: cmd, turn: turn, tools: tools}).run(ctx, ToolProgress{})
 }
 
 func (r turnRunner) finish(ctx context.Context, err error) (Turn, error) {

@@ -1,6 +1,7 @@
 package pi
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"path/filepath"
@@ -28,8 +29,22 @@ func TestPiContinuesFromDurableToolResults(t *testing.T) {
 	}
 	defer db.Close()
 	requests := 0
+	var firstPrompt []byte
 	engine := scriptedPi{stream: func(_ context.Context, model *ai.Model, req ai.TranscriptContext, _ *ai.SimpleStreamOptions) *ai.AssistantMessageEventStream {
 		requests++
+		for _, message := range req.Messages {
+			if user, ok := message.(ai.UserMessage); ok {
+				prompt, err := json.Marshal(user)
+				if err != nil || user.Timestamp == 0 {
+					t.Errorf("invalid stored user prompt: %s, %v", prompt, err)
+				}
+				if requests == 1 {
+					firstPrompt = prompt
+				} else if !bytes.Equal(firstPrompt, prompt) {
+					t.Errorf("user prompt changed on resume: %s / %s", firstPrompt, prompt)
+				}
+			}
+		}
 		text := "我来记录。"
 		message := reply(model, text)
 		if requests == 1 {
@@ -75,7 +90,7 @@ func TestPiContinuesFromDurableToolResults(t *testing.T) {
 			}, nil
 		},
 	}
-	c := session.Command{SessionID: "one", RequestID: "request", Prompt: "记一条笔记"}
+	c := session.Command{SessionID: "one", RequestID: "request", Prompt: "记一条笔记", TimeZone: "Asia/Shanghai"}
 	waiting, err := session.Send(ctx, db, engine, c, tool)
 	if err != nil || waiting.Status != session.WaitingApproval || waiting.Reply != "我来记录。" || waiting.Approval == nil || requests != 1 || effects != 0 {
 		t.Fatalf("pause: %+v, %d requests, %d effects, %v", waiting, requests, effects, err)

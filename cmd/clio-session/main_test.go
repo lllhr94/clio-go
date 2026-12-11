@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"testing"
 
 	"github.com/lllhr94/clio-go/internal/agent"
@@ -28,10 +29,11 @@ func TestMockSendReopenAndReplay(t *testing.T) {
 		}
 		return out.String()
 	}
-	args := []string{"send", "--mock", path, "demo", "r", "你好"}
+	args := []string{"send", "--mock", "--timezone", "Asia/Shanghai", path, "demo", "r", "你好"}
 	first := call(args...)
 	var turn session.Turn
-	if err := json.Unmarshal([]byte(first), &turn); err != nil || turn.Reply != "收到：你好" || turn.Status != session.Completed {
+	if err := json.Unmarshal([]byte(first), &turn); err != nil || turn.Reply != "收到：你好" ||
+		turn.Status != session.Completed || turn.StartedAtMS == nil || turn.TimeZone != "Asia/Shanghai" {
 		t.Fatalf("reply: %+v %v", turn, err)
 	}
 	if again := call(args...); again != first {
@@ -41,14 +43,14 @@ func TestMockSendReopenAndReplay(t *testing.T) {
 		t.Fatalf("request lookup differs: %s", got)
 	}
 	var snap session.Snapshot
-	if err := json.Unmarshal([]byte(call("show", path, "demo")), &snap); err != nil || snap.LastSeq != 3 || len(snap.Turns) != 1 || snap.Turns[0] != turn {
+	if err := json.Unmarshal([]byte(call("show", path, "demo")), &snap); err != nil || snap.LastSeq != 3 || len(snap.Turns) != 1 || !reflect.DeepEqual(snap.Turns[0], turn) {
 		t.Fatalf("snapshot: %+v %v", snap, err)
 	}
 	call("events", path, "demo", "1")
 	d := json.NewDecoder(&out)
 	for i, want := range []string{"收到：你好", ""} {
 		var e session.Event
-		if err := d.Decode(&e); err != nil || e.Seq != int64(i+2) || e.Text != want {
+		if err := d.Decode(&e); err != nil || e.Seq != int64(i+2) || e.Text != want || e.CreatedAtMS == nil {
 			t.Fatalf("event %d: %+v %v", i, e, err)
 		}
 	}

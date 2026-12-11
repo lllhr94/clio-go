@@ -9,9 +9,11 @@ import (
 // Exchange is a terminal turn in transcript order. An incomplete turn may
 // contain only the user's prompt or a partial reply.
 type Exchange struct {
-	Prompt, Reply string
-	Incomplete    bool
-	Steps         []ToolStep
+	Prompt, Reply    string
+	StartedAtMS      *int64
+	UTCOffsetSeconds *int
+	Incomplete       bool
+	Steps            []ToolStep
 }
 
 type ToolSpec struct {
@@ -43,10 +45,13 @@ type ToolStep struct {
 }
 
 type RunInput struct {
-	History []Exchange
-	Prompt  string
-	Steps   []ToolStep // answered batches in the current turn
-	Tools   []ToolSpec
+	History          []Exchange
+	Prompt           string
+	StartedAtMS      *int64
+	TimeZone         string
+	UTCOffsetSeconds *int
+	Steps            []ToolStep // answered batches in the current turn
+	Tools            []ToolSpec
 }
 
 type RunResult struct {

@@ -107,13 +107,13 @@ func TestConcurrentCommandsAndReplay(t *testing.T) {
 	}
 	close(resume)
 	a, b := <-first, <-duplicate
-	if a.err != nil || b.err != nil || a.turn != b.turn || a.turn.Status != session.Completed || a.turn.Reply != "part two" {
+	if a.err != nil || b.err != nil || !reflect.DeepEqual(a.turn, b.turn) || a.turn.Status != session.Completed || a.turn.Reply != "part two" {
 		t.Fatalf("replay mismatch: %+v %+v", a, b)
 	}
 	if again, err := session.Send(ctx, other, unexpected, rejected); err != nil || again != busy {
 		t.Fatalf("rejection changed: %+v %v", again, err)
 	}
-	if err := session.CatchUp(ctx, other, &snap); err != nil || snap.LastSeq != 4 || snap.Turns[0] != a.turn {
+	if err := session.CatchUp(ctx, other, &snap); err != nil || snap.LastSeq != 4 || !reflect.DeepEqual(snap.Turns[0], a.turn) {
 		t.Fatalf("tail: %+v %v", snap, err)
 	}
 	conflict := c
@@ -128,7 +128,7 @@ func TestConcurrentCommandsAndReplay(t *testing.T) {
 	})
 	c.RequestID = "third"
 	_, err = session.Send(ctx, other, next, c)
-	want := []agent.Exchange{{Prompt: "question", Reply: "part two"}}
+	want := []agent.Exchange{{Prompt: "question", Reply: "part two", StartedAtMS: a.turn.StartedAtMS, UTCOffsetSeconds: a.turn.UTCOffsetSeconds}}
 	if err != nil || !reflect.DeepEqual(history, want) {
 		t.Fatalf("next turn history: %+v %v", history, err)
 	}
@@ -155,15 +155,16 @@ func TestFailedRunReplaysPartialResult(t *testing.T) {
 		t.Fatalf("error in event history: %+v %v", events, err)
 	}
 	again, err := session.Send(ctx, db, engine, cmd)
-	if err != nil || again != first || calls != 1 {
+	if err != nil || !reflect.DeepEqual(again, first) || calls != 1 {
 		t.Fatalf("failed replay: %+v %v (%d calls)", again, err, calls)
 	}
 	cmd.RequestID, cmd.Prompt = "no-reply", "second question"
 	noReply := engineFunc(func(context.Context, []agent.Exchange, string, func(string) error) error {
 		return agent.ErrModel
 	})
-	if turn, err := session.Send(ctx, db, noReply, cmd); err != nil || turn.Status != session.Failed {
-		t.Fatalf("failed without a reply: %+v %v", turn, err)
+	second, err := session.Send(ctx, db, noReply, cmd)
+	if err != nil || second.Status != session.Failed {
+		t.Fatalf("failed without a reply: %+v %v", second, err)
 	}
 	var history []agent.Exchange
 	next := engineFunc(func(_ context.Context, h []agent.Exchange, p string, emit func(string) error) error {
@@ -173,8 +174,8 @@ func TestFailedRunReplaysPartialResult(t *testing.T) {
 	cmd.RequestID, cmd.Prompt = "follow-up", "continue"
 	turn, err := session.Send(ctx, db, next, cmd)
 	want := []agent.Exchange{
-		{Prompt: "hello", Reply: "partial", Incomplete: true},
-		{Prompt: "second question", Incomplete: true},
+		{Prompt: "hello", Reply: "partial", Incomplete: true, StartedAtMS: first.StartedAtMS, UTCOffsetSeconds: first.UTCOffsetSeconds},
+		{Prompt: "second question", Incomplete: true, StartedAtMS: second.StartedAtMS, UTCOffsetSeconds: second.UTCOffsetSeconds},
 	}
 	if err != nil || turn.Status != session.Completed || !reflect.DeepEqual(history, want) {
 		t.Fatalf("history after failures: %+v, turn: %+v, error: %v", history, turn, err)
@@ -261,7 +262,7 @@ func TestKilledOwnerKeepsPartialReply(t *testing.T) {
 		t.Fatalf("recovery: %+v %v", snap, err)
 	}
 	turn, release, err := db.Claim(ctx, c)
-	if err != nil || release != nil || turn != snap.Turns[0] {
+	if err != nil || release != nil || !reflect.DeepEqual(turn, snap.Turns[0]) {
 		t.Fatalf("interrupted replay: %+v %v", turn, err)
 	}
 	c.RequestID = "new"
@@ -272,7 +273,8 @@ func TestKilledOwnerKeepsPartialReply(t *testing.T) {
 		return emit(p)
 	})
 	turn, err = session.Send(ctx, db, next, c)
-	want := []agent.Exchange{{Prompt: "question", Reply: "saved", Incomplete: true}}
+	want := []agent.Exchange{{Prompt: "question", Reply: "saved", Incomplete: true,
+		StartedAtMS: snap.Turns[0].StartedAtMS, UTCOffsetSeconds: snap.Turns[0].UTCOffsetSeconds}}
 	if err != nil || turn.Status != session.Completed || !reflect.DeepEqual(history, want) {
 		t.Fatalf("history after crash: %+v, turn: %+v, error: %v", history, turn, err)
 	}

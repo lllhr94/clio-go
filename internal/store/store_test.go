@@ -206,7 +206,7 @@ func TestVersionTwoApprovalMigration(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		db := openDB(t, path)
 		var version int
-		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 3 || db.NodeID() != "fixture-node" {
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 4 || db.NodeID() != "fixture-node" {
 			t.Fatalf("database version %d, node ID %q, error %v", version, db.NodeID(), err)
 		}
 		snap, err := db.Snapshot(ctx, "one")
@@ -258,6 +258,44 @@ func TestVersionThreeMigrationRollsBack(t *testing.T) {
 	}
 	if err := old.QueryRow("SELECT text FROM events").Scan(&event); err != nil || version != 2 || renamed != 0 || event != "keep" {
 		t.Fatalf("migration partially committed: %d, %d, %q, %v", version, renamed, event, err)
+	}
+}
+
+func TestVersionFourTimelineMigration(t *testing.T) {
+	ctx := t.Context()
+	path := filepath.Join(t.TempDir(), "version-3.db")
+	old, err := sql.Open("sqlite", path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer old.Close()
+	if _, err := old.Exec(schema + migrateV2 + migrateV3 + `
+		INSERT INTO sessions VALUES('one',2);
+		INSERT INTO turns(session,request,prompt,status,start_seq) VALUES('one','r','old','completed',1);
+		INSERT INTO events VALUES('one',1,'r','started','old'),('one',2,'r','completed','');`); err != nil {
+		t.Fatal(err)
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 2; i++ {
+		db := openDB(t, path)
+		var version int
+		if err := db.db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil || version != 4 {
+			t.Fatalf("open %d: version=%d, err=%v", i, version, err)
+		}
+		snap, err := db.Snapshot(ctx, "one")
+		if err != nil || !reflect.DeepEqual(snap.Turns, []session.Turn{{RequestID: "r", Prompt: "old", Status: session.Completed}}) {
+			t.Fatalf("migrated snapshot: %+v, %v", snap, err)
+		}
+		events, err := db.EventsAfter(ctx, "one", 0)
+		if err != nil || len(events) != 2 || events[0].CreatedAtMS != nil || events[1].CreatedAtMS != nil {
+			t.Fatalf("migrated events: %+v, %v", events, err)
+		}
+		verifyTail(t, db, session.Snapshot{SessionID: "one"})
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
