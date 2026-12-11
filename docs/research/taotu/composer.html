@@ -1,0 +1,1122 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Clio · 陶土主题 · 输入框六态对照</title>
+<style>
+  :root {
+    /* 陶土（Taotu）· 浅色用途变量 */
+    --stage-bg: #ECE7DD;
+    --stage-glow: rgba(255, 253, 248, 0.72);
+
+    --bg-canvas: #F9F7F1;
+    --surface-elevated: #FFFEFB;
+    --surface-glass: rgba(255, 254, 251, 0.70);
+    --surface-sunk: #F1EEE5;
+    --surface-sunk-deep: #E8E4D8;
+
+    --border-hairline: #E4DFD4;
+    --border-subtle: rgba(28, 26, 23, 0.065);
+    --border-strong: #D0C9BC;
+
+    --text-prose: #1C1A17;
+    --text-ui: #24211D;
+    --text-secondary: #57524B;
+    --text-muted: #676158;
+
+    --accent-mark: #DE7040;
+    --accent-text: #B44A22;
+
+    --action-primary-bg: #1C1A17;
+    --action-primary-fg: #FCFBF7;
+    --action-disabled-bg: #E8E4D8;
+    --action-disabled-fg: #676158;
+
+    --code-key: #5A544C;
+    --code-val: #B44A22;
+
+    /* 字体栈（助手宋体、界面一律系统黑体、代码 Maple Mono，零外部资源） */
+    --font-serif: "Source Serif 4", "Noto Serif SC", "Source Han Serif SC", "Songti SC", Georgia, serif;
+    --font-sans: "PingFang SC", "Microsoft YaHei UI", sans-serif;
+    --font-mono: "Maple Mono", "JetBrains Mono", "Cascadia Mono", "Consolas", monospace;
+
+    --r-card-input: 28px;
+    --r-pill: 9999px;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
+  }
+
+  html, body {
+    background: var(--stage-bg);
+    font-family: var(--font-sans);
+    color: var(--text-ui);
+  }
+
+  /* 严格 728px 宽框居中（696px 主体 + 左右各 16px），绝不使用 vh/vw */
+  body {
+    display: flex;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 24px 16px 28px;
+    background:
+      radial-gradient(ellipse 72% 36% at 50% 0%, var(--stage-glow), transparent 70%),
+      var(--stage-bg);
+  }
+
+  .sheet {
+    width: 696px;
+    flex: none;
+  }
+
+  /* 顶部精简说明眉区 */
+  .sheet-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 14px;
+    padding-bottom: 10px;
+    border-bottom: 0.75px solid var(--border-strong);
+  }
+
+  .sheet-title {
+    font-family: var(--font-serif);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-prose);
+    letter-spacing: 0.01em;
+  }
+
+  .sheet-sub {
+    font-size: 11.8px;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 2 列 × 3 行并排对照网格（340 + 16 + 340 = 696px） */
+  .grid {
+    display: grid;
+    grid-template-columns: 340px 340px;
+    gap: 16px;
+  }
+
+  .cell {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .cell-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 0 2px;
+  }
+
+  .cell-label {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-prose);
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .cell-num {
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 600;
+    color: var(--accent-text);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .cell-tag {
+    font-size: 11.2px;
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  /* 手机底部切片外框（340px 宽，内屏 332px 宽） */
+  .slice-shell {
+    padding: 4px;
+    border-radius: 36px;
+    background: linear-gradient(180deg, #DBD5C9 0%, #C7C0B2 100%);
+    box-shadow:
+      0 14px 32px rgba(28, 26, 23, 0.09),
+      0 3px 8px rgba(28, 26, 23, 0.04),
+      inset 0 1px 0 rgba(255, 254, 251, 0.82);
+  }
+
+  .slice-screen {
+    width: 332px;
+    position: relative;
+    overflow: hidden;
+    border-radius: 32px;
+    background: var(--bg-canvas);
+    box-shadow: inset 0 0 0 0.5px rgba(28, 26, 23, 0.08);
+  }
+
+  .row1 { height: 214px; }
+  .row2 { height: 266px; }
+  .row3 { height: 432px; }
+
+  /* 背后流过的会话正文（直观呈现磨砂玻璃透出与模糊效果） */
+  .bg-thread {
+    position: absolute;
+    inset: 0;
+    padding: 16px 16px 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .bg-prose {
+    font-family: var(--font-serif);
+    font-size: 14.5px;
+    line-height: 1.60;
+    color: var(--text-prose);
+    text-align: left;
+    margin-bottom: 9px;
+  }
+
+  .bg-table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 12px;
+    line-height: 1.32;
+    border-top: 0.75px solid var(--border-strong);
+    border-bottom: 0.75px solid var(--border-strong);
+    margin-bottom: 9px;
+  }
+
+  .bg-table th {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-muted);
+    text-align: left;
+    padding: 4.5px 0;
+    border-bottom: 0.5px solid var(--border-hairline);
+  }
+
+  .bg-table td {
+    padding: 5px 0;
+    border-bottom: 0.5px solid var(--border-subtle);
+    color: var(--text-secondary);
+  }
+
+  .bg-table tr:last-child td { border-bottom: none; }
+  .bg-table .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .bg-table .param { color: var(--text-ui); font-weight: 500; }
+  .bg-table .new-val { color: var(--text-prose); font-weight: 600; }
+
+  .bg-code {
+    background: var(--surface-sunk);
+    border: 0.5px solid var(--border-hairline);
+    border-radius: 11px;
+    overflow: hidden;
+    margin-bottom: 9px;
+  }
+
+  .bg-code-head {
+    height: 21px;
+    padding: 0 10px;
+    background: var(--surface-sunk-deep);
+    border-bottom: 0.5px solid var(--border-hairline);
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    color: var(--text-muted);
+  }
+
+  .bg-code-file {
+    font-family: var(--font-mono);
+    color: var(--text-secondary);
+    font-weight: 500;
+  }
+
+  .bg-code-body {
+    padding: 6px 10px;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    line-height: 1.46;
+    color: var(--text-ui);
+    white-space: pre;
+  }
+
+  .ck { color: var(--code-key); }
+  .cv { color: var(--code-val); font-weight: 500; }
+
+  .bg-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-bottom: 10px;
+  }
+
+  .bg-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    height: 22px;
+    padding: 0 9px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bg-chip-dot {
+    width: 4.5px;
+    height: 4.5px;
+    border-radius: var(--r-pill);
+    background: var(--accent-mark);
+    flex: none;
+  }
+
+  /* 第 6 格用：用户气泡 + 头像 + 助手署名 + 120 点粒子球 */
+  .user-row {
+    display: flex;
+    justify-content: flex-end;
+    align-items: flex-start;
+    gap: 7px;
+    margin-top: 8px;
+    margin-bottom: 12px;
+  }
+
+  .user-bubble {
+    background: var(--surface-sunk);
+    color: var(--text-ui);
+    border-radius: 17px;
+    padding: 7.5px 12px;
+    font-size: 13.2px;
+    line-height: 1.44;
+    text-align: left;
+    max-width: 236px;
+  }
+
+  .user-avatar {
+    width: 24px;
+    height: 24px;
+    border-radius: var(--r-pill);
+    overflow: hidden;
+    flex: none;
+    display: inline-flex;
+  }
+
+  .assistant-byline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin-bottom: 6px;
+  }
+
+  .byline-name {
+    font-size: 12.6px;
+    font-weight: 500;
+    color: var(--text-prose);
+  }
+
+  .working-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 10px;
+  }
+
+  .particle-orb {
+    width: 18px;
+    height: 18px;
+    color: var(--accent-mark);
+    flex: none;
+    display: block;
+  }
+
+  .working-label {
+    font-size: 12.2px;
+    color: var(--text-secondary);
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+
+  .inline-file {
+    font-family: var(--font-mono);
+    font-size: 11.4px;
+    font-weight: 500;
+    color: var(--text-prose);
+  }
+
+  .working-time {
+    color: var(--text-muted);
+    font-variant-numeric: tabular-nums;
+  }
+
+  .bg-divider {
+    height: 0.5px;
+    background: var(--border-hairline);
+    margin: 4px 0 10px;
+  }
+
+  /* 磨砂玻璃通用材质（与 light.html 统一，后方内容清晰透出并模糊） */
+  .glass-composer {
+    background: var(--surface-glass);
+    -webkit-backdrop-filter: blur(20px) saturate(1.24);
+    backdrop-filter: blur(20px) saturate(1.24);
+    border: 0.5px solid rgba(255, 255, 255, 0.88);
+    box-shadow:
+      0 10px 28px rgba(28, 26, 23, 0.085),
+      0 2px 6px rgba(28, 26, 23, 0.04),
+      inset 0 1px 0 rgba(255, 255, 255, 0.96),
+      inset 0 -0.5px 0 rgba(28, 26, 23, 0.06),
+      0 0 0 0.5px rgba(208, 201, 188, 0.56);
+  }
+
+  /* 形态 A：单行全圆角玻璃胶囊（空态 / 1 行大字 / 干活空态） */
+  .composer-pill {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 20px;
+    height: 52px;
+    border-radius: var(--r-pill);
+    padding: 0 8px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    z-index: 20;
+  }
+
+  /* 形态 B：多行大圆角玻璃卡片（圆角 28px，向上长高） */
+  .composer-card {
+    position: absolute;
+    left: 16px;
+    right: 16px;
+    bottom: 20px;
+    border-radius: var(--r-card-input);
+    display: flex;
+    flex-direction: column;
+    z-index: 20;
+  }
+
+  /* 键盘弹出态：横向变宽（左右收窄至 8px），紧贴键盘上方 8px */
+  .composer-card.wide {
+    left: 8px;
+    right: 8px;
+    bottom: 238px;
+  }
+
+  /* 卡片上区：文字区（15px 小字号） */
+  .card-text-area {
+    padding: 13px 16px 8px;
+    font-size: 15px;
+    line-height: 1.44;
+    color: var(--text-ui);
+    text-align: left;
+  }
+
+  /* 超过 5 行时：右上角避让展开按钮 + 顶部柔和透明渐隐 */
+  .card-text-area.capped {
+    padding: 12px 42px 8px 16px;
+    -webkit-mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.45) 12px,
+      #000000 30px,
+      #000000 100%
+    );
+    mask-image: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.08) 0px,
+      rgba(0, 0, 0, 0.45) 12px,
+      #000000 30px,
+      #000000 100%
+    );
+  }
+
+  /* 卡片右上角「展开」小按钮（Lucide maximize-2，超过 5 行时出现） */
+  .expand-btn {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    width: 28px;
+    height: 28px;
+    border-radius: var(--r-pill);
+    background: rgba(241, 238, 229, 0.88);
+    border: 0.5px solid rgba(208, 201, 188, 0.65);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    z-index: 25;
+  }
+
+  /* 卡片下区：控件行（锚定底部，无麦克风） */
+  .card-controls {
+    padding: 0 10px 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+  }
+
+  /* 内部圆形按钮 */
+  .btn-plus {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--surface-sunk);
+    color: var(--text-secondary);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .btn-send-disabled {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--action-disabled-bg);
+    color: var(--action-disabled-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+  }
+
+  .btn-send-primary {
+    width: 36px;
+    height: 36px;
+    border-radius: var(--r-pill);
+    background: var(--action-primary-bg);
+    color: var(--action-primary-fg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex: none;
+    box-shadow: 0 2px 8px rgba(28, 26, 23, 0.16);
+  }
+
+  .stop-square {
+    width: 11px;
+    height: 11px;
+    border-radius: 2.5px;
+    background: var(--action-primary-fg);
+  }
+
+  /* 单行胶囊文字：占位与 17px 大字号 */
+  .pill-placeholder {
+    flex: 1;
+    font-size: 16.5px;
+    color: var(--text-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    text-align: left;
+  }
+
+  .pill-text-lg {
+    flex: 1;
+    font-size: 17px;
+    line-height: 1.35;
+    color: var(--text-ui);
+    white-space: nowrap;
+    overflow: hidden;
+    text-align: left;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  /* 文本光标 */
+  .caret {
+    display: inline-block;
+    width: 1.6px;
+    height: 1.15em;
+    background: var(--accent-text);
+    border-radius: 1px;
+    margin-left: 1px;
+    vertical-align: -0.18em;
+  }
+
+  /* 极简暖调软键盘（模拟 iOS 浅色圆角键盘，无第三方标志） */
+  .keyboard {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 230px;
+    border-radius: 24px 24px 0 0;
+    background: rgba(235, 232, 224, 0.94);
+    border-top: 0.5px solid rgba(255, 255, 255, 0.85);
+    box-shadow: 0 -4px 16px rgba(28, 26, 23, 0.05);
+    padding: 8px 5px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 22;
+  }
+
+  .kb-bar {
+    height: 24px;
+    padding: 0 10px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: var(--text-secondary);
+  }
+
+  .kb-sugs {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+
+  .kb-row {
+    display: flex;
+    justify-content: center;
+    gap: 4.5px;
+  }
+
+  .kb-key {
+    height: 34px;
+    min-width: 28px;
+    flex: 1;
+    border-radius: 7px;
+    background: #FFFEFB;
+    color: var(--text-ui);
+    font-size: 14.5px;
+    font-weight: 400;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    box-shadow: 0 1px 0 rgba(28, 26, 23, 0.16);
+  }
+
+  .kb-row.mid {
+    padding: 0 14px;
+  }
+
+  .kb-key.fn {
+    flex: 1.35;
+    background: #DFDAD0;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+
+  .kb-key.space {
+    flex: 4.4;
+    font-size: 12px;
+    color: var(--text-muted);
+  }
+
+  .kb-key.ret {
+    flex: 1.8;
+    background: #DFDAD0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--text-ui);
+  }
+
+  /* 底部横条 */
+  .home-indicator {
+    position: absolute;
+    bottom: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 116px;
+    height: 4.5px;
+    border-radius: var(--r-pill);
+    background: rgba(28, 26, 23, 0.22);
+    z-index: 30;
+    pointer-events: none;
+  }
+
+  /* 底部三行核心规则说明 */
+  .sheet-foot {
+    margin-top: 14px;
+    padding-top: 10px;
+    border-top: 0.75px solid var(--border-strong);
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 20px;
+    font-size: 11.4px;
+    line-height: 1.48;
+    color: var(--text-secondary);
+  }
+
+  .sheet-foot strong {
+    color: var(--text-prose);
+    font-weight: 600;
+  }
+</style>
+</head>
+<body>
+  <main class="sheet" aria-label="Clio 陶土主题 输入框六态对照">
+
+    <header class="sheet-head">
+      <h1 class="sheet-title">陶土 · 输入框六态</h1>
+      <span class="sheet-sub">双形态变形 · 两档字号（17 / 15 pt）· 手机 5 行 / 电脑 8 行 · 无麦克风</span>
+    </header>
+
+    <section class="grid">
+
+      <!-- 01 空的单行胶囊 -->
+      <article class="cell">
+        <div class="cell-meta">
+          <span class="cell-label"><span class="cell-num">01</span>空的单行胶囊</span>
+          <span class="cell-tag">52 pt · 全圆角 · 禁用发送</span>
+        </div>
+        <div class="slice-shell">
+          <div class="slice-screen row1">
+            <div class="bg-thread" aria-hidden="true">
+              <p class="bg-prose">共调整 3 项默认参数：正文栏宽增至 680 pt，段落行高调至 1.65。</p>
+              <table class="bg-table">
+                <thead>
+                  <tr><th>参数项</th><th class="num">旧版</th><th class="num">新版</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="param">正文栏宽</td><td class="num">640 pt</td><td class="num new-val">680 pt</td></tr>
+                  <tr><td class="param">段落行高</td><td class="num">1.50</td><td class="num new-val">1.65</td></tr>
+                  <tr><td class="param">超时重试</td><td class="num">15 秒</td><td class="num new-val">30 秒</td></tr>
+                </tbody>
+              </table>
+              <div class="bg-chips">
+                <span class="bg-chip"><span class="bg-chip-dot"></span>defaults.yaml 第 12 行</span>
+                <span class="bg-chip"><span class="bg-chip-dot"></span>v0.4 变更记录</span>
+              </div>
+            </div>
+
+            <div class="glass-composer composer-pill">
+              <div class="btn-plus" aria-label="添加">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+              </div>
+              <span class="pill-placeholder">给知白发消息…</span>
+              <div class="btn-send-disabled" aria-label="发送（不可用）">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"/>
+                  <polyline points="6 11 12 5 18 11"/>
+                </svg>
+              </div>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 02 一行大字 -->
+      <article class="cell">
+        <div class="cell-meta">
+          <span class="cell-label"><span class="cell-num">02</span>一行大字</span>
+          <span class="cell-tag">17 pt 大字号 · 墨色实心发送</span>
+        </div>
+        <div class="slice-shell">
+          <div class="slice-screen row1">
+            <div class="bg-thread" aria-hidden="true">
+              <p class="bg-prose">共调整 3 项默认参数：正文栏宽增至 680 pt，段落行高调至 1.65。</p>
+              <table class="bg-table">
+                <thead>
+                  <tr><th>参数项</th><th class="num">旧版</th><th class="num">新版</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="param">正文栏宽</td><td class="num">640 pt</td><td class="num new-val">680 pt</td></tr>
+                  <tr><td class="param">段落行高</td><td class="num">1.50</td><td class="num new-val">1.65</td></tr>
+                  <tr><td class="param">超时重试</td><td class="num">15 秒</td><td class="num new-val">30 秒</td></tr>
+                </tbody>
+              </table>
+              <div class="bg-chips">
+                <span class="bg-chip"><span class="bg-chip-dot"></span>defaults.yaml 第 12 行</span>
+                <span class="bg-chip"><span class="bg-chip-dot"></span>v0.4 变更记录</span>
+              </div>
+            </div>
+
+            <div class="glass-composer composer-pill">
+              <div class="btn-plus" aria-label="添加">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+              </div>
+              <span class="pill-text-lg">核对深色字阶对比度<span class="caret"></span></span>
+              <div class="btn-send-primary" aria-label="发送">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                  <line x1="12" y1="19" x2="12" y2="5"/>
+                  <polyline points="6 11 12 5 18 11"/>
+                </svg>
+              </div>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 03 两行小字（变形大圆角卡片） -->
+      <article class="cell">
+        <div class="cell-meta">
+          <span class="cell-label"><span class="cell-num">03</span>两行小字</span>
+          <span class="cell-tag">15 pt 小字号 · 变形 28 pt 卡片</span>
+        </div>
+        <div class="slice-shell">
+          <div class="slice-screen row2">
+            <div class="bg-thread" aria-hidden="true">
+              <p class="bg-prose">深色模式下正文采用暖羊皮亮墨，比界面黑体亮半档，以补偿宋体暗底细笔画。</p>
+              <div class="bg-code">
+                <div class="bg-code-head">
+                  <span class="bg-code-file">defaults.yaml</span>
+                  <span>yaml</span>
+                </div>
+                <div class="bg-code-body"><span class="ck">layout:</span>
+  <span class="ck">column_width:</span> <span class="cv">680</span>
+  <span class="ck">line_height:</span>  <span class="cv">1.65</span>
+<span class="ck">retry_timeout:</span> <span class="cv">30s</span></div>
+              </div>
+              <div class="bg-chips">
+                <span class="bg-chip"><span class="bg-chip-dot"></span>dark-tokens.json</span>
+                <span class="bg-chip"><span class="bg-chip-dot"></span>contrast-audit.md</span>
+              </div>
+            </div>
+
+            <div class="glass-composer composer-card">
+              <div class="card-text-area">
+                帮我核对近三版配置，顺便列出深色<br>
+                模式下各档字阶与代码值的对比度<span class="caret"></span>
+              </div>
+              <div class="card-controls">
+                <div class="btn-plus" aria-label="添加">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </div>
+                <div class="btn-send-primary" aria-label="发送">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="6 11 12 5 18 11"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 04 五行到顶（最小字号 · 顶部渐隐 · 右上角展开按钮） -->
+      <article class="cell">
+        <div class="cell-meta">
+          <span class="cell-label"><span class="cell-num">04</span>五行到顶</span>
+          <span class="cell-tag">5 行锁高 · 顶隐 · 展开键</span>
+        </div>
+        <div class="slice-shell">
+          <div class="slice-screen row2">
+            <div class="bg-thread" aria-hidden="true">
+              <p class="bg-prose">深色模式下正文采用暖羊皮亮墨，比界面黑体亮半档，以补偿宋体暗底细笔画。</p>
+              <div class="bg-code">
+                <div class="bg-code-head">
+                  <span class="bg-code-file">defaults.yaml</span>
+                  <span>yaml</span>
+                </div>
+                <div class="bg-code-body"><span class="ck">layout:</span>
+  <span class="ck">column_width:</span> <span class="cv">680</span>
+  <span class="ck">line_height:</span>  <span class="cv">1.65</span>
+<span class="ck">retry_timeout:</span> <span class="cv">30s</span></div>
+              </div>
+              <div class="bg-chips">
+                <span class="bg-chip"><span class="bg-chip-dot"></span>dark-tokens.json</span>
+                <span class="bg-chip"><span class="bg-chip-dot"></span>contrast-audit.md</span>
+              </div>
+            </div>
+
+            <div class="glass-composer composer-card">
+              <!-- 超过 5 行时右上角出现展开按钮（Lucide maximize-2） -->
+              <div class="expand-btn" aria-label="全屏展开编辑">
+                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 3 21 3 21 9"/>
+                  <polyline points="9 21 3 21 3 15"/>
+                  <line x1="21" y1="3" x2="14" y2="10"/>
+                  <line x1="3" y1="21" x2="10" y2="14"/>
+                </svg>
+              </div>
+              <div class="card-text-area capped">
+                对比浅色和深色两套变量在画布<br>
+                和抬升浮面上的实际对比度，确<br>
+                认所有正文、次要字与代码行号<br>
+                都不低于 4.5:1，再把纯黑模式<br>
+                粒子球透明度候选写进核对表<span class="caret"></span>
+              </div>
+              <div class="card-controls">
+                <div class="btn-plus" aria-label="添加">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </div>
+                <div class="btn-send-primary" aria-label="发送">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="6 11 12 5 18 11"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 05 键盘弹出（卡片变宽 · 紧贴键盘上方） -->
+      <article class="cell">
+        <div class="cell-meta">
+          <span class="cell-label"><span class="cell-num">05</span>键盘弹出</span>
+          <span class="cell-tag">两侧收至 8 pt · 贴键盘 8 pt</span>
+        </div>
+        <div class="slice-shell">
+          <div class="slice-screen row3">
+            <div class="bg-thread" aria-hidden="true">
+              <p class="bg-prose">共调整 3 项默认参数：正文栏宽增至 680 pt，段落行高调至 1.65，超时重试延长到 30 秒。</p>
+              <table class="bg-table">
+                <thead>
+                  <tr><th>参数项</th><th class="num">旧版</th><th class="num">新版</th></tr>
+                </thead>
+                <tbody>
+                  <tr><td class="param">正文栏宽</td><td class="num">640 pt</td><td class="num new-val">680 pt</td></tr>
+                  <tr><td class="param">段落行高</td><td class="num">1.50</td><td class="num new-val">1.65</td></tr>
+                </tbody>
+              </table>
+              <div class="bg-chips">
+                <span class="bg-chip"><span class="bg-chip-dot"></span>defaults.yaml 第 12 行</span>
+                <span class="bg-chip"><span class="bg-chip-dot"></span>v0.4 变更记录</span>
+              </div>
+              <div class="bg-code">
+                <div class="bg-code-head">
+                  <span class="bg-code-file">dark-tokens.json</span>
+                  <span>json</span>
+                </div>
+                <div class="bg-code-body"><span class="ck">"text.prose":</span> <span class="cv">"#F2EDE4"</span>
+<span class="ck">"accent.mark":</span> <span class="cv">"#F08752"</span></div>
+              </div>
+            </div>
+
+            <!-- 变宽的磨砂玻璃输入卡片（left/right: 8px，紧贴键盘上方 8px） -->
+            <div class="glass-composer composer-card wide">
+              <div class="expand-btn" aria-label="全屏展开编辑">
+                <svg width="13.5" height="13.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="15 3 21 3 21 9"/>
+                  <polyline points="9 21 3 21 3 15"/>
+                  <line x1="21" y1="3" x2="14" y2="10"/>
+                  <line x1="3" y1="21" x2="10" y2="14"/>
+                </svg>
+              </div>
+              <div class="card-text-area capped">
+                对比浅色和深色两套变量在画布和<br>
+                抬升浮面上的实际对比度，再把纯<br>
+                黑模式下的粒子球透明度候选与<br>
+                输入框高度上限一起列进核对表<span class="caret"></span>
+              </div>
+              <div class="card-controls">
+                <div class="btn-plus" aria-label="添加">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                    <line x1="12" y1="5" x2="12" y2="19"/>
+                    <line x1="5" y1="12" x2="19" y2="12"/>
+                  </svg>
+                </div>
+                <div class="btn-send-primary" aria-label="发送">
+                  <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="12" y1="19" x2="12" y2="5"/>
+                    <polyline points="6 11 12 5 18 11"/>
+                  </svg>
+                </div>
+              </div>
+            </div>
+
+            <!-- 极简浅色软键盘 -->
+            <div class="keyboard" aria-hidden="true">
+              <div class="kb-bar">
+                <div class="kb-sugs">
+                  <span>对比度</span>
+                  <span>核对表</span>
+                  <span>深色</span>
+                </div>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                  <polyline points="6 9 12 15 18 9"/>
+                </svg>
+              </div>
+              <div class="kb-row">
+                <span class="kb-key">Q</span><span class="kb-key">W</span><span class="kb-key">E</span><span class="kb-key">R</span><span class="kb-key">T</span><span class="kb-key">Y</span><span class="kb-key">U</span><span class="kb-key">I</span><span class="kb-key">O</span><span class="kb-key">P</span>
+              </div>
+              <div class="kb-row mid">
+                <span class="kb-key">A</span><span class="kb-key">S</span><span class="kb-key">D</span><span class="kb-key">F</span><span class="kb-key">G</span><span class="kb-key">H</span><span class="kb-key">J</span><span class="kb-key">K</span><span class="kb-key">L</span>
+              </div>
+              <div class="kb-row">
+                <span class="kb-key fn">⇧</span><span class="kb-key">Z</span><span class="kb-key">X</span><span class="kb-key">C</span><span class="kb-key">V</span><span class="kb-key">B</span><span class="kb-key">N</span><span class="kb-key">M</span><span class="kb-key fn">⌫</span>
+              </div>
+              <div class="kb-row">
+                <span class="kb-key fn">123</span><span class="kb-key space">空格</span><span class="kb-key ret">换行</span>
+              </div>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </article>
+
+      <!-- 06 助手干活时的停止键 -->
+      <article class="cell">
+        <div class="cell-meta">
+          <span class="cell-label"><span class="cell-num">06</span>干活时停止键</span>
+          <span class="cell-tag">空输入停止 · 打字默认插话</span>
+        </div>
+        <div class="slice-shell">
+          <div class="slice-screen row3">
+            <div class="bg-thread">
+              <p class="bg-prose">共调整 3 项默认参数：正文栏宽增至 680 pt，段落行高调至 1.65，超时重试延长到 30 秒。</p>
+              <div class="bg-chips">
+                <span class="bg-chip"><span class="bg-chip-dot"></span>defaults.yaml 第 12 行</span>
+                <span class="bg-chip"><span class="bg-chip-dot"></span>v0.4 变更记录</span>
+              </div>
+              <div class="bg-divider"></div>
+
+              <!-- 第二问 -->
+              <div class="user-row">
+                <div class="user-bubble">再核对一下深色模式的字阶对比度。</div>
+                <span class="user-avatar" aria-hidden="true">
+                  <svg width="24" height="24" viewBox="0 0 28 28" fill="none">
+                    <circle cx="14" cy="14" r="14" fill="#E6E0D3"/>
+                    <circle cx="14" cy="10.8" r="4.0" fill="#676158"/>
+                    <path d="M6.6 24.4C7.7 19.8 10.5 17.6 14 17.6C17.5 17.6 20.3 19.8 21.4 24.4" fill="#676158"/>
+                  </svg>
+                </span>
+              </div>
+
+              <!-- 助手署名行 -->
+              <div class="assistant-byline">
+                <svg width="19" height="19" viewBox="0 0 32 32" fill="none" aria-hidden="true">
+                  <circle cx="16" cy="16" r="16" fill="#EFE6D8"/>
+                  <path d="M16 7.5A8.5 8.5 0 0 0 16 24.5Z" fill="#24211D"/>
+                  <circle cx="20.4" cy="16" r="4.1" fill="#DE7040"/>
+                </svg>
+                <span class="byline-name">知白</span>
+              </div>
+
+              <!-- 120 点陶土橘粒子球 + 事实工作状态 -->
+              <div class="working-row">
+                <svg class="particle-orb" viewBox="0 0 24 24" aria-hidden="true">
+                  <g fill="currentColor" opacity="0.26">
+                    <circle cx="12.1" cy="21.52" r="0.34"/><circle cx="8.61" cy="20.79" r="0.34"/>
+                    <circle cx="14.53" cy="20.67" r="0.34"/><circle cx="10.47" cy="20.25" r="0.34"/>
+                    <circle cx="17.33" cy="19.27" r="0.34"/><circle cx="6.24" cy="18.93" r="0.34"/>
+                    <circle cx="13.3" cy="19.33" r="0.34"/><circle cx="19.76" cy="17.41" r="0.34"/>
+                    <circle cx="8.37" cy="18.46" r="0.34"/><circle cx="16.42" cy="17.94" r="0.34"/>
+                    <circle cx="4.26" cy="16.64" r="0.34"/><circle cx="11.39" cy="17.64" r="0.34"/>
+                    <circle cx="19.21" cy="16.1" r="0.34"/><circle cx="6.31" cy="16.29" r="0.34"/>
+                    <circle cx="14.74" cy="16.36" r="0.34"/><circle cx="2.91" cy="14.07" r="0.34"/>
+                    <circle cx="21.11" cy="13.9" r="0.34"/><circle cx="9.28" cy="15.61" r="0.34"/>
+                    <circle cx="17.82" cy="14.63" r="0.34"/><circle cx="4.66" cy="13.83" r="0.34"/>
+                    <circle cx="12.67" cy="14.49" r="0.34"/><circle cx="20.08" cy="12.52" r="0.34"/>
+                    <circle cx="7.39" cy="13.28" r="0.34"/><circle cx="15.88" cy="12.9" r="0.34"/>
+                    <circle cx="3.73" cy="11.18" r="0.34"/><circle cx="21.16" cy="10.2" r="0.34"/>
+                    <circle cx="10.63" cy="12.3" r="0.34"/><circle cx="18.36" cy="10.92" r="0.34"/>
+                    <circle cx="6.1" cy="10.7" r="0.34"/><circle cx="13.76" cy="10.85" r="0.34"/>
+                    <circle cx="3.76" cy="8.43" r="0.34"/><circle cx="19.66" cy="8.71" r="0.34"/>
+                    <circle cx="9.04" cy="9.79" r="0.34"/><circle cx="16.19" cy="8.99" r="0.34"/>
+                    <circle cx="5.79" cy="7.94" r="0.34"/><circle cx="19.57" cy="6.46" r="0.34"/>
+                    <circle cx="11.9" cy="8.4" r="0.34"/><circle cx="5.0" cy="5.76" r="0.34"/>
+                    <circle cx="17.38" cy="6.88" r="0.34"/><circle cx="8.43" cy="6.98" r="0.34"/>
+                    <circle cx="13.95" cy="6.56" r="0.34"/><circle cx="7.04" cy="5.11" r="0.34"/>
+                    <circle cx="16.92" cy="4.74" r="0.34"/><circle cx="10.95" cy="5.42" r="0.34"/>
+                    <circle cx="8.11" cy="3.38" r="0.34"/><circle cx="14.24" cy="4.35" r="0.34"/>
+                    <circle cx="10.2" cy="3.71" r="0.34"/><circle cx="13.79" cy="2.93" r="0.34"/>
+                    <circle cx="12.0" cy="2.79" r="0.34"/>
+                  </g>
+                  <g fill="currentColor" opacity="0.54">
+                    <circle cx="11.18" cy="21.71" r="0.44"/><circle cx="14.17" cy="21.56" r="0.44"/>
+                    <circle cx="8.39" cy="21.11" r="0.44"/><circle cx="16.9" cy="20.09" r="0.44"/>
+                    <circle cx="6.13" cy="19.56" r="0.44"/><circle cx="16.92" cy="20.44" r="0.44"/>
+                    <circle cx="5.42" cy="19.22" r="0.44"/><circle cx="4.06" cy="17.03" r="0.44"/>
+                    <circle cx="3.47" cy="16.81" r="0.44"/><circle cx="21.26" cy="15.2" r="0.44"/>
+                    <circle cx="2.46" cy="14.16" r="0.44"/><circle cx="21.49" cy="12.82" r="0.44"/>
+                    <circle cx="2.38" cy="11.43" r="0.44"/><circle cx="21.78" cy="11.52" r="0.44"/>
+                    <circle cx="2.4" cy="11.36" r="0.44"/><circle cx="21.09" cy="9.15" r="0.44"/>
+                    <circle cx="3.21" cy="8.76" r="0.44"/><circle cx="2.82" cy="8.64" r="0.44"/>
+                    <circle cx="20.87" cy="7.86" r="0.44"/><circle cx="19.34" cy="5.71" r="0.44"/>
+                    <circle cx="16.92" cy="3.94" r="0.44"/><circle cx="18.12" cy="4.43" r="0.44"/>
+                    <circle cx="14.24" cy="2.71" r="0.44"/><circle cx="9.6" cy="2.56" r="0.44"/>
+                    <circle cx="15.54" cy="2.89" r="0.44"/><circle cx="12.17" cy="2.21" r="0.44"/>
+                  </g>
+                  <g fill="currentColor" opacity="0.92">
+                    <circle cx="12.0" cy="21.21" r="0.56"/><circle cx="11.29" cy="20.49" r="0.56"/>
+                    <circle cx="14.7" cy="20.24" r="0.56"/><circle cx="8.57" cy="20.29" r="0.56"/>
+                    <circle cx="12.67" cy="18.83" r="0.56"/><circle cx="8.43" cy="18.52" r="0.56"/>
+                    <circle cx="10.79" cy="16.91" r="0.56"/><circle cx="5.86" cy="17.53" r="0.56"/>
+                    <circle cx="8.07" cy="15.57" r="0.56"/><circle cx="5.37" cy="14.73" r="0.56"/>
+                    <circle cx="9.14" cy="12.89" r="0.56"/><circle cx="20.31" cy="14.23" r="0.56"/>
+                    <circle cx="3.35" cy="14.32" r="0.56"/><circle cx="6.1" cy="12.04" r="0.56"/>
+                    <circle cx="18.86" cy="11.99" r="0.56"/><circle cx="3.7" cy="11.59" r="0.56"/>
+                    <circle cx="16.29" cy="10.01" r="0.56"/><circle cx="20.36" cy="10.48" r="0.56"/>
+                    <circle cx="4.92" cy="8.99" r="0.56"/><circle cx="18.07" cy="8.38" r="0.56"/>
+                    <circle cx="15.01" cy="6.67" r="0.56"/><circle cx="19.19" cy="6.98" r="0.56"/>
+                    <circle cx="11.75" cy="5.41" r="0.56"/><circle cx="16.46" cy="5.19" r="0.56"/>
+                    <circle cx="13.48" cy="3.86" r="0.56"/><circle cx="10.93" cy="3.01" r="0.56"/>
+                  </g>
+                  <g fill="currentColor" opacity="1">
+                    <circle cx="15.76" cy="18.05" r="0.74"/><circle cx="18.43" cy="18.1" r="0.74"/>
+                    <circle cx="14.62" cy="15.97" r="0.74"/><circle cx="19.17" cy="18.68" r="0.64"/>
+                    <circle cx="18.35" cy="15.9" r="0.74"/><circle cx="12.19" cy="14.21" r="0.74"/>
+                    <circle cx="20.4" cy="16.53" r="0.74"/><circle cx="16.84" cy="13.78" r="0.74"/>
+                    <circle cx="14.2" cy="11.93" r="0.74"/><circle cx="10.94" cy="10.5" r="0.74"/>
+                    <circle cx="7.65" cy="9.54" r="0.74"/><circle cx="13.04" cy="8.43" r="0.74"/>
+                    <circle cx="9.66" cy="7.31" r="0.74"/><circle cx="6.76" cy="6.63" r="0.74"/>
+                    <circle cx="4.83" cy="6.27" r="0.74"/><circle cx="8.9" cy="4.6" r="0.74"/>
+                    <circle cx="4.21" cy="6.06" r="0.64"/><circle cx="7.03" cy="4.13" r="0.74"/>
+                    <circle cx="6.61" cy="3.81" r="0.64"/>
+                  </g>
+                </svg>
+                <span class="working-label">
+                  正在读 <span class="inline-file">dark-tokens.json</span>
+                  <span class="working-time">· 4 秒</span>
+                </span>
+              </div>
+            </div>
+
+            <!-- 干活空态：单行胶囊 + 陶土墨色实心停止键（无审批卡时为全屏唯一实心主钮） -->
+            <div class="glass-composer composer-pill">
+              <div class="btn-plus" aria-label="添加">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+              </div>
+              <span class="pill-placeholder">插话，或继续问…</span>
+              <div class="btn-send-primary" aria-label="停止">
+                <div class="stop-square"></div>
+              </div>
+            </div>
+            <div class="home-indicator"></div>
+          </div>
+        </div>
+      </article>
+
+    </section>
+
+    <footer class="sheet-foot">
+      <div><strong>字号判定：</strong>按大字号（17 pt）能放进一行则用大字号；放不进即切小字号（15 pt）并保持不变，确定无临界抖动。</div>
+      <div><strong>滚动与展开：</strong>手机 5 行 / 电脑 8 行封顶后跟随光标滚动；仅顶部有滚走内容时渐隐，超上限在右上角显展开键。</div>
+      <div><strong>一屏一实心：</strong>无审批卡时停止键为墨色实心；同屏有审批卡时退为柔和环框态（见 light / dark 会话页）。</div>
+      <div><strong>干活插话：</strong>助手干活中输入文字即切回墨色实心发送键，点一下默认插话，长按可选「插话」或「排队」。</div>
+    </footer>
+
+  </main>
+</body>
+</html>
