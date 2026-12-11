@@ -1,0 +1,56 @@
+# 自建 Headscale 和中转
+
+Clio 内嵌 Tailscale，协调服务用自建的 Headscale，中转（DERP）用 Headscale 内置的那一个，都放在主人的香港 VPS 上（ADR-0006）。这份文档记录部署步骤，方便重装或换机器。文中的 `<控制域名>`、`<VPS 公网 IP>` 换成实际值；密钥不写进任何文件。
+
+## 现状
+
+| 项 | 值 |
+| --- | --- |
+| 版本 | Headscale v0.29.8，用官方 deb 包安装，先核对 `checksums.txt` |
+| 进程 | systemd 的 `headscale.service`，开机自启，以 `headscale` 用户运行 |
+| 控制地址 | `https://<控制域名>`，nginx 在 443 端口反向代理到 `127.0.0.1:18080` |
+| 指标接口 | `127.0.0.1:19090`，只在本机监听 |
+| gRPC | `127.0.0.1:50444`，没开不加密的远程管理；平时用本机的 unix socket |
+| 中转 | 内置 DERP，区域代码 `clio-hk`，经同一个 443 端口；STUN 用 UDP 3479 |
+| 地址段 | IPv4 `100.90.0.0/16`，IPv6 `fd7a:115c:a1e0::/48` |
+| DNS | MagicDNS 后缀 `clio.internal`，不接管节点本机的 DNS |
+| 外部中转 | 不用 Tailscale 官方的 DERP 列表（`derp.urls: []`），只用自建的这一个 |
+
+这台 VPS 上已有别的服务占用 UDP 3478 和 TCP 50443，所以 STUN 和 gRPC 都换了端口。
+
+## 部署步骤
+
+1. **DNS**：在 Cloudflare 加 A 记录，`<控制域名>` 指向 `<VPS 公网 IP>`，**只用 DNS，不开代理**。控制连接和中转都要直连 VPS，经过 Cloudflare 代理会断。
+2. **安装**：从 GitHub Release 下载 `headscale_<版本>_linux_amd64.deb` 和 `checksums.txt`，`sha256sum -c` 通过后 `apt-get install ./headscale_<版本>_linux_amd64.deb`。deb 包装完会用默认配置自动启动，默认的 gRPC 端口可能和已有服务冲突，**装完先 `systemctl stop headscale`**。
+3. **配置**：备份 `/etc/headscale/config.yaml` 为 `config.yaml.dist`，只改上表列出的几项：`server_url`、`listen_addr`、`metrics_listen_addr`、`grpc_listen_addr`、`trusted_proxies`（`127.0.0.1/32` 和 `::1/128`）、`prefixes.v4`、`derp.server`（`enabled: true`、区域代码和名字、`stun_listen_addr`、`ipv4`）、`derp.urls`、`dns.base_domain`、`dns.override_local_dns`。改完跑 `headscale configtest`。
+4. **权限**：如果以 root 跑过 `configtest`，它会生成归 root 所有的中转密钥，Headscale 启动时会报 `permission denied`。执行 `chown -R headscale:headscale /var/lib/headscale`。
+5. **nginx**：新建站点 `<控制域名>`。80 端口只留 `/.well-known/acme-challenge/`，其余跳转到 https；443 端口反向代理到 `127.0.0.1:18080`，要带 `Upgrade` 和 `Connection` 头、关掉缓冲、超时设长（3600 秒）。这台机器上实际运行的是 `/usr/local/nginx/sbin/nginx`，它会加载 `/etc/nginx/sites-enabled/*`；检查和重载要用这个程序，`systemctl reload nginx` 对它无效。
+6. **证书**：`certbot certonly --webroot -w /var/www/certbot -d <控制域名>`。在 `/etc/letsencrypt/renewal/<控制域名>.conf` 的 `[renewalparams]` 里加 `renew_hook = /usr/local/nginx/sbin/nginx -c /usr/local/nginx/conf/nginx.conf -s reload`，再用 `certbot renew --cert-name <控制域名> --dry-run` 试一次。
+7. **防火墙**：`ufw allow 3479/udp comment "clio-headscale-stun"`。443 原本就开着。
+8. **启动**：`systemctl start headscale`。检查 `https://<控制域名>/health` 和 `https://<控制域名>/derp/probe` 都返回 200。
+
+## 加入网络
+
+- 用户：`headscale users create clio`。
+- 预授权密钥：`headscale preauthkeys create --user <用户 ID> --reusable --ephemeral --expiration 2h`。密钥只写进权限为 600 的文件，不贴进聊天、issue 或日志；用完执行 `headscale preauthkeys expire --id <密钥 ID> --force`。
+- 测试程序见 `probes/tsnet-headscale/`。
+
+## 开着代理时
+
+本机代理用「假 IP」模式时（例如 FlClash 把域名解析成 `198.18.0.0/15` 里的地址），tsnet 默认把连接绑到默认路由的物理网卡上，绕过了代理的虚拟网卡，连不上控制地址，报 `dial tcp 198.18.x.x:443 ... connectex`。设置环境变量 `TS_BIND_TO_INTERFACE_BY_ROUTE=true`，让 tsnet 按路由表选网卡，就能经代理连上；连上之后节点之间仍可以直连。
+
+这和 ADR-0006 要验证的「开着代理 App 时连接是否正常」直接相关：Windows 客户端要么默认打开这个选项，要么提供设置项；iPhone 上的情况由 #12 验证。
+
+## 2026-12-11 验收记录
+
+| 项 | 结果 |
+| --- | --- |
+| Headscale 常驻 | `systemctl is-enabled` 为 `enabled`，`systemctl restart` 后恢复；整机重启未测（这台 VPS 上有别的服务在跑） |
+| `/health`、`/derp/probe` | 都返回 200 |
+| VPS 上的 tsnet 节点加入网络 | 约 2 秒 |
+| Windows 上的 tsnet 节点加入网络并访问 VPS 节点的 8080 端口 | 开着代理、设置 `TS_BIND_TO_INTERFACE_BY_ROUTE=true`：加入约 5.6 秒，返回 200，走直连；强制走中转时返回 200，路径为 `clio-hk` |
+| 不设该环境变量 | 加入失败，见上一节 |
+| 证书续签试跑 | 通过 |
+| 已有站点 | 部署前后都正常响应 |
+
+测试结束后，测试节点已删除，预授权密钥已作废，两边的密钥文件已删除。
