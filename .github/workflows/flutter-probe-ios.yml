@@ -1,0 +1,68 @@
+# Builds the Flutter reading probe as an unsigned iOS app, for signing on
+# the owner's side (p12 + LcSign). Only for the probe's branch: the Go
+# project itself still builds iOS locally, as ADR-0007 says.
+name: Flutter probe (iOS, unsigned)
+
+on:
+  push:
+    branches: [probe/flutter-reading]
+    paths:
+      - probes/flutter-reading/**
+      - .github/workflows/flutter-probe-ios.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: flutter-probe-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipa:
+    runs-on: macos-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: probes/flutter-reading
+    env:
+      FLUTTER_VERSION: 3.50.3
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Flutter ${{ env.FLUTTER_VERSION }}
+        working-directory: ${{ runner.temp }}
+        run: |
+          git clone --depth 1 -b "$FLUTTER_VERSION" https://github.com/flutter/flutter.git flutter
+          echo "${{ runner.temp }}/flutter/bin" >> "$GITHUB_PATH"
+
+      - name: Versions
+        run: |
+          flutter --version
+          xcodebuild -version
+
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+
+      - name: Build unsigned app
+        run: flutter build ios --release --no-codesign --build-number "${{ github.run_number }}"
+
+      - name: Package IPA
+        run: |
+          rm -rf Payload && mkdir Payload
+          cp -R build/ios/iphoneos/Runner.app Payload/
+          name="Clio-Flutter-Probe-${{ github.run_number }}-unsigned.ipa"
+          zip -qry "$name" Payload
+          ls -l "$name"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' Payload/Runner.app/Info.plist
+          /usr/libexec/PlistBuddy -c 'Print :CADisableMinimumFrameDurationOnPhone' Payload/Runner.app/Info.plist
+          lipo -archs Payload/Runner.app/Runner
+          echo "IPA_NAME=$name" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Clio-Flutter-Probe-unsigned
+          path: probes/flutter-reading/${{ env.IPA_NAME }}
+          retention-days: 14
+          if-no-files-found: error
