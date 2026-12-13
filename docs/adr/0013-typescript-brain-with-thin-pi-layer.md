@@ -1,6 +1,6 @@
 # 大脑用 TypeScript 重写，Pi 只用两个基础包
 
-当初选 Go 有两个理由：MyGo 一套代码覆盖手机和电脑，大脑能编进手机跑本机节点。第二版这两条都没了：手机改用原生 Swift（ADR-0015），大脑只有一个，放在家里 NAS 上（ADR-0014）。而我们要复用的东西几乎都是 TypeScript 写的（Pi 原版、HanaAgent、T3 Code、MCP 和 ACP 的官方 SDK），Claude Agent SDK 也没有 Go 版。所以大脑从头用 TypeScript（Node.js 22）重写，不在 Go 版上修补。
+当初选 Go 有两个理由：MyGo 一套代码覆盖手机和电脑，大脑能编进手机跑本机节点。第二版这两条都没了：手机改用原生 Swift（ADR-0015），大脑只有一个，放在家里 NAS 上（ADR-0014）。而我们要复用的东西几乎都是 TypeScript 写的（Pi 原版、HanaAgent、T3 Code、MCP 和 ACP 的官方 SDK），Claude Agent SDK 也没有 Go 版。所以大脑从头用 TypeScript（Node.js 26 LTS）重写，不在 Go 版上修补。
 
 Grok 调研过：同一个模型换引擎，跑分差别在误差内。引擎不是差异所在，人味记忆和审批落库才是，而这两样没有哪家现成做好，必须握在自己手里。
 
@@ -16,7 +16,7 @@ Grok 调研过：同一个模型换引擎，跑分差别在误差内。引擎不
 
 会话、审批、记忆、压缩、存储都自己写，存在自己的 SQLite 里。Go 版底座的规矩照搬，代码重写（见 ADR-0021）。基础件：
 
-- Node.js 22 LTS（Pi 要求 22.19 以上）、TypeScript、pnpm。
+- Node.js 26 LTS（2026 年 10 月起是当前 LTS，维护到 2029 年 4 月；Pi 要求 22.19 以上）、TypeScript、pnpm。按版本放进单独的文件夹，换版本就是切链接。
 - Hono 加 ws：HTTP 和 WebSocket。
 - better-sqlite3：同步调用，事务快。
 - Zod：定义通信格式、校验数据。通信格式只在大脑这边写一次，生成 JSON Schema，再生成 Swift 类型（见 ADR-0015）。
