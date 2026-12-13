@@ -166,6 +166,10 @@ final class MainViewController: UIViewController {
             presentMemory()
         case "settings":
             presentSettings()
+        case "models", "models-login":
+            presentSettings(route: .models)
+        case "new-chat":
+            open(session: nil)
         default:
             break
         }
@@ -179,9 +183,9 @@ final class MainViewController: UIViewController {
         if id == nil { chat.focusComposer() }
     }
 
-    private func presentSettings() {
+    private func presentSettings(route: SettingsRoute? = nil) {
         var host: UIHostingController<SettingsView>!
-        host = UIHostingController(rootView: SettingsView(model: model) { host?.dismiss(animated: true) })
+        host = UIHostingController(rootView: SettingsView(model: model, initialRoute: route) { host?.dismiss(animated: true) })
         host.view.backgroundColor = Palette.canvas
         present(host, animated: true)
     }

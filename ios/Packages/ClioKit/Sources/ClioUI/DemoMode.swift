@@ -5,7 +5,9 @@ import Foundation
 /// Screenshot mode: `-clioShot <page>` starts the app against an in-process
 /// demo brain with made-up data, so the device screenshot loop can show every
 /// page without a real brain. Pages: chat, chat-stream, sidebar, undelivered,
-/// offline, readonly, memory, settings, pair.
+/// offline, readonly, memory, settings, models, models-login, new-chat, pair.
+/// The demo never holds a real key: what is typed into the key field is
+/// checked by shape only and dropped, keeping just its last four characters.
 enum DemoMode {
     static var page: String? {
         let args = ProcessInfo.processInfo.arguments
@@ -113,8 +115,18 @@ actor DemoBrain {
     private var connection: DemoConnection?
     private let now = Int64(Date().timeIntervalSince1970 * 1000)
 
+    // Model settings, made up.
+    private var keyLast4: String? = "Q7mK"
+    private var keySetAt: Int64?
+    private var defaultSelection: [String: Any] = ["provider": "deepseek", "model": "deepseek-flash"]
+    private var codexLogin: String
+    private var pendingLogin: String?
+
     init(page: String) {
         self.page = page
+        codexLogin = page == "models-login" ? "signed_out" : "signed_in"
+        keySetAt = now - 4 * 86_400_000
+        if page == "models-login" { pendingLogin = "demo-login" }
         let day: Int64 = 86_400_000
         let topics: [(String, String, Int64)] = [
             ("s1", "整理下周的日程", 600_000),
@@ -188,6 +200,8 @@ actor DemoBrain {
             for e in log where (e["seq"] as? Int ?? 0) > last { c.push(json(e)) }
             if page == "chat-stream" { c.push(json(["type": "snapshot", "messageId": "m2", "text": ""])) }
             c.push(json(["type": "ready", "seq": seq]))
+            // The brain repeats a pending sign-in challenge after a reconnect.
+            if let id = pendingLogin { c.push(json(pendingFrame(id))) }
             if page == "chat-stream" { await stream(to: c) }
         case "sessions.list":
             let sessions = log.compactMap { $0["kind"] as? String == "session.created" ? $0["session"] : nil }
@@ -211,9 +225,103 @@ actor DemoBrain {
                         "message": Self.message(mid, sid, "user", "completed", o["text"] as? String ?? "", at)])
             c.push(json(log.last!))
             c.push(json(["type": "receipt", "id": id, "status": "accepted", "sessionId": sid, "messageId": mid, "seq": seq]))
+        case "models.list":
+            c.push(json(modelsList()))
+        case "models.setKey":
+            // Pretend to ask DeepSeek. Only the shape is checked; the key is dropped.
+            try? await Task.sleep(for: .milliseconds(1200))
+            let key = (o["apiKey"] as? String ?? "")
+            guard key.hasPrefix("sk-"), key.count >= 20, !key.contains("*") else {
+                return c.push(json(["type": "receipt", "id": id, "status": "rejected",
+                                    "reason": key.contains("*") || key.count < 8 ? "invalid_api_key" : "key_rejected"]))
+            }
+            keyLast4 = String(key.suffix(4))
+            keySetAt = Int64(Date().timeIntervalSince1970 * 1000)
+            emit("models.key.changed", ["provider": "deepseek", "key": keyStatus()], to: c)
+            c.push(json(["type": "receipt", "id": id, "status": "accepted", "seq": seq]))
+        case "models.removeKey":
+            keyLast4 = nil
+            keySetAt = nil
+            emit("models.key.changed", ["provider": "deepseek", "key": keyStatus()], to: c)
+            c.push(json(["type": "receipt", "id": id, "status": "accepted", "seq": seq]))
+        case "models.setDefault":
+            try? await Task.sleep(for: .milliseconds(300))
+            defaultSelection = ["provider": o["provider"] ?? "deepseek", "model": o["model"] ?? "deepseek-flash"]
+            emit("models.default.changed", ["selection": defaultSelection], to: c)
+            c.push(json(["type": "receipt", "id": id, "status": "accepted", "seq": seq]))
+        case "models.codex.login.start":
+            guard pendingLogin == nil else {
+                return c.push(json(["type": "receipt", "id": id, "status": "rejected", "reason": "codex_login_in_progress"]))
+            }
+            try? await Task.sleep(for: .milliseconds(600))
+            pendingLogin = id
+            c.push(json(pendingFrame(id)))
+            c.push(json(["type": "receipt", "id": id, "status": "accepted"]))
+            // Outside the sign-in screenshot, pretend the user finishes on the web page.
+            if page != "models-login" {
+                Task {
+                    try? await Task.sleep(for: .seconds(8))
+                    self.finishLogin(id, to: c)
+                }
+            }
+        case "models.codex.login.cancel":
+            guard let login = pendingLogin else {
+                return c.push(json(["type": "receipt", "id": id, "status": "rejected", "reason": "codex_login_not_found"]))
+            }
+            pendingLogin = nil
+            c.push(json(["type": "models.codex.login", "loginId": login, "status": "cancelled"]))
+            c.push(json(["type": "receipt", "id": id, "status": "accepted"]))
+        case "models.codex.logout":
+            codexLogin = "signed_out"
+            c.push(json(["type": "receipt", "id": id, "status": "accepted"]))
         default:
             c.push(json(["type": "receipt", "id": id, "status": "accepted"]))
         }
+    }
+
+    private func finishLogin(_ id: String, to c: DemoConnection) {
+        guard pendingLogin == id else { return }
+        pendingLogin = nil
+        codexLogin = "signed_in"
+        c.push(json(["type": "models.codex.login", "loginId": id, "status": "succeeded"]))
+    }
+
+    private func emit(_ kind: String, _ fields: [String: Any], to c: DemoConnection) {
+        let e = fields.merging(["type": "event", "seq": seq + 1, "at": Int64(Date().timeIntervalSince1970 * 1000),
+                                "kind": kind]) { a, _ in a }
+        log.append(e)
+        c.push(json(e))
+    }
+
+    private func keyStatus() -> [String: Any] {
+        guard let keyLast4 else { return ["isSet": false, "last4": NSNull(), "setAt": NSNull(), "lastVerification": NSNull()] }
+        return ["isSet": true, "last4": keyLast4, "setAt": keySetAt.map { $0 as Any } ?? NSNull(),
+                "lastVerification": "valid"]
+    }
+
+    private func pendingFrame(_ id: String) -> [String: Any] {
+        ["type": "models.codex.login", "loginId": id, "status": "pending",
+         "verificationUrl": "https://auth.openai.com/codex/device", "userCode": "QX7R-K2PM"]
+    }
+
+    private func modelsList() -> [String: Any] {
+        var codex: [String: Any] = ["provider": "codex", "chatAvailable": true, "login": codexLogin,
+                                    "models": ["gpt-5.5", "gpt-5.5-mini"]]
+        if codexLogin == "signed_in" {
+            codex["rateLimits"] = [
+                "fiveHour": ["usedPercent": 37, "resetsAt": now + 2 * 3_600_000 + 1_200_000],
+                "weekly": ["usedPercent": 64, "resetsAt": now + 3 * 86_400_000],
+            ]
+        }
+        return [
+            "type": "models.list",
+            "defaults": [defaultSelection],
+            "providers": [
+                ["provider": "deepseek", "chatAvailable": true, "models": ["deepseek-flash", "deepseek-pro"],
+                 "key": keyStatus()],
+                codex,
+            ],
+        ]
     }
 
     private func stream(to c: DemoConnection) async {

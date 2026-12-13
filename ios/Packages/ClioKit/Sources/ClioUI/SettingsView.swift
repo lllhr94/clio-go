@@ -2,14 +2,26 @@ import ClioCore
 import ClioNet
 import SwiftUI
 
-/// Settings, first version: connection, current node and epoch, memories, re-pair.
+enum SettingsRoute: Hashable {
+    case memory
+    case models
+}
+
+/// Settings: connection, current node and epoch, models, memories, re-pair.
 struct SettingsView: View {
     let model: AppModel
     var onDone: () -> Void
     @State private var confirmUnpair = false
+    @State private var path: [SettingsRoute]
+
+    init(model: AppModel, initialRoute: SettingsRoute? = nil, onDone: @escaping () -> Void) {
+        self.model = model
+        self.onDone = onDone
+        _path = State(initialValue: initialRoute.map { [$0] } ?? [])
+    }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             List {
                 Section {
                     row("连接", model.connectionSummary)
@@ -33,9 +45,18 @@ struct SettingsView: View {
                 }
 
                 Section {
-                    NavigationLink {
-                        MemoryView(model: model)
-                    } label: {
+                    NavigationLink(value: SettingsRoute.models) {
+                        HStack {
+                            Text("模型").foregroundStyle(Color.clioUI)
+                            Spacer()
+                            Text(model.modelSummary)
+                                .font(.system(size: 14))
+                                .foregroundStyle(model.modelNeedsAttention ? Color.clioAccentText : Color.clioSecondary)
+                                .lineLimit(1)
+                        }
+                    }
+                    .listRowBackground(Color.clioElevated)
+                    NavigationLink(value: SettingsRoute.memory) {
                         HStack {
                             Text("记忆").foregroundStyle(Color.clioUI)
                             Spacer()
@@ -45,6 +66,7 @@ struct SettingsView: View {
                             }
                         }
                     }
+                    .listRowBackground(Color.clioElevated)
                 } header: { header("助手") }
 
                 Section {
@@ -60,6 +82,12 @@ struct SettingsView: View {
             .background(Color.clioCanvas)
             .navigationTitle("设置")
             .navigationBarTitleDisplayMode(.inline)
+            .navigationDestination(for: SettingsRoute.self) { route in
+                switch route {
+                case .memory: MemoryView(model: model)
+                case .models: ModelSettingsView(model: model)
+                }
+            }
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("完成", action: onDone)
