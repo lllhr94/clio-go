@@ -1,0 +1,7 @@
+packages:
+  - brain
+  - protocol
+allowBuilds:
+  protobufjs: false
+minimumReleaseAgeExclude:
+  - hono@5.0.2

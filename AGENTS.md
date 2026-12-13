@@ -10,7 +10,7 @@
 - GitHub Issues 是公开的，issue 里不写真名、公司信息、密钥或未脱敏日志。
 - GPL-3.0：DSH Go（AGPL）、Open Minis（GPL）只学思路，不抄代码和素材；MIT 或 Apache-2.0 的代码可以改编，但要在 README 致谢。改编时保留原版权声明。
 - 先找现成的再自己写：做任何组件前，先查 GitHub 上有没有现成方案，能直接当依赖用就用。确认都不合适才自己写，并在 PR 或 ADR 里写明查过哪些、各自为什么不行（许可证、能否编进 iOS、依赖体积、维护状况）。
-- 改动后运行 `gofmt -l .`、`go vet ./...` 和 `go test ./...`，全部通过才能提交（`gofmt -l .` 没有任何输出才算通过）。
+- Go 代码仍在主线时，改动后同时运行 `gofmt -l .`、`go vet ./...`、`go test ./...` 和 `pnpm typecheck`、`pnpm lint`、`pnpm test`。全部通过才能提交，`gofmt -l .` 须无输出。
 - 提交信息用英文，一次只提交一件事。
 
 ## Agent skills
