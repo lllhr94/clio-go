@@ -1,5 +1,7 @@
 # agent 引擎：直接依赖 sky-valley/pi，自己只补审批暂停和存档
 
+> 状态：2026-12-13 作废。引擎不用再编进手机，改用 TypeScript 原版 Pi 的两个基础包，见 ADR-0013；模型的接法见 ADR-0016。
+
 引擎要能编进 iPhone App 里的本机节点，所以不能用 TypeScript 写的 Pi 本身。我们直接依赖 [sky-valley/pi](https://github.com/sky-valley/pi)（MIT），用它的模型层（`ai`：Anthropic Messages、OpenAI Chat 和 Responses、兼容接口，流式和工具调用都支持）和 agent 循环（`agent`）。它是 Pi 的 Go 移植，用法和 HanaAgent 依赖的 Pi 同源，并且有对照测试，逐条比对自己和真 Pi 发出的请求。
 
 我们只自己写它没有的一层：遇到「每次问」档位的工具调用时，把待审批状态写进 SQLite 并暂停，进程重启后读出来继续等待，批准后接着执行（规则见 ADR-0005）。这层设计参考 Pi 的 `durable` 包：只追加的事件记录、检查点、崩溃重启次数上限。

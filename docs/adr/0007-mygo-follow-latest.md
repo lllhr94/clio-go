@@ -1,5 +1,7 @@
 # MyGo：不锁旧版，自动跟进新版本
 
+> 状态：2026-12-13 作废，由 ADR-0013、ADR-0015 取代。大脑改用 TypeScript，iPhone 改用原生 Swift，MyGo 退出主线；现有的 MyGo Windows 客户端和 iOS 探针冻结，只留作参考。
+
 界面框架用 MyGo。它还在 beta 阶段，更新很快（2026 年 12 月 7 日到 9 日连发 9 个版本），主要由一个人维护。我们不把 MyGo 锁在某个旧版上，而是跟着它一起升级，享受新版本带来的改进。
 
 `go.mod` 里必须写具体版本号，所以「跟进」的做法是：GitHub Actions 每天检查 MyGo 有没有新的正式发版。有新版就自动升级 `go.mod`，运行 `gofmt -l .`、`go vet ./...`、`go test ./...`、`go tool mygo vet`，并打 Windows 包。无论通过与否都自动开 PR：通过的由总指挥在本机打 iOS 包、装到真机上验过，审查后由主人合并；没通过的在 PR 里标出坏在哪里，派给 Codex 修。
