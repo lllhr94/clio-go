@@ -69,9 +69,9 @@ final class AssistantCell: ColumnCell {
 
     func configure(_ m: Message, visibleText: String) {
         messageId = m.id
-        setVisibleText(visibleText, streaming: m.status == .streaming)
+        setVisibleText(visibleText, streaming: m.status == .generating)
         switch m.status {
-        case .streaming:
+        case .generating:
             status.text = visibleText.isEmpty ? "正在想…" : nil
         case .completed:
             status.text = nil

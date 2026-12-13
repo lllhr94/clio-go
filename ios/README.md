@@ -79,40 +79,54 @@ libtailscale 有两种用法：`tailscale_dial` 拿到一个连接的文件描�
 
 日志上传在编译时就关掉了（`ts_omit_logtail`），代码里也不传日志回调；编译脚本会检查产物里有没有 `log.tailscale.com` 字样。
 
-### 协议假设（v0）
+### 协议（v0）
 
-正式协议以同事的 `protocol/README.md` 为准，它还没合进来，现在按任务说明写。下面这些是**我做的假设**，协议文件落地后要逐条核对：
+以大脑那边的 `protocol/README.md` 和 `protocol/src/index.ts`（Zod 定义）为准。写这版时它还在同事的 `t3/typescript-brain-foundation` 分支上，没合进 main；字段都按那份 Zod 定义对过。代码集中在 `ClioCore/Protocol.swift`，以后协议改了只动这一处。
 
-- 查询类命令（`sessions.list`、`messages.list`、`memory.list`）的结果放在对应 `receipt` 的 `result` 字段里，分别叫 `sessions`、`messages`、`memories`。
-- `event` 的字段是平铺的，和 `seq`、`kind` 并列，不嵌在 `data` 里。例如 `message.created` 带 `sessionId`、`messageId`、`role`、`text`、`clientId`（发送时的命令 id）；`memory.*` 带 `memory {…}`；`session.created` 带 `session {…}`。完整清单在 `ClioCore/Protocol.swift` 的 `EventKind` 注释里。
-- `delta.offset` 按 UTF-16 计数（和 Swift `NSString`、JavaScript 一致）。
-- `hello` 不带 `lastSeq` 表示「不要重放」，客户端接着用列表命令重新拉数据。
-- 连接时用 `Authorization: Bearer <deviceToken>`；握手返回 401 或 403 就当作令牌失效，不再重试，提示重新配对。
+- **握手**：连上 `/ws`（带 `Authorization: Bearer <deviceToken>`）后先发 `hello {lastSeq?}`，收到 `welcome {nodeId, epoch, role, seq}`，接着是补发的事件、还在生成的回复的 `snapshot`，最后是 `ready`。`ready` 之前不发任何命令。
+- **`hello` 不带 `lastSeq`** 表示从头补发全部事件（配对后第一次、换了节点或纪元时都这样）。
+- **列表**：`sessions.list`、`messages.list`、`memory.list` 没有 `id`，大脑用同名的消息类型回答，不走 `receipt`。
+- **会话**只有 `id`、`assistantId`、`createdAt`、`updatedAt`。标题是手机自己从第一条用户消息截出来的；「进行中」看有没有正在生成的回复；排序时间跟着事件的 `at` 往前推。
+- **记忆事件**只带 `memoryId`、状态和动作，收到后重新 `memory.list` 拿原文。
+- **增量**：`delta.offset` 按 UTF-16 计数，必须正好等于手机上的长度；对不上就用最后应用的 seq 重连，拿 `snapshot` 补全。`message.completed / failed`、`turn.stopped` 带终态全文，直接覆盖。
+- **错误**：握手 401 当作令牌失效，不再重试，提示重新配对；连接被 4001 关闭表示纪元变了，马上重连；`error {code: cursor_ahead}` 表示手机的进度比大脑新，清掉缓存从头同步。配对接口的错误码（`invalid_code`、`not_primary`、`rate_limited`、`temporary_failure`）都翻成了大白话。
 
 ### seq 和 epoch
 
-- 记住见过的最大 seq 和最大 epoch。
-- 重连时 epoch 一样：发 `hello {lastSeq}`，大脑补发错过的事件；seq 不大于 lastSeq 的事件直接跳过。
-- 大脑的 epoch 更大（换了主节点）：丢掉缓存，重新拉列表。
-- 大脑的 epoch 更小（旧主节点）：只读，不写，界面会说明。
+- 记住最后应用的 seq、它属于哪个节点和纪元，以及见过的最大纪元。
+- 同一节点、同一纪元：`hello {lastSeq}`，大脑补发错过的事件；seq 不大于 lastSeq 的事件直接跳过。
+- 纪元更大或换了节点：丢掉缓存，不带 `lastSeq` 重连，从头补发。
+- 大脑的 seq 比手机记的还小（恢复了备份）：同上，从头来。
+- 纪元更小（旧主节点）：只读，不应用它的任何数据，界面会说明。
 - 角色不是 primary：只读，界面会说明。
 
 ### 未送达
 
 - 发出去的消息在收到 `receipt` 之前显示「发送中」；15 秒没回执或者断线，变成「未送达」。
-- **从不自动重发**；点一下才会用同一个 id 重发，大脑凭 id 去重。
-- 没连上时不让发，文字留在输入框里。
+- 回执里有 `sessionId`、`messageId` 和这次提交的最后一个 `seq`；手机把事件应用到这个 seq 之后，这条才从发件箱里拿掉（用户消息这时已经在对话里了）。新对话也是靠回执里的 `sessionId` 切过去的。
+- **从不自动重发**。没收到回执的消息，就算重连后补发的事件里看到了同样的内容，手机也认不出是不是自己发的，所以一直留着「未送达」，等用户点。点一下用同一个 id 重发，大脑凭 id 去重，回 `duplicate` 和第一次的回执内容。
+- 没连上或还在同步时不让发，文字留在输入框里。
 
 ## 测试
 
-- `clio-ios.ps1 test`：ClioCore 的 35 个测试，在 Linux Swift 上跑。覆盖协议编解码、seq/epoch 规则、流式拼接、未送达、断线重连重放、令牌失效，用的是 `FakeBrain` 假服务器。
+- `clio-ios.ps1 test`：ClioCore 的 43 个测试，在 Linux Swift 上跑。用的是 `FakeBrain` 假服务器，按协议文件实现了握手、补发、快照、回执去重和列表。覆盖这些情况：
+  - 协议编解码；
+  - seq/epoch 规则；
+  - 增量对不上时重连取快照；
+  - 未送达和点按重发；
+  - 断线重连补发；
+  - 换纪元（包括 4001）；
+  - 游标超前；
+  - 令牌失效。
 - `clio-ios.ps1 test-build`：模拟器 `build-for-testing`，把 App 和测试一起编一遍。Linux 上跑不了模拟器，所以只编不跑。
 
 ## 还没做
 
 - 钥匙串版 `SecureStore`（总指挥写）。
 - 用 GRDB 做缓存：现在是 JSON 文件，每个会话只留最近 200 条。
-- 往上翻页（`messages.list` 的 `beforeSeq`）、选助手、CoreText 分块渲染长回复。
+- 往上翻页：客户端已经有 `loadOlderMessages`，界面还没接。
+- 选助手。
+- CoreText 分块渲染长回复。
 - 没和真实大脑连起来测过配对。
 
 ## 查过的现成方案

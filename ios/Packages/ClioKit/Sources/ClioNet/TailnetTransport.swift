@@ -65,9 +65,12 @@ final class WebSocketConnection: BrainConnection, @unchecked Sendable {
             @unknown default: return ""
             }
         } catch {
+            // The brain answers a missing, wrong or revoked token with 401 on the upgrade.
             if let http = task.response as? HTTPURLResponse, http.statusCode == 401 || http.statusCode == 403 {
                 throw BrainClientError.unauthorized
             }
+            // 4001: the node's epoch changed; reconnect and read the new welcome.
+            if task.closeCode.rawValue == 4001 { throw BrainClientError.epochChanged }
             throw error
         }
     }

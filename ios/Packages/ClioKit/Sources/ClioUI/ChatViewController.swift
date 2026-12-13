@@ -191,11 +191,10 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
         guard dataSource != nil else { return }
         let sessionId = model.currentSessionId
 
-        // A new conversation picks up its id once the brain echoes our first message.
-        if sessionId == nil, let pending = pendingNewSessionSendId,
-           let echo = state.messages.values.lazy.flatMap({ $0 }).first(where: { $0.clientId == pending }) {
+        // A new conversation picks up its id from the receipt of our first message.
+        if sessionId == nil, let pending = pendingNewSessionSendId, let created = state.sentSessionIds[pending] {
             pendingNewSessionSendId = nil
-            onSessionCreated?(echo.sessionId)
+            onSessionCreated?(created)
             return
         }
 
@@ -207,8 +206,8 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
         outgoing = Dictionary(out.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
 
         for m in list where m.role == .assistant {
-            reveal.update(messageId: m.id, text: m.text, streaming: m.status == .streaming,
-                          isNew: oldMessages[m.id] == nil && m.status == .streaming)
+            reveal.update(messageId: m.id, text: m.text, streaming: m.status == .generating,
+                          isNew: oldMessages[m.id] == nil && m.status == .generating)
         }
 
         var items: [Item] = list.map { .message($0.id) } + out.map { .outgoing($0.id) }
@@ -236,7 +235,7 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
         let title = sessionId.flatMap { state.sessions[$0]?.title }
         titleButton.configuration?.title = (title?.isEmpty == false ? title : nil) ?? "新对话"
         let working = sessionId.map { id in
-            state.sessions[id]?.state == "working" || list.contains { $0.role == .assistant && $0.status == .streaming }
+            state.isGenerating(id)
         } ?? false
         composer.action = working ? .stop : .send(enabled: state.canWrite)
 
@@ -258,7 +257,7 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
               cell.messageId == messageId
         else { return }
         let pinned = isNearBottom
-        cell.setVisibleText(text, streaming: messages[messageId]?.status == .streaming)
+        cell.setVisibleText(text, streaming: messages[messageId]?.status == .generating)
         if pinned {
             collectionView.layoutIfNeeded()
             scrollToBottom(animated: false)

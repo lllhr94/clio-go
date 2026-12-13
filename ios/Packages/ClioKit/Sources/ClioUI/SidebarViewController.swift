@@ -376,9 +376,6 @@ final class SessionRowCell: UICollectionViewCell {
         dot.backgroundColor = AvatarColor.color(for: s.assistantId)
         highlight.isHidden = !selected
         switch s.state {
-        case "waiting":
-            trailing.text = "等你批准"
-            trailing.textColor = Palette.accentText
         case "working":
             trailing.text = "●●●"
             trailing.textColor = Palette.accentMark

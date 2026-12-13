@@ -17,14 +17,18 @@ public final class ClioRuntime {
     }
 
     public enum PairingFailure: Error, PlainWordsError {
+        /// HTTP status and the brain's `{"error": …}` code.
         case http(Int, String?)
         case badAnswer
         case network(String)
 
         public var plainWords: String {
             switch self {
-            case .http(409, _), .http(410, _): "配对码已用过或过期了，在主节点上重新生成一个"
-            case .http(403, _): "主节点不接受新配对（可能是备用节点）"
+            case .http(_, "invalid_code"?), .http(401, nil): "配对码用过了或过期了，在主节点上重新生成一个"
+            case .http(_, "not_primary"?), .http(409, nil): "这台是备用节点，不能配对，请扫主节点的二维码"
+            case .http(_, "rate_limited"?), .http(429, nil): "试错太多次了，过十分钟再试"
+            case .http(_, "temporary_failure"?), .http(503, nil): "大脑暂时读写失败，稍后再试"
+            case .http(_, "invalid_request"?), .http(400, nil), .http(413, nil): "配对请求格式不对，请重新扫码"
             case .http(let code, let msg): "配对失败（\(code)）\(msg.map { "：\($0)" } ?? "")"
             case .badAnswer: "大脑的回答看不懂"
             case .network(let s): "连不上大脑：\(s)"

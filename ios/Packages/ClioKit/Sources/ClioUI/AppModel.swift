@@ -70,6 +70,7 @@ final class AppModel {
         case .notPaired: return "还没配对"
         case .joiningNetwork: return "正在加入私网…"
         case .connecting: return state.welcome == nil ? "正在连大脑…" : "断线了，正在重连…"
+        case .syncing: return "正在同步你不在时的消息…"
         case .offline(let reason): return "\(reason) · 正在重试"
         case .unauthorized: return "大脑不认这台手机了，到设置里重新配对"
         case .online:
@@ -88,6 +89,7 @@ final class AppModel {
         switch state.connection {
         case .online: state.canWrite ? "已连接" : "已连接（只读）"
         case .connecting: "正在连接"
+        case .syncing: "正在同步"
         case .joiningNetwork: "正在加入私网"
         case .offline: "未连接"
         case .unauthorized: "需要重新配对"
