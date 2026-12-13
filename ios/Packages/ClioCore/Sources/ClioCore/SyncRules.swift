@@ -1,13 +1,14 @@
 import Foundation
 
 /// What the phone remembers between connections: the newest event it has
-/// applied and the largest epoch it has ever seen (ADR-0021, ADR-0022).
+/// applied, which node and epoch that cursor belongs to, and the largest epoch
+/// it has ever seen (ADR-0021, ADR-0022).
 ///
 /// `maxEpoch` survives a cache wipe: forgetting it would let a stale primary
 /// that came back look current again.
 public struct SyncMarkers: Sendable, Equatable, Codable {
     public var maxEpoch: Int64
-    /// Newest applied event seq within `maxEpoch`. Reset when the epoch changes.
+    /// Newest applied event seq on `nodeId` within `maxEpoch`.
     public var lastSeq: Int64?
     public var nodeId: String?
 
@@ -33,56 +34,58 @@ public enum WriteAccess: Sendable, Equatable {
 /// The decision taken on a `welcome`.
 public struct WelcomeDecision: Sendable, Equatable {
     public var access: WriteAccess
-    /// Drop the disposable cache (new epoch, or the brain's history went backwards).
+    /// Throw away the disposable cache before applying anything.
     public var dropCache: Bool
-    /// The `hello` to send; `nil` for a stale node, whose data the client ignores.
-    /// A hello with `nil` lastSeq asks for no replay: the client reloads by listing.
-    public var hello: ClientCommand?
+    /// Close and reconnect at once with an empty cursor: the hello we sent
+    /// carried a cursor that means nothing on this node or epoch.
+    public var reconnectFresh: Bool
+    /// A stale node: show it read only and apply none of its events.
+    public var ignoreData: Bool
     public var markers: SyncMarkers
 }
 
 public enum SyncRules {
-    /// Applies the seq and epoch rules to a `welcome`.
+    /// The first frame on every connection. The cursor only means something on
+    /// the node and epoch it came from; `onWelcome` checks that afterwards.
+    public static func hello(for m: SyncMarkers) -> ClientCommand {
+        .hello(lastSeq: m.lastSeq)
+    }
+
+    /// Applies the seq and epoch rules to the `welcome` that answers our hello.
     ///
     /// - A smaller epoch than one seen before is stale: read only, keep the cache
     ///   (it belongs to the newer primary) and do not move the markers.
-    /// - A larger epoch means a switchover: the cache is dropped and the client
-    ///   starts from the new primary's current seq.
-    /// - Same epoch: replay from `lastSeq`. If the brain's seq is behind what the
-    ///   phone already applied, its history went backwards (restored backup), so
-    ///   the cache is dropped like on an epoch change.
-    public static func onWelcome(_ w: Welcome, markers m: SyncMarkers) -> WelcomeDecision {
+    /// - A larger epoch or another node: the cache is dropped. If our hello
+    ///   carried a cursor, reconnect without one so the node replays from 0.
+    /// - Same node and epoch but the node's seq is behind our cursor (restored
+    ///   backup): drop the cache and reconnect without a cursor. The node
+    ///   would refuse with `cursor_ahead` anyway.
+    public static func onWelcome(_ w: Welcome, markers m: SyncMarkers, sentLastSeq: Int64?) -> WelcomeDecision {
         let roleAccess: WriteAccess = w.role == .primary ? .writable : .readOnlyNotPrimary(w.role)
 
         if w.epoch < m.maxEpoch {
             return WelcomeDecision(
                 access: .stale(nodeEpoch: w.epoch, knownEpoch: m.maxEpoch),
-                dropCache: false,
-                hello: nil,
-                markers: m)
+                dropCache: false, reconnectFresh: false, ignoreData: true, markers: m)
         }
 
-        if w.epoch > m.maxEpoch || m.lastSeq == nil {
-            let fresh = SyncMarkers(maxEpoch: w.epoch, lastSeq: w.seq, nodeId: w.nodeId)
+        let fresh = SyncMarkers(maxEpoch: w.epoch, lastSeq: nil, nodeId: w.nodeId)
+        let moved = w.epoch > m.maxEpoch || (m.nodeId != nil && m.nodeId != w.nodeId)
+        if moved {
             return WelcomeDecision(
-                access: roleAccess,
-                dropCache: w.epoch > m.maxEpoch && m.lastSeq != nil,
-                hello: .hello(lastSeq: nil),
-                markers: fresh)
+                access: roleAccess, dropCache: true, reconnectFresh: sentLastSeq != nil,
+                ignoreData: false, markers: fresh)
         }
 
-        let last = m.lastSeq ?? 0
-        if w.seq < last {
+        if let sent = sentLastSeq, sent > w.seq {
             return WelcomeDecision(
-                access: roleAccess,
-                dropCache: true,
-                hello: .hello(lastSeq: nil),
-                markers: SyncMarkers(maxEpoch: w.epoch, lastSeq: w.seq, nodeId: w.nodeId))
+                access: roleAccess, dropCache: true, reconnectFresh: true, ignoreData: false, markers: fresh)
         }
 
         var next = m
         next.nodeId = w.nodeId
-        return WelcomeDecision(access: roleAccess, dropCache: false, hello: .hello(lastSeq: last), markers: next)
+        return WelcomeDecision(access: roleAccess, dropCache: false, reconnectFresh: false,
+                               ignoreData: false, markers: next)
     }
 
     /// Events at or below `lastSeq` were already applied (replay overlap) and are skipped.

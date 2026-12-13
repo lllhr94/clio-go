@@ -4,14 +4,18 @@ import Foundation
 /// offline reading. Losing it only costs a reload.
 public struct CacheSnapshot: Sendable, Equatable, Codable {
     public var epoch: Int64
+    /// The node the cache came from; nil in caches written before it was kept.
+    public var nodeId: String?
     public var sessions: [Session]
     public var messages: [Message]
     public var memories: [Memory]
     /// Undelivered messages stay on the phone until the user resends or drops them.
     public var outbox: [OutgoingMessage]
 
-    public init(epoch: Int64, sessions: [Session], messages: [Message], memories: [Memory], outbox: [OutgoingMessage]) {
+    public init(epoch: Int64, nodeId: String? = nil, sessions: [Session], messages: [Message],
+                memories: [Memory], outbox: [OutgoingMessage]) {
         self.epoch = epoch
+        self.nodeId = nodeId
         self.sessions = sessions
         self.messages = messages
         self.memories = memories

@@ -31,6 +31,7 @@ public struct BrainClientTiming: Sendable {
 
 public enum SendRefusal: Error, Equatable, CustomStringConvertible {
     case notConnected
+    case syncing
     case readOnly(WriteAccess)
     case emptyText
     case unknownMessage
@@ -38,6 +39,7 @@ public enum SendRefusal: Error, Equatable, CustomStringConvertible {
     public var description: String {
         switch self {
         case .notConnected: "没连上大脑，字先留在输入框里"
+        case .syncing: "正在和大脑同步，稍等一下再发"
         case .readOnly(.stale): "这台节点的纪元过期了，不能写"
         case .readOnly: "这台不是主节点，只能看"
         case .emptyText: "没有要发的字"
@@ -49,6 +51,9 @@ public enum SendRefusal: Error, Equatable, CustomStringConvertible {
 /// Talks protocol v0 with the brain: keeps one connection while started,
 /// applies the seq and epoch rules, tracks receipts and the outbox, and keeps
 /// the disposable cache. Never resends on its own.
+///
+/// Per connection: `hello {lastSeq?}` → `welcome` → replayed events and
+/// snapshots → `ready`. Commands and lists go out only after `ready`.
 @MainActor
 public final class BrainClient {
     public private(set) var state = ClientState()
@@ -59,24 +64,18 @@ public final class BrainClient {
     private let makeID: @Sendable () -> String
 
     private var loop: Task<Void, Never>?
+    /// Set once the connection is `ready`; commands go out on it.
     private var connection: (any BrainConnection)?
-    private var pendingQueries: [String: Query] = [:]
     private var pendingCommands: [String: String] = [:]
     private var observers: [Int: @MainActor (ClientState) -> Void] = [:]
     private var nextObserver = 0
     private var cacheSaveScheduled = false
 
-    /// The session whose messages are loaded after a fresh (non-replay) start.
+    /// The session on screen. Its messages are listed when not cached.
     public var focusedSessionId: String? {
         didSet {
             if let id = focusedSessionId, id != oldValue, state.messages[id] == nil { loadMessages(sessionId: id) }
         }
-    }
-
-    private enum Query {
-        case sessions
-        case messages(sessionId: String)
-        case memories
     }
 
     public init(transport: any BrainTransport, store: any LocalStore,
@@ -87,7 +86,8 @@ public final class BrainClient {
         self.timing = timing
         self.makeID = makeID
         state.markers = store.loadMarkers()
-        if let cache = store.loadCache(), cache.epoch == state.markers.maxEpoch {
+        if let cache = store.loadCache(), cache.epoch == state.markers.maxEpoch,
+           cache.nodeId == nil || cache.nodeId == state.markers.nodeId {
             state.replaceSessions(cache.sessions)
             for m in cache.messages { state.messages[m.sessionId, default: []].append(m) }
             for k in state.messages.keys { state.messages[k]?.sort { $0.seq < $1.seq } }
@@ -110,9 +110,11 @@ public final class BrainClient {
 
     public func removeObserver(_ token: Int) { observers[token] = nil }
 
-    private func mutate(_ change: (inout ClientState) -> Void) {
-        change(&state)
+    @discardableResult
+    private func mutate<T>(_ change: (inout ClientState) -> T) -> T {
+        let result = change(&state)
         for o in observers.values { o(state) }
+        return result
     }
 
     /// Sets the connection label shown while the tailnet comes up.
@@ -136,8 +138,17 @@ public final class BrainClient {
         dropConnection(reason: reason)
     }
 
+    /// Reasons to reconnect at once instead of waiting out the backoff.
+    private enum Resync: Error {
+        /// Our cursor was wrong for this node or epoch; reconnect without one.
+        case fresh
+        /// A delta did not line up; reconnect from the last applied seq for a snapshot.
+        case snapshot
+    }
+
     private func runLoop() async {
         var attempt = 0
+        var quick = 0
         while !Task.isCancelled {
             mutate { $0.connection = .connecting }
             var reason = "连不上大脑"
@@ -155,10 +166,21 @@ public final class BrainClient {
                 mutate { $0.connection = .unauthorized }
                 loop = nil
                 return
+            } catch let e where Self.isQuickRetry(e) {
+                if Task.isCancelled { return }
+                if case BrainClientError.cursorAhead = e { forgetCursor() }
+                quick += 1
+                // Three quick rounds in a row fall back to the normal backoff.
+                if quick <= 3 {
+                    dropConnection(reason: "正在重新同步", quiet: true)
+                    continue
+                }
+                reason = "和大脑同步不上"
             } catch {
                 reason = Self.describe(error)
             }
             if Task.isCancelled { return }
+            quick = 0
             dropConnection(reason: reason)
             let wait = timing.backoff.isEmpty ? .seconds(5) : timing.backoff[min(attempt, timing.backoff.count - 1)]
             attempt += 1
@@ -166,47 +188,106 @@ public final class BrainClient {
         }
     }
 
-    private func dropConnection(reason: String) {
+    private static func isQuickRetry(_ e: any Error) -> Bool {
+        switch e {
+        case is Resync, BrainClientError.cursorAhead, BrainClientError.epochChanged: true
+        default: false
+        }
+    }
+
+    private func forgetCursor() {
+        mutate {
+            $0.dropCache()
+            $0.markers.lastSeq = nil
+        }
+        store.saveMarkers(state.markers)
+    }
+
+    private func dropConnection(reason: String, quiet: Bool = false) {
         if let c = connection { Task { await c.close() } }
         connection = nil
-        pendingQueries = [:]
         pendingCommands = [:]
         mutate {
             $0.markSendingUndelivered()
-            $0.connection = .offline(reason: reason)
+            if !quiet { $0.connection = .offline(reason: reason) }
         }
         scheduleCacheSave()
     }
 
     private func run(_ conn: any BrainConnection) async throws {
+        defer { Task { await conn.close() } }
+        let sentLastSeq = state.markers.lastSeq
+        try await conn.send(SyncRules.hello(for: state.markers).encoded())
         let welcome = try await firstWelcome(conn)
-        let decision = SyncRules.onWelcome(welcome, markers: state.markers)
-        connection = conn
+        let d = SyncRules.onWelcome(welcome, markers: state.markers, sentLastSeq: sentLastSeq)
         mutate {
-            if decision.dropCache { $0.dropCache() }
+            if d.dropCache { $0.dropCache() }
             $0.welcome = welcome
-            $0.access = decision.access
-            $0.markers = decision.markers
-            $0.connection = .online
+            $0.access = d.access
+            $0.markers = d.markers
+            $0.connection = .syncing
         }
         store.saveMarkers(state.markers)
+        if d.dropCache { scheduleCacheSave() }
+        if d.reconnectFresh { throw Resync.fresh }
 
-        if let hello = decision.hello {
-            try await conn.send(hello.encoded())
-            if case .hello(nil) = hello {
-                // Fresh start: list instead of replaying.
-                try await query(.sessions, on: conn)
-                try await query(.memories, on: conn)
-                if let id = focusedSessionId { try await query(.messages(sessionId: id), on: conn) }
-            }
-        }
+        let ignore = d.ignoreData
+        var ready = false
 
         while true {
             try Task.checkCancellation()
             let frame = try await conn.receive()
             try Task.checkCancellation()
             guard let msg = try? ServerMessage.decode(frame) else { continue }
-            handle(msg, stale: decision.hello == nil)
+            switch msg {
+            case .welcome, .unknown:
+                break
+            case .event(let e):
+                // A stale node's events belong to an old history; never cache them.
+                guard !ignore else { continue }
+                if mutate({ $0.apply(e) }) {
+                    store.saveMarkers(state.markers)
+                    scheduleCacheSave()
+                    // `ready` lists memories anyway; after it, re-list on each change.
+                    if ready, ClientState.touchesMemories(e) {
+                        try await conn.send(ClientCommand.memoryList.encoded())
+                    }
+                }
+            case .snapshot(let s):
+                guard !ignore else { continue }
+                mutate { $0.apply(s) }
+            case .delta(let delta):
+                guard !ignore else { continue }
+                if mutate({ $0.apply(delta) }) == .mismatch { throw Resync.snapshot }
+            case .ready:
+                ready = true
+                connection = conn
+                mutate { $0.connection = .online }
+                guard !ignore else { continue }
+                try await conn.send(ClientCommand.sessionsList.encoded())
+                try await conn.send(ClientCommand.memoryList.encoded())
+                if let id = focusedSessionId, sentLastSeq == nil || state.messages[id] == nil {
+                    try await conn.send(ClientCommand.messagesList(
+                        sessionId: id, beforeSeq: nil, limit: messagesListMaxLimit).encoded())
+                }
+            case .receipt(let r):
+                handle(r)
+            case .sessionsList(let list):
+                guard !ignore else { continue }
+                mutate { $0.replaceSessions(list) }
+                scheduleCacheSave()
+            case .messagesList(let page):
+                guard !ignore else { continue }
+                mutate { $0.mergeMessages(page) }
+                scheduleCacheSave()
+            case .memoryList(let list):
+                guard !ignore else { continue }
+                mutate { $0.replaceMemories(list) }
+                scheduleCacheSave()
+            case .error(let code):
+                if code == "cursor_ahead" { throw BrainClientError.cursorAhead }
+                mutate { $0.lastError = plainWords(forErrorCode: code) }
+            }
         }
     }
 
@@ -215,7 +296,11 @@ public final class BrainClient {
         return try await withThrowingTaskGroup(of: Welcome?.self) { group in
             group.addTask {
                 while true {
-                    if case .welcome(let w) = try ServerMessage.decode(try await conn.receive()) { return w }
+                    switch try ServerMessage.decode(try await conn.receive()) {
+                    case .welcome(let w): return w
+                    case .error("cursor_ahead"): throw BrainClientError.cursorAhead
+                    default: continue
+                    }
                 }
             }
             group.addTask {
@@ -234,48 +319,10 @@ public final class BrainClient {
 
     // MARK: - Incoming
 
-    private func handle(_ msg: ServerMessage, stale: Bool) {
-        switch msg {
-        case .welcome:
-            break
-        case .event(let e):
-            // A stale node's events belong to an old history; never cache them.
-            guard !stale else { return }
-            mutate { $0.apply(e) }
-            store.saveMarkers(state.markers)
-            scheduleCacheSave()
-        case .delta(let d):
-            guard !stale else { return }
-            mutate { $0.apply(d) }
-        case .receipt(let r):
-            handle(r)
-        case .unknown:
-            break
-        }
-    }
-
     private func handle(_ r: Receipt) {
-        if let q = pendingQueries.removeValue(forKey: r.id) {
-            guard r.status != .rejected else {
-                mutate { $0.lastError = r.reason ?? "大脑拒绝了这次读取" }
-                return
-            }
-            mutate {
-                switch q {
-                case .sessions:
-                    if let list = QueryResult.sessions(r.result) { $0.replaceSessions(list) }
-                case .messages(let sessionId):
-                    if let list = QueryResult.messages(r.result) { $0.mergeMessages(list, sessionId: sessionId) }
-                case .memories:
-                    if let list = QueryResult.memories(r.result) { $0.replaceMemories(list) }
-                }
-            }
-            scheduleCacheSave()
-            return
-        }
-        if let kind = pendingCommands.removeValue(forKey: r.id) {
+        if let label = pendingCommands.removeValue(forKey: r.id) {
             if r.status == .rejected {
-                mutate { $0.lastError = "\(kind)没成功：\(r.reason ?? "大脑拒绝了")" }
+                mutate { $0.lastError = "\(label)没成功：\(r.plainReason)" }
             }
             return
         }
@@ -283,31 +330,31 @@ public final class BrainClient {
         scheduleCacheSave()
     }
 
-    // MARK: - Commands
+    // MARK: - Lists
 
-    private func query(_ q: Query, on conn: any BrainConnection) async throws {
-        let id = makeID()
-        let cmd: ClientCommand = switch q {
-        case .sessions: .sessionsList(id: id)
-        case .messages(let sessionId): .messagesList(id: id, sessionId: sessionId, beforeSeq: nil, limit: 100)
-        case .memories: .memoryList(id: id)
-        }
-        pendingQueries[id] = q
-        try await conn.send(cmd.encoded())
+    private func request(_ cmd: ClientCommand) {
+        guard let conn = connection else { return }
+        let frame = try? cmd.encoded()
+        Task { try? await conn.send(frame ?? "") }
     }
 
     /// Loads the newest messages of a session.
     public func loadMessages(sessionId: String) {
-        guard let conn = connection else { return }
-        Task { try? await query(.messages(sessionId: sessionId), on: conn) }
+        request(.messagesList(sessionId: sessionId, beforeSeq: nil, limit: messagesListMaxLimit))
     }
 
-    public func refreshMemories() {
-        guard let conn = connection else { return }
-        Task { try? await query(.memories, on: conn) }
+    /// Loads the page before the oldest loaded message, if there is one.
+    public func loadOlderMessages(sessionId: String) {
+        guard let before = state.olderMessages[sessionId] else { return }
+        request(.messagesList(sessionId: sessionId, beforeSeq: before, limit: messagesListMaxLimit))
     }
+
+    public func refreshMemories() { request(.memoryList) }
+
+    // MARK: - Commands
 
     private func checkWritable() throws -> any BrainConnection {
+        if state.connection == .syncing { throw SendRefusal.syncing }
         guard let conn = connection, state.connection == .online else { throw SendRefusal.notConnected }
         guard let access = state.access, access.canWrite else {
             throw SendRefusal.readOnly(state.access ?? .readOnlyNotPrimary(.other("unknown")))
@@ -405,10 +452,11 @@ public final class BrainClient {
         }
     }
 
-    /// Seeds markers from a fresh pairing so an older epoch is recognised as stale.
+    /// Seeds markers from a fresh pairing so an older epoch is recognised as
+    /// stale and the first hello asks for a full replay.
     public func adoptPairing(epoch: Int64, nodeId: String) {
         mutate {
-            if epoch > $0.markers.maxEpoch {
+            if epoch >= $0.markers.maxEpoch {
                 $0.markers = SyncMarkers(maxEpoch: epoch, lastSeq: nil, nodeId: nodeId)
             }
         }
@@ -427,6 +475,7 @@ public final class BrainClient {
             let s = self.state
             self.store.saveCache(CacheSnapshot(
                 epoch: s.markers.maxEpoch,
+                nodeId: s.markers.nodeId,
                 sessions: Array(s.sessions.values),
                 messages: s.messages.values.flatMap { $0 },
                 memories: Array(s.memories.values),
@@ -447,12 +496,19 @@ public protocol PlainWordsError: Error {
 
 public enum BrainClientError: Error, PlainWordsError {
     case noWelcome
+    /// The WebSocket upgrade was refused with 401: missing, wrong or revoked token.
     case unauthorized
+    /// The brain closed with 4001: its epoch changed. Reconnect at once.
+    case epochChanged
+    /// The brain says our cursor is ahead of its history.
+    case cursorAhead
 
     public var plainWords: String {
         switch self {
         case .noWelcome: "大脑没有应答"
         case .unauthorized: "大脑不认这台手机了，要重新配对"
+        case .epochChanged: "大脑换了纪元，正在重连"
+        case .cursorAhead: "手机记的进度比大脑新，正在重新同步"
         }
     }
 }

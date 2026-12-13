@@ -6,13 +6,13 @@ final class FrameChannel: @unchecked Sendable {
     private let lock = NSLock()
     private var buffer: [String] = []
     private var waiter: CheckedContinuation<String, Error>?
-    private var closed = false
+    private var closedWith: Error?
 
     struct Closed: Error {}
 
     func push(_ frame: String) {
         lock.lock()
-        if closed { lock.unlock(); return }
+        if closedWith != nil { lock.unlock(); return }
         if let w = waiter {
             waiter = nil
             lock.unlock()
@@ -23,13 +23,15 @@ final class FrameChannel: @unchecked Sendable {
         }
     }
 
-    func close() {
+    /// Closes the channel; the reader gets `error` once the buffer is drained.
+    func close(_ error: Error = Closed()) {
         lock.lock()
-        closed = true
-        let w = waiter
-        waiter = nil
+        if closedWith == nil { closedWith = error }
+        let e = closedWith!
+        let w = buffer.isEmpty ? waiter : nil
+        if w != nil { waiter = nil }
         lock.unlock()
-        w?.resume(throwing: Closed())
+        w?.resume(throwing: e)
     }
 
     func next() async throws -> String {
@@ -39,9 +41,9 @@ final class FrameChannel: @unchecked Sendable {
                 let f = buffer.removeFirst()
                 lock.unlock()
                 c.resume(returning: f)
-            } else if closed {
+            } else if let e = closedWith {
                 lock.unlock()
-                c.resume(throwing: Closed())
+                c.resume(throwing: e)
             } else {
                 waiter = c
                 lock.unlock()
@@ -52,7 +54,7 @@ final class FrameChannel: @unchecked Sendable {
     var isClosed: Bool {
         lock.lock()
         defer { lock.unlock() }
-        return closed
+        return closedWith != nil
     }
 }
 
@@ -85,8 +87,9 @@ struct FakeTransport: BrainTransport {
     func connect() async throws -> any BrainConnection { try await brain.accept() }
 }
 
-/// An in-process brain that follows protocol v0: sequenced events, replay from
-/// `lastSeq`, idempotent receipts, epochs and roles.
+/// An in-process brain that follows `protocol/README.md` v0: hello first,
+/// welcome, replay after `lastSeq`, snapshots of generating replies, ready;
+/// idempotent receipts; list frames; metadata-only memory events.
 actor FakeBrain {
     var epoch: Int64 = 1
     var role = "primary"
@@ -96,12 +99,15 @@ actor FakeBrain {
     private(set) var log: [[String: JSONValue]] = []
     /// Times each send id was executed (must stay 1 under resends).
     private(set) var executions: [String: Int] = [:]
+    private var receipts: [String: [String: JSONValue]] = [:]
     /// Every frame the phone sent.
     private(set) var received: [[String: JSONValue]] = []
-    var sessions: [String: Session] = [:]
-    var memories: [String: Memory] = [:]
+    private var sessions: [String: [String: JSONValue]] = [:]
+    private var messages: [String: [String: JSONValue]] = [:]
+    private var memories: [String: Memory] = [:]
+    /// Text so far of replies still generating.
+    private(set) var generating: [String: String] = [:]
 
-    var withholdReceipts = false
     /// The brain acts on commands but nothing it sends back arrives (lost replies).
     var muteReplies = false
     /// `send` frames are lost on the way to the brain.
@@ -111,8 +117,9 @@ actor FakeBrain {
     var autoReply: String?
 
     private var live: [Int: FakeConnection] = [:]
-    private var subscribed: Set<Int> = []
+    private var initialized: Set<Int> = []
     private var connectionCount = 0
+    private let now: Int64 = 1_700_000_000_000
 
     var accepted: Int { connectionCount }
     func executed(_ id: String) -> Int? { executions[id] }
@@ -124,7 +131,6 @@ actor FakeBrain {
         if let nodeId { self.nodeId = nodeId }
     }
 
-    func setWithholdReceipts(_ on: Bool) { withholdReceipts = on }
     func setMuteReplies(_ on: Bool) { muteReplies = on }
     func setIgnoreSends(_ on: Bool) { ignoreSends = on }
     func setRefuseConnections(_ on: Bool) { refuseConnections = on }
@@ -137,23 +143,27 @@ actor FakeBrain {
         if rejectToken { throw BrainClientError.unauthorized }
         let c = FakeConnection(brain: self, number: connectionCount)
         live[c.number] = c
-        c.toClient.push(frame([
-            "type": .string("welcome"), "nodeId": .string(nodeId), "epoch": .number(Double(epoch)),
-            "role": .string(role), "seq": .number(Double(seq)),
-        ]))
         return c
     }
 
     func forget(_ c: FakeConnection) {
         live[c.number] = nil
-        subscribed.remove(c.number)
+        initialized.remove(c.number)
     }
 
     /// Cuts every connection, like a network drop.
     func dropAll() {
         for c in live.values { c.toClient.close() }
         live = [:]
-        subscribed = []
+        initialized = []
+    }
+
+    /// The node's epoch moves on; open connections close with 4001.
+    func bumpEpoch() {
+        epoch += 1
+        for c in live.values { c.toClient.close(BrainClientError.epochChanged) }
+        live = [:]
+        initialized = []
     }
 
     func handle(_ text: String, from c: FakeConnection) {
@@ -162,126 +172,218 @@ actor FakeBrain {
         else { return }
         if type == "send", ignoreSends { return }
         received.append(o)
-        let id = o["id"]?.stringValue ?? ""
 
-        switch type {
-        case "hello":
-            if let last = o["lastSeq"]?.int64Value {
-                for e in log where (e["seq"]?.int64Value ?? 0) > last { c.toClient.push(frame(e)) }
+        if type == "hello" {
+            guard !initialized.contains(c.number) else {
+                return push(["type": "error", "code": "already_initialized"], to: c)
             }
-            subscribed.insert(c.number)
-        case "send":
-            if executions[id] != nil {
-                receipt(id, "duplicate", to: c)
+            let last = o["lastSeq"]?.int64Value ?? 0
+            push(["type": "welcome", "nodeId": .string(nodeId), "epoch": .number(Double(epoch)),
+                  "role": .string(role), "seq": .number(Double(seq))], to: c)
+            if last > seq {
+                push(["type": "error", "code": "cursor_ahead"], to: c)
+                c.toClient.close()
                 return
+            }
+            for e in log where (e["seq"]?.int64Value ?? 0) > last { push(e, to: c) }
+            for (id, text) in generating.sorted(by: { $0.key < $1.key }) {
+                push(["type": "snapshot", "messageId": .string(id), "text": .string(text)], to: c)
+            }
+            push(["type": "ready", "seq": .number(Double(seq))], to: c)
+            initialized.insert(c.number)
+            return
+        }
+        guard initialized.contains(c.number) else {
+            return push(["type": "error", "code": "hello_required"], to: c)
+        }
+
+        let id = o["id"]?.stringValue ?? ""
+        switch type {
+        case "send":
+            if executions[id] != nil, var r = receipts[id] {
+                if r["status"] == "accepted" { r["status"] = "duplicate" }
+                return reply(r, to: c)
             }
             executions[id] = 1
             let text = o["text"]?.stringValue ?? ""
             var sessionId = o["sessionId"]?.stringValue
             if sessionId == nil {
-                let s = Session(id: "s\(sessions.count + 1)", title: String(text.prefix(12)), updatedAt: 1_700_000_000_000)
-                sessions[s.id] = s
-                sessionId = s.id
-                emit("session.created", ["session": try! JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(s))])
+                let sid = "s\(sessions.count + 1)"
+                session(sid, assistantId: o["assistantId"]?.stringValue ?? "default")
+                sessionId = sid
             }
-            emit("message.created", [
-                "sessionId": .string(sessionId!), "messageId": .string("m-\(id)"), "role": .string("user"),
-                "text": .string(text), "clientId": .string(id),
-            ])
-            receipt(id, "accepted", to: c)
-            if let reply = autoReply { replyStreaming(sessionId: sessionId!, text: reply, messageId: "r-\(id)") }
+            let mid = "m-\(id)"
+            let at = createMessage(id: mid, sessionId: sessionId!, role: "user", status: "completed", text: text)
+            let r: [String: JSONValue] = [
+                "type": "receipt", "id": .string(id), "status": "accepted",
+                "sessionId": .string(sessionId!), "messageId": .string(mid), "seq": .number(Double(at)),
+            ]
+            receipts[id] = r
+            reply(r, to: c)
+            if let text = autoReply { replyStreaming(sessionId: sessionId!, text: text, messageId: "r-\(id)") }
         case "stop":
-            receipt(id, "accepted", to: c)
-            emit("turn.stopped", ["sessionId": .string(o["sessionId"]?.stringValue ?? "")])
+            let sid = o["sessionId"]?.stringValue ?? ""
+            guard let mid = generating.keys.first(where: { messages[$0]?["sessionId"]?.stringValue == sid }) else {
+                return reply(["type": "receipt", "id": .string(id), "status": "rejected", "reason": "no_active_turn"], to: c)
+            }
+            let text = generating.removeValue(forKey: mid) ?? ""
+            let at = emit("turn.stopped", ["sessionId": .string(sid), "messageId": .string(mid), "text": .string(text)])
+            reply(["type": "receipt", "id": .string(id), "status": "accepted", "seq": .number(Double(at))], to: c)
         case "sessions.list":
-            let list = sessions.values.map { try! JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode($0)) }
-            receipt(id, "accepted", to: c, result: .object(["sessions": .array(list)]))
+            reply(["type": "sessions.list", "sessions": .array(sessions.values.map { .object($0) })], to: c)
         case "messages.list":
             let sid = o["sessionId"]?.stringValue
-            let msgs: [JSONValue] = log.compactMap { e in
-                guard e["kind"]?.stringValue == "message.created", e["sessionId"]?.stringValue == sid else { return nil }
-                return .object([
-                    "id": e["messageId"]!, "sessionId": e["sessionId"]!, "role": e["role"]!,
-                    "text": e["text"] ?? .string(""), "seq": e["seq"]!, "clientId": e["clientId"] ?? .null,
-                ])
-            }
-            receipt(id, "accepted", to: c, result: .object(["messages": .array(msgs)]))
+            let before = o["beforeSeq"]?.int64Value ?? .max
+            let limit = Int(o["limit"]?.int64Value ?? 100)
+            let all = messages.values
+                .filter { $0["sessionId"]?.stringValue == sid && ($0["seq"]?.int64Value ?? 0) < before }
+                .sorted { ($0["seq"]?.int64Value ?? 0) < ($1["seq"]?.int64Value ?? 0) }
+            let page = Array(all.suffix(limit))
+            var f: [String: JSONValue] = ["type": "messages.list", "sessionId": .string(sid ?? ""),
+                                          "messages": .array(page.map { .object($0) })]
+            if all.count > page.count, let first = page.first?["seq"] { f["nextBeforeSeq"] = first }
+            reply(f, to: c)
         case "memory.list":
-            let list = memories.values.map { try! JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode($0)) }
-            receipt(id, "accepted", to: c, result: .object(["memories": .array(list)]))
-        case "memory.confirm":
+            reply(["type": "memory.list", "memories": .array(memories.values.map(Self.json))], to: c)
+        case "memory.confirm", "memory.update", "memory.delete":
             let mid = o["memoryId"]?.stringValue ?? ""
-            guard var m = memories[mid] else { receipt(id, "rejected", to: c, reason: "没有这条记忆"); return }
-            m.status = "confirmed"
-            memories[mid] = m
-            receipt(id, "accepted", to: c)
-            emit("memory.changed", ["memory": try! JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(m))])
-        case "memory.delete":
-            let mid = o["memoryId"]?.stringValue ?? ""
-            memories[mid] = nil
-            receipt(id, "accepted", to: c)
-            emit("memory.changed", ["memoryId": .string(mid), "deleted": .bool(true)])
+            guard var m = memories[mid] else {
+                return reply(["type": "receipt", "id": .string(id), "status": "rejected", "reason": "memory_not_found"], to: c)
+            }
+            let action: String
+            switch type {
+            case "memory.confirm":
+                m.status = "confirmed"
+                action = "confirmed"
+            case "memory.update":
+                m.text = o["text"]?.stringValue ?? m.text
+                action = "updated"
+            default:
+                action = "deleted"
+            }
+            memories[mid] = action == "deleted" ? nil : m
+            let at = emit("memory.changed", [
+                "memoryId": .string(mid), "assistantId": .string(m.assistantId ?? "default"),
+                "status": .string(m.status), "action": .string(action),
+            ])
+            reply(["type": "receipt", "id": .string(id), "status": "accepted", "seq": .number(Double(at))], to: c)
         default:
-            receipt(id, "rejected", to: c, reason: "unknown command")
+            push(["type": "error", "code": "invalid_message"], to: c)
         }
     }
 
-    /// Appends a persisted event and pushes it to subscribed connections.
+    // MARK: - Driving the brain from tests
+
+    /// Appends a persisted event and pushes it to initialized connections.
     @discardableResult
     func emit(_ kind: String, _ fields: [String: JSONValue]) -> Int64 {
         seq += 1
         var e = fields
-        e["type"] = .string("event")
+        e["type"] = "event"
         e["seq"] = .number(Double(seq))
+        e["at"] = .number(Double(now + seq))
         e["kind"] = .string(kind)
         log.append(e)
-        if muteReplies { return seq }
-        for n in subscribed { live[n]?.toClient.push(frame(e)) }
+        broadcast(e)
         return seq
     }
 
-    func delta(messageId: String, offset: Int, text: String) {
-        let d: [String: JSONValue] = [
-            "type": .string("delta"), "messageId": .string(messageId),
-            "offset": .number(Double(offset)), "text": .string(text),
+    @discardableResult
+    func createMessage(id: String, sessionId: String, role: String, status: String, text: String) -> Int64 {
+        let m: [String: JSONValue] = [
+            "id": .string(id), "sessionId": .string(sessionId), "role": .string(role), "status": .string(status),
+            "text": .string(text), "createdAt": .number(Double(now)), "finishedAt": .null, "reason": .null,
         ]
-        if muteReplies { return }
-        for n in subscribed { live[n]?.toClient.push(frame(d)) }
+        let at = emit("message.created", ["message": .object(m)])
+        var stored = m
+        stored["seq"] = .number(Double(at))
+        messages[id] = stored
+        return at
+    }
+
+    func session(_ id: String, assistantId: String = "default") {
+        let s: [String: JSONValue] = ["id": .string(id), "assistantId": .string(assistantId),
+                                      "createdAt": .number(Double(now)), "updatedAt": .number(Double(now))]
+        sessions[id] = s
+        emit("session.created", ["session": .object(s)])
+    }
+
+    /// Starts an assistant reply that keeps generating until `finishReply`.
+    func beginReply(sessionId: String, messageId: String) {
+        generating[messageId] = ""
+        createMessage(id: messageId, sessionId: sessionId, role: "assistant", status: "generating", text: "")
+    }
+
+    /// Streams more text of a generating reply with the right offset. With
+    /// `deliver: false` the text grows on the brain but no frame goes out.
+    func stream(_ messageId: String, _ text: String, deliver: Bool = true) {
+        let current = generating[messageId] ?? ""
+        generating[messageId] = current + text
+        if deliver { rawDelta(messageId: messageId, offset: current.utf16.count, text: text) }
+    }
+
+    func rawDelta(messageId: String, offset: Int, text: String) {
+        broadcast(["type": "delta", "messageId": .string(messageId),
+                   "offset": .number(Double(offset)), "text": .string(text)])
+    }
+
+    func finishReply(sessionId: String, messageId: String) {
+        let text = generating.removeValue(forKey: messageId) ?? ""
+        messages[messageId]?["status"] = "completed"
+        messages[messageId]?["text"] = .string(text)
+        emit("message.completed", ["sessionId": .string(sessionId), "messageId": .string(messageId), "text": .string(text)])
     }
 
     func replyStreaming(sessionId: String, text: String, messageId: String) {
-        emit("message.created", [
-            "sessionId": .string(sessionId), "messageId": .string(messageId),
-            "role": .string("assistant"), "status": .string("streaming"),
-        ])
+        beginReply(sessionId: sessionId, messageId: messageId)
         let units = Array(text.utf16)
         var offset = 0
         while offset < units.count {
             let end = min(offset + 3, units.count)
-            delta(messageId: messageId, offset: offset, text: String(decoding: units[offset..<end], as: UTF16.self))
+            stream(messageId, String(decoding: units[offset..<end], as: UTF16.self))
             offset = end
         }
-        emit("message.completed", ["sessionId": .string(sessionId), "messageId": .string(messageId), "text": .string(text)])
+        finishReply(sessionId: sessionId, messageId: messageId)
     }
 
     func addMemory(_ m: Memory, proposed: Bool) {
         memories[m.id] = m
-        emit(proposed ? "memory.proposed" : "memory.changed",
-             ["memory": try! JSONDecoder().decode(JSONValue.self, from: JSONEncoder().encode(m))])
+        if proposed {
+            emit("memory.proposed", ["memoryId": .string(m.id), "assistantId": .string(m.assistantId ?? "default"),
+                                     "status": "proposed"])
+        } else {
+            emit("memory.changed", ["memoryId": .string(m.id), "assistantId": .string(m.assistantId ?? "default"),
+                                    "status": .string(m.status), "action": "created"])
+        }
     }
 
     func sends() -> [[String: JSONValue]] { received.filter { $0["type"]?.stringValue == "send" } }
     func hellos() -> [[String: JSONValue]] { received.filter { $0["type"]?.stringValue == "hello" } }
-
-    private func receipt(_ id: String, _ status: String, to c: FakeConnection, reason: String? = nil, result: JSONValue? = nil) {
-        if withholdReceipts || muteReplies { return }
-        var r: [String: JSONValue] = ["type": .string("receipt"), "id": .string(id), "status": .string(status)]
-        if let reason { r["reason"] = .string(reason) }
-        if let result { r["result"] = result }
-        c.toClient.push(frame(r))
+    func userMessages(in sessionId: String) -> Int {
+        messages.values.filter { $0["sessionId"]?.stringValue == sessionId && $0["role"] == "user" }.count
     }
 
-    private func frame(_ o: [String: JSONValue]) -> String {
-        String(decoding: try! JSONEncoder().encode(JSONValue.object(o)), as: UTF8.self)
+    // MARK: - Frames
+
+    private func broadcast(_ f: [String: JSONValue]) {
+        if muteReplies { return }
+        for n in initialized { if let c = live[n] { push(f, to: c) } }
+    }
+
+    private func reply(_ f: [String: JSONValue], to c: FakeConnection) {
+        if muteReplies { return }
+        push(f, to: c)
+    }
+
+    private func push(_ o: [String: JSONValue], to c: FakeConnection) {
+        c.toClient.push(String(decoding: try! JSONEncoder().encode(JSONValue.object(o)), as: UTF8.self))
+    }
+
+    private static func json(_ m: Memory) -> JSONValue {
+        .object([
+            "id": .string(m.id), "assistantId": .string(m.assistantId ?? "default"), "text": .string(m.text),
+            "status": .string(m.status), "sourceMessageId": .string(m.sourceMessageId ?? "m0"),
+            "createdAt": 1, "updatedAt": .number(Double(m.updatedAt ?? 1)),
+        ])
     }
 }

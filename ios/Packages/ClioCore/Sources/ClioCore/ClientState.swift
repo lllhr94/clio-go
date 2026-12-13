@@ -1,11 +1,12 @@
 import Foundation
 
-/// A message the phone sent and the brain has not yet echoed back as an event.
+/// A message the phone sent and the brain has not yet shown back as an event.
 public struct OutgoingMessage: Sendable, Equatable, Codable, Identifiable {
     public enum State: Sendable, Equatable, Codable {
         /// On the wire, waiting for a receipt.
         case sending
-        /// Receipt arrived (accepted or duplicate); waiting for `message.created`.
+        /// Receipt arrived (accepted or duplicate); waiting for the events it
+        /// committed (up to the receipt's seq) to arrive.
         case delivered
         /// No receipt before the connection dropped or the wait ran out. Not
         /// resent automatically; the user taps to resend with the same id.
@@ -20,14 +21,18 @@ public struct OutgoingMessage: Sendable, Equatable, Codable, Identifiable {
     public var text: String
     public var state: State
     public var createdAt: Date
+    /// From the receipt: the last event committed with this send.
+    public var committedSeq: Int64?
 
-    public init(id: String, sessionId: String?, assistantId: String?, text: String, state: State, createdAt: Date) {
+    public init(id: String, sessionId: String?, assistantId: String?, text: String, state: State,
+                createdAt: Date, committedSeq: Int64? = nil) {
         self.id = id
         self.sessionId = sessionId
         self.assistantId = assistantId
         self.text = text
         self.state = state
         self.createdAt = createdAt
+        self.committedSeq = committedSeq
     }
 }
 
@@ -35,11 +40,22 @@ public enum ConnectionState: Sendable, Equatable {
     case notPaired
     case joiningNetwork
     case connecting
+    /// Connected; the brain is replaying what the phone missed.
+    case syncing
     case online
     /// Not connected. `reason` is plain words for the UI.
     case offline(reason: String)
     /// The brain refused the device token: pair again. No retries.
     case unauthorized
+}
+
+/// What applying a `delta` did.
+public enum DeltaOutcome: Sendable, Equatable {
+    case applied
+    /// For a message the phone does not have or that already finished.
+    case ignored
+    /// Offset did not match the local length: reconnect for a snapshot.
+    case mismatch
 }
 
 /// Everything the UI shows, as a value. The brain is the source of truth; this
@@ -53,13 +69,14 @@ public struct ClientState: Sendable, Equatable {
     public var sessions: [String: Session] = [:]
     /// Per session, ordered by seq.
     public var messages: [String: [Message]] = [:]
+    /// Per session, the `beforeSeq` for older messages; absent when there are none.
+    public var olderMessages: [String: Int64] = [:]
     public var memories: [String: Memory] = [:]
     public var outbox: [OutgoingMessage] = []
+    /// Send id → session the brain put it in (a send without a session creates one).
+    public var sentSessionIds: [String: String] = [:]
     /// Last command failure, in plain words, for a transient banner.
     public var lastError: String?
-
-    /// Deltas that arrived before their `message.created`.
-    var orphanText: [String: String] = [:]
 
     public init() {}
 
@@ -72,7 +89,7 @@ public struct ClientState: Sendable, Equatable {
     public var sortedMemories: [Memory] {
         memories.values.sorted { a, b in
             if a.isProposed != b.isProposed { return a.isProposed }
-            return a.id < b.id
+            return (a.updatedAt ?? 0, a.id) > (b.updatedAt ?? 0, b.id)
         }
     }
 
@@ -80,13 +97,18 @@ public struct ClientState: Sendable, Equatable {
         outbox.filter { $0.sessionId == sessionId }
     }
 
+    public func isGenerating(_ sessionId: String) -> Bool {
+        messages[sessionId]?.contains { $0.status == .generating } ?? false
+    }
+
     // MARK: - Cache
 
     public mutating func dropCache() {
         sessions = [:]
         messages = [:]
+        olderMessages = [:]
         memories = [:]
-        orphanText = [:]
+        sentSessionIds = [:]
     }
 
     // MARK: - Events
@@ -98,83 +120,104 @@ public struct ClientState: Sendable, Equatable {
         markers.lastSeq = event.seq
 
         switch event.decoded {
-        case .messageCreated(var message):
-            if let orphan = orphanText.removeValue(forKey: message.id),
-               orphan.utf16.count > message.text.utf16.count {
-                message.text = orphan
+        case .sessionCreated(var session):
+            if let old = sessions[session.id] {
+                session.title = old.title
+                session.state = old.state
             }
-            upsert(message)
-            if let clientId = message.clientId {
-                outbox.removeAll { $0.id == clientId }
-            }
-            touchSession(message.sessionId,
-                         state: message.role == .assistant && message.status == .streaming ? "working" : nil)
-        case .messageCompleted(let sessionId, let messageId, let text):
-            updateMessage(sessionId: sessionId, id: messageId) {
-                $0.text = text
-                $0.status = .completed
-            }
-            orphanText[messageId] = nil
-            touchSession(sessionId, state: "idle")
-        case .messageFailed(let sessionId, let messageId, let reason):
-            updateMessage(sessionId: sessionId, id: messageId) {
-                $0.status = .failed
-                $0.failureReason = reason
-            }
-            touchSession(sessionId, state: "idle")
-        case .turnStopped(let sessionId, let messageId):
-            for i in messages[sessionId]?.indices ?? (0..<0) {
-                let m = messages[sessionId]![i]
-                if m.status == .streaming, messageId == nil || m.id == messageId {
-                    messages[sessionId]![i].status = .stopped
-                }
-            }
-            touchSession(sessionId, state: "idle")
-        case .memoryProposed(let memory), .memoryChanged(let memory):
-            memories[memory.id] = memory
-        case .memoryDeleted(let id):
-            memories[id] = nil
-        case .sessionCreated(let session):
             sessions[session.id] = session
+            refreshSession(session.id)
+        case .messageCreated(let message):
+            upsert(message)
+            refreshSession(message.sessionId)
+        case .messageCompleted(let sessionId, let messageId, let text):
+            finish(sessionId: sessionId, messageId: messageId, text: text, status: .completed, reason: nil)
+        case .messageFailed(let sessionId, let messageId, let text, let reason):
+            finish(sessionId: sessionId, messageId: messageId, text: text, status: .failed, reason: reason)
+        case .turnStopped(let sessionId, let messageId, let text):
+            finish(sessionId: sessionId, messageId: messageId, text: text, status: .stopped, reason: nil)
+        case .memoryChanged(let id, _, _, "deleted"):
+            memories[id] = nil
+        // Memory events carry only metadata; `memory.list` brings the text.
+        case .memoryChanged(let id, let assistantId, let status, _):
+            if var m = memories[id] {
+                if !status.isEmpty { m.status = status }
+                if !assistantId.isEmpty { m.assistantId = assistantId }
+                memories[id] = m
+            }
+        case .memoryProposed(let id, let assistantId):
+            if var m = memories[id] {
+                m.status = "proposed"
+                if !assistantId.isEmpty { m.assistantId = assistantId }
+                memories[id] = m
+            }
         case .other:
             break
         }
+        // Protocol v0 sends a session only once; its events keep it current.
+        if let sid = event.body["sessionId"]?.stringValue ?? event.body["message"]?["sessionId"]?.stringValue,
+           let at = event.body["at"]?.int64Value, var s = sessions[sid], at > s.updatedAt {
+            s.updatedAt = at
+            sessions[sid] = s
+        }
+        settleOutbox()
         return true
     }
 
-    public mutating func apply(_ delta: Delta) {
-        for (sessionId, list) in messages {
-            if let i = list.firstIndex(where: { $0.id == delta.messageId }) {
-                let current = list[i].text
-                if let merged = StreamText.merge(current: current, offset: delta.offset, fragment: delta.text) {
-                    messages[sessionId]![i].text = merged
-                }
-                return
-            }
-        }
-        let current = orphanText[delta.messageId] ?? ""
-        if let merged = StreamText.merge(current: current, offset: delta.offset, fragment: delta.text) {
-            orphanText[delta.messageId] = merged
-        }
+    /// True when the event changes memories, which then need re-listing.
+    public static func touchesMemories(_ event: Event) -> Bool {
+        event.kind == "memory.proposed" || event.kind == "memory.changed"
+    }
+
+    @discardableResult
+    public mutating func apply(_ delta: Delta) -> DeltaOutcome {
+        guard let (sessionId, i) = locate(delta.messageId),
+              messages[sessionId]![i].status == .generating
+        else { return .ignored }
+        guard let merged = StreamText.merge(current: messages[sessionId]![i].text,
+                                            offset: delta.offset, fragment: delta.text)
+        else { return .mismatch }
+        messages[sessionId]![i].text = merged
+        return .applied
+    }
+
+    public mutating func apply(_ snapshot: Snapshot) {
+        guard let (sessionId, i) = locate(snapshot.messageId) else { return }
+        messages[sessionId]![i].text = snapshot.text
     }
 
     // MARK: - Lists
 
     public mutating func replaceSessions(_ list: [Session]) {
-        sessions = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var next: [String: Session] = [:]
+        for var s in list {
+            if let old = sessions[s.id] {
+                s.title = old.title
+                s.state = old.state
+            }
+            next[s.id] = s
+        }
+        sessions = next
+        for id in sessions.keys { refreshSession(id) }
     }
 
-    public mutating func mergeMessages(_ list: [Message], sessionId: String) {
-        for m in list where m.sessionId == sessionId {
-            // Keep live streaming text when a list answer is older than the deltas.
-            if let existing = messages[sessionId]?.first(where: { $0.id == m.id }),
-               existing.status == .streaming, m.status == .streaming,
-               existing.text.utf16.count > m.text.utf16.count {
+    public mutating func mergeMessages(_ page: MessagePage) {
+        for m in page.messages where m.sessionId == page.sessionId {
+            // A list answer holds only persisted text; keep the live text of a
+            // reply that is still generating.
+            if m.status == .generating, let (s, i) = locate(m.id), messages[s]![i].status == .generating {
                 continue
             }
             upsert(m)
-            if let clientId = m.clientId { outbox.removeAll { $0.id == clientId } }
         }
+        // Only the page that reaches furthest back decides whether there is more.
+        let pageOldest = page.messages.map(\.seq).min()
+        let known = olderMessages[page.sessionId]
+        if known == nil || (pageOldest ?? .max) < known! {
+            olderMessages[page.sessionId] = page.nextBeforeSeq
+        }
+        refreshSession(page.sessionId)
+        settleOutbox()
     }
 
     public mutating func replaceMemories(_ list: [Memory]) {
@@ -201,19 +244,41 @@ public struct ClientState: Sendable, Equatable {
         switch r.status {
         case .accepted, .duplicate:
             outbox[i].state = .delivered
+            outbox[i].committedSeq = r.seq
+            if let sid = r.sessionId {
+                if outbox[i].sessionId == nil { outbox[i].sessionId = sid }
+                sentSessionIds[r.id] = sid
+            }
         case .rejected:
-            outbox[i].state = .rejected(reason: r.reason)
+            outbox[i].state = .rejected(reason: r.plainReason)
+        }
+        settleOutbox()
+    }
+
+    /// Drops delivered entries once the events their receipt committed have
+    /// been applied: the user message is in the transcript by then.
+    mutating func settleOutbox() {
+        let last = markers.lastSeq ?? 0
+        outbox.removeAll { o in
+            guard o.state == .delivered else { return false }
+            guard let seq = o.committedSeq else { return true }
+            return seq <= last
         }
     }
 
     // MARK: - Helpers
 
+    private func locate(_ messageId: String) -> (String, Int)? {
+        for (sessionId, list) in messages {
+            if let i = list.firstIndex(where: { $0.id == messageId }) { return (sessionId, i) }
+        }
+        return nil
+    }
+
     private mutating func upsert(_ m: Message) {
         var list = messages[m.sessionId] ?? []
         if let i = list.firstIndex(where: { $0.id == m.id }) {
-            var merged = m
-            merged.seq = min(list[i].seq, m.seq)
-            list[i] = merged
+            list[i] = m
         } else {
             list.append(m)
         }
@@ -221,14 +286,24 @@ public struct ClientState: Sendable, Equatable {
         messages[m.sessionId] = list
     }
 
-    private mutating func updateMessage(sessionId: String, id: String, _ change: (inout Message) -> Void) {
-        guard let i = messages[sessionId]?.firstIndex(where: { $0.id == id }) else { return }
-        change(&messages[sessionId]![i])
+    private mutating func finish(sessionId: String, messageId: String, text: String,
+                                 status: MessageStatus, reason: String?) {
+        if let i = messages[sessionId]?.firstIndex(where: { $0.id == messageId }) {
+            messages[sessionId]![i].text = text
+            messages[sessionId]![i].status = status
+            messages[sessionId]![i].failureReason = reason
+        }
+        refreshSession(sessionId)
     }
 
-    private mutating func touchSession(_ id: String, state: String?) {
+    /// Recomputes the local title and working state of a session.
+    private mutating func refreshSession(_ id: String) {
         guard var s = sessions[id] else { return }
-        if let state { s.state = state }
+        let list = messages[id] ?? []
+        if s.title.isEmpty, let first = list.first(where: { $0.role == .user }) {
+            s.title = Session.title(from: first.text)
+        }
+        s.state = list.contains { $0.status == .generating } ? "working" : "idle"
         sessions[id] = s
     }
 }
