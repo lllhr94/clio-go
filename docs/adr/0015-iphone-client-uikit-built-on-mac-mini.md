@@ -10,7 +10,7 @@
 - 聊天列表和正文搬旧 Clio 的 ChatListUIKit：UICollectionView 列表，滚动手感改编自 Telegram，正文用旧 Clio 自己的 CoreText 分块绘制，不用系统文字控件。
 - 手机上只留一份随时可丢的缓存（GRDB），用来秒开和离线翻看，数据以大脑为准。
 - 和大脑之间的通信格式由大脑的 Zod 定义生成 JSON Schema，再用 quicktype 生成 Swift 类型，以后的 Windows 客户端用同一份。
-- 内嵌官方 libtailscale 连回家里，只在 App 打开时连着（ADR-0006）。App 关着时的提醒靠本地通知和 Telegram。
+- 内嵌官方 libtailscale 连回家里，只在 App 打开时连着（ADR-0006）。App 关着时的提醒，第一期用自建 ntfy，只写「有一件事」，详情打开 App 后经自家网络取（ADR-0022）。
 - 正文里能直接点的按钮、图表和隔离的小应用见 ADR-0018。
 
 ## 编译和出包
