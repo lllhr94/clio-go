@@ -1,0 +1,36 @@
+[Unit]
+Description=Clio Brain
+Wants=network-online.target
+After=network-online.target tailscaled.service
+
+[Service]
+Type=simple
+User=clio-brain
+Group=clio-brain
+WorkingDirectory=/opt/clio-brain/current
+Environment=CLIO_BRAIN_DATA_DIR=/var/lib/clio-brain
+EnvironmentFile=/etc/clio/brain.env
+UnsetEnvironment=HTTP_PROXY HTTPS_PROXY ALL_PROXY http_proxy https_proxy all_proxy NODE_USE_ENV_PROXY NODE_OPTIONS
+ExecStart=/opt/node/current/bin/node /opt/clio-brain/current/brain/src/cli.ts serve
+Restart=on-failure
+RestartSec=3s
+StateDirectory=clio-brain
+StateDirectoryMode=0700
+UMask=0077
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectClock=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictNamespaces=yes
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+CapabilityBoundingSet=
+
+[Install]
+WantedBy=multi-user.target

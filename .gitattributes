@@ -3,3 +3,8 @@
 
 # Test fixtures are compared byte for byte; keep them LF on Windows too.
 testdata/** text eol=lf
+
+# The production launcher and installer run on Debian.
+brain/src/cli.ts text eol=lf
+deploy/brain/*.sh text eol=lf
+deploy/brain/*.service text eol=lf

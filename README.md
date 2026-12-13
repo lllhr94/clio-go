@@ -2,6 +2,10 @@
 
 [Clio](https://github.com/lllhr94/Clio) 的 Go 全平台重写：用一套 Go 代码和 [MyGo](https://github.com/egoist/mygo) 原生 UI，面向 Windows、macOS、Android 和 iOS。
 
+## TypeScript 大脑
+
+第二版大脑在 `brain/`。开发环境使用 Node.js 26 和 pnpm 12.3.4。运行 `pnpm install --frozen-lockfile` 后，可用 `node brain/src/cli.ts --help` 查看命令。Debian 私网部署见 [部署文档](deploy/brain/README.md)，客户端对接见 [WebSocket 协议 v0](protocol/README.md)。
+
 ## Windows 客户端
 
 在仓库根目录运行 `go run ./cmd/clio`，或构建并启动可执行文件：
@@ -63,6 +67,7 @@ go run . -rhythm pause -rhythm-seed 14  # 停顿：正常出字，表格中间�
 
 - [MyGo](https://github.com/egoist/mygo)（MIT）：用 Go 开发原生界面应用的框架。
 - [Pi](https://github.com/earendil-works/pi)（MIT）：本项目参考了它的设计。
+- 助手文件夹及默认性格的写法参考了 HanaAgent 公开版的 `core/persona-source.ts` 和 `skills2set/character-creator/`。默认性格在 Clio 中重新编写。 [openhanako](https://github.com/liliMozi/openhanako/tree/9a6cabf) · [Apache-2.0，Copyright 2025 liliMozi](brain/data/assistants/OPENHANAKO-LICENSE)
 - [sky-valley/pi](https://github.com/sky-valley/pi)（MIT）提供会话引擎的模型流接口和 agent 循环，也用于审批暂停探针。
 - Windows 凭据管理器与 iOS 钥匙串分别由 [wincred](https://github.com/danieljoos/wincred) 和 [go-keychain](https://github.com/keybase/go-keychain) 接入，两者均采用 MIT 许可。
 - 设计研究稿中「Clio」斜体字标候选对比页（`docs/research/taotu/wordmark.html`）使用了 **EB Garamond**、**Libre Caslon Text**、**Crimson Pro** 与 **Source Serif 4** 四款开源衬线斜体（均采用 **SIL OFL 1.1** 许可，仅以 `fontTools` 导出的内联 SVG 字形展示，仓库不含字体文件）。

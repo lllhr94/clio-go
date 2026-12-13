@@ -19,6 +19,9 @@ mygo.ts
 # Web frontend, if any
 node_modules/
 
+# Local TypeScript brain state (SQLite, device records and assistant files)
+/data/
+
 # Mobile build output
 *.apk
 *.aab
