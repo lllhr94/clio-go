@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { DatabaseSync } from "node:sqlite";
 import type { SQLInputValue } from "node:sqlite";
 import { eventSchema, receiptSchema } from "@clio/protocol";
-import type { BrainEvent, Memory, Message, NodeState, Receipt, Session } from "@clio/protocol";
+import type { BrainEvent, Memory, Message, ModelDefault, ModelKeyStatus, NodeState, Receipt, Session } from "@clio/protocol";
 import type { ModelMessage, TokenUsage } from "../engine/provider.ts";
 import { APPLICATION_ID, migrations } from "./schema.ts";
 
@@ -11,7 +11,7 @@ type StoredMessage = Message & { seq: number };
 type StoredReceipt = { commandHash: Uint8Array; receipt: Receipt };
 export type Device = { id: string; name: string; createdAt: number; revokedAt: number | null };
 
-const sessionColumns = "id, assistant_id AS assistantId, created_at AS createdAt, updated_at AS updatedAt";
+const sessionColumns = "id, assistant_id AS assistantId, provider, created_at AS createdAt, updated_at AS updatedAt";
 const messageColumns = `id, session_id AS sessionId, created_seq AS seq, role, status, text,
   created_at AS createdAt, finished_at AS finishedAt, reason`;
 const memoryColumns = `id, assistant_id AS assistantId, text, status, source_message_id AS sourceMessageId,
@@ -127,9 +127,48 @@ export class BrainStore {
   }
 
   createSession(session: Session): void {
-    this.#db.prepare("INSERT INTO sessions VALUES (?, ?, ?, ?)").run(
-      session.id, session.assistantId, session.createdAt, session.updatedAt,
+    this.#db.prepare("INSERT INTO sessions (id, assistant_id, created_at, updated_at, provider) VALUES (?, ?, ?, ?, ?)").run(
+      session.id, session.assistantId, session.createdAt, session.updatedAt, session.provider ?? "deepseek",
     );
+  }
+
+  encryptedModelKey(): Uint8Array | undefined {
+    return this.#get<{ ciphertext: Uint8Array }>("SELECT ciphertext FROM model_keys WHERE provider = 'deepseek'")?.ciphertext;
+  }
+
+  modelKeyStatus(): ModelKeyStatus | undefined {
+    const row = this.#get<{ last4: string; setAt: number }>(
+      "SELECT last_four AS last4, set_at AS setAt FROM model_keys WHERE provider = 'deepseek'",
+    );
+    return row && { isSet: true, ...row, lastVerification: "valid" };
+  }
+
+  saveModelKey(ciphertext: Uint8Array, last4: string, at: number): void {
+    this.#db.prepare(`
+      INSERT INTO model_keys (provider, ciphertext, last_four, set_at) VALUES ('deepseek', ?, ?, ?)
+      ON CONFLICT(provider) DO UPDATE SET ciphertext = excluded.ciphertext,
+        last_four = excluded.last_four, set_at = excluded.set_at
+    `).run(ciphertext, last4, at);
+  }
+
+  removeModelKey(): boolean {
+    return this.#db.prepare("DELETE FROM model_keys WHERE provider = 'deepseek'").run().changes === 1;
+  }
+
+  modelDefaults(): ModelDefault[] {
+    const rows = this.#all<Required<ModelDefault>>(
+      "SELECT assistant_scope AS assistantId, provider, model FROM model_defaults ORDER BY assistant_scope",
+    );
+    return rows.map(({ assistantId, provider, model }) => ({
+      ...(assistantId ? { assistantId } : {}), provider, model,
+    }));
+  }
+
+  saveModelDefault({ assistantId, provider, model }: ModelDefault): void {
+    this.#db.prepare(`
+      INSERT INTO model_defaults (assistant_scope, provider, model) VALUES (?, ?, ?)
+      ON CONFLICT(assistant_scope) DO UPDATE SET provider = excluded.provider, model = excluded.model
+    `).run(assistantId ?? "", provider, model);
   }
 
   createMessage(message: Message, seq: number, promptPrefix: string | null = null): void {

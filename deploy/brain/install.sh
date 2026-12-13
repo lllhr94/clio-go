@@ -21,7 +21,7 @@ install -d -m 0700 -o clio-brain -g clio-brain /var/lib/clio-brain
 install -d -m 0755 /etc/clio /opt/clio-brain/releases
 env_file=/etc/clio/brain.env
 if [[ ! -e $env_file && ! -L $env_file ]]; then
-  (umask 077; printf 'DEEPSEEK_API_KEY=\n# CLIO_BRAIN_HOST=\n' > "$env_file")
+  (umask 077; printf '# CLIO_BRAIN_HOST=\n' > "$env_file")
 fi
 if [[ -L $env_file || ! -f $env_file || $(stat -c '%u:%a' "$env_file") != 0:600 ]]; then
   echo 'The environment file must be a root-owned regular file with mode 0600.' >&2

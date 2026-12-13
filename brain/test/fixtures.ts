@@ -9,6 +9,9 @@ import { serverMessageSchema } from "@clio/protocol";
 import type { ClientMessage, PairResponse, ServerMessage } from "@clio/protocol";
 import { DeviceAuth } from "../src/auth.ts";
 import type { ModelProvider, ModelRequest, ModelResult } from "../src/engine/provider.ts";
+import type { KeyVerification } from "../src/engine/deepseek.ts";
+import { ModelSettings } from "../src/models.ts";
+import type { CodexOAuth } from "../src/engine/codex.ts";
 import { createBrainServer } from "../src/server.ts";
 import { BrainStore } from "../src/storage/store.ts";
 
@@ -22,9 +25,14 @@ interface Chat {
 }
 
 export class FakeProvider implements ModelProvider {
+  readonly models = ["deepseek-flash", "deepseek-v4-pro"];
   readonly chats: Chat[] = [];
   readonly extractions: ModelRequest[] = [];
   facts: string[] = [];
+
+  verifyKey(): Promise<KeyVerification> {
+    return Promise.resolve("valid");
+  }
 
   stream(request: ModelRequest, onText: (text: string) => void): Promise<ModelResult> {
     if (request.purpose === "memory") {
@@ -48,10 +56,15 @@ export class FakeProvider implements ModelProvider {
 export class Client {
   readonly socket: WebSocket;
   readonly frames: ServerMessage[] = [];
+  readonly rawFrames: string[] = [];
 
   private constructor(socket: WebSocket) {
     this.socket = socket;
-    socket.on("message", (value) => this.frames.push(serverMessageSchema.parse(JSON.parse(value.toString()))));
+    socket.on("message", (value) => {
+      const frame = value.toString();
+      this.rawFrames.push(frame);
+      this.frames.push(serverMessageSchema.parse(JSON.parse(frame)));
+    });
   }
 
   static async connect(url: string, token: string): Promise<Client> {
@@ -89,6 +102,13 @@ export class Client {
   }
 }
 
+interface FixtureOptions {
+  legacyKey?: string;
+  codexOAuth?: CodexOAuth;
+  codexTransport?: typeof fetch;
+  deepSeekTransport?: typeof fetch;
+}
+
 export class Fixture {
   readonly directory = mkdtempSync(join(tmpdir(), "clio-brain-"));
   readonly filename = join(this.directory, "brain.sqlite");
@@ -98,15 +118,35 @@ export class Fixture {
   store = new BrainStore(this.filename);
   service: ReturnType<typeof createBrainServer> | undefined;
   url = "";
+  readonly #options: FixtureOptions;
+
+  constructor(options: FixtureOptions = {}) {
+    this.#options = options;
+  }
 
   get auth(): DeviceAuth {
     return new DeviceAuth(this.store, () => this.clock.now);
   }
 
   async start(): Promise<void> {
+    const { legacyKey, deepSeekTransport, codexOAuth, codexTransport } = this.#options;
+    const models = new ModelSettings({
+      store: this.store,
+      keyFile: join(this.directory, "model-keyring.key"),
+      legacyKey, deepSeekTransport,
+      codexLoginFile: join(this.directory, "chatgpt-login.enc"),
+      codexOAuth: codexOAuth ?? {
+        name: "ChatGPT (test)",
+        toAuth: async (current) => ({ apiKey: current.access }),
+        login: () => Promise.reject(new Error("no ChatGPT in tests")),
+        refresh: () => Promise.reject(new Error("no ChatGPT in tests")),
+      },
+      codexTransport: codexTransport ?? (() => Promise.reject(new Error("no ChatGPT in tests"))),
+      deepSeek: deepSeekTransport ? undefined : this.provider,
+    });
     this.service = createBrainServer({
       store: this.store,
-      provider: this.provider,
+      models,
       assistants: new Map([
         ["default", { identity: "默认助手", persona: "说具体的事。" }],
         ["other", { identity: "另一个助手", persona: "直接给结论。" }],

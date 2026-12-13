@@ -6,7 +6,7 @@ import { acquireServiceLock, callAdmin, startAdmin } from "./admin.ts";
 import { loadAssistants } from "./assistants.ts";
 import { DeviceAuth } from "./auth.ts";
 import { dataDirectory, listenOptions } from "./config.ts";
-import { DeepSeekProvider } from "./engine/deepseek.ts";
+import { ModelSettings } from "./models.ts";
 import { createBrainServer } from "./server.ts";
 import { BrainStore } from "./storage/store.ts";
 
@@ -51,9 +51,13 @@ async function serve(directory: string): Promise<void> {
   try {
     store = new BrainStore(join(directory, "brain.sqlite"));
     const assistants = loadAssistants(directory);
-    server = createBrainServer({
-      store, assistants, provider: new DeepSeekProvider(process.env.DEEPSEEK_API_KEY), timeZone, fatal,
+    const models = new ModelSettings({
+      store,
+      keyFile: join(directory, "model-keyring.key"),
+      codexLoginFile: join(directory, "chatgpt-login.enc"),
+      legacyKey: process.env.DEEPSEEK_API_KEY,
     });
+    server = createBrainServer({ store, assistants, models, timeZone, fatal });
     const http = server.http;
     await new Promise<void>((resolve, reject) => {
       http.once("error", reject);

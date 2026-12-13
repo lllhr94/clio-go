@@ -12,6 +12,11 @@ it("exports strict client and server unions for client code generation", () => {
   expect(clientMessageSchema.safeParse({ type: "send", id: "utf8", text: "你好🐈" }).success).toBe(true);
   expect(clientMessageSchema.safeParse({ type: "send", id: "bad", text: "\ud800" }).success).toBe(false);
   expect(clientMessageSchema.safeParse({ type: "hello", lastSeq: -1 }).success).toBe(false);
+  expect(clientMessageSchema.safeParse({ type: "send", id: "send", text: "你好", provider: "other" }).success).toBe(false);
+  expect(serverMessageSchema.safeParse({
+    type: "event", kind: "models.key.changed", seq: 16, at: 0, provider: "deepseek",
+    key: { isSet: true, last4: "a1b2", setAt: 0, lastVerification: "valid", apiKey: "unexpected" },
+  }).success).toBe(false);
   expect(serverMessageSchema.safeParse({
     type: "event", kind: "message.failed", seq: 15, at: 0, sessionId: "session", messageId: "reply", text: "", reason: "重启中断",
   }).success).toBe(true);
