@@ -18,17 +18,20 @@ public struct OutgoingMessage: Sendable, Equatable, Codable, Identifiable {
     public var id: String
     public var sessionId: String?
     public var assistantId: String?
+    /// Who answers a new conversation; nil follows the brain's default.
+    public var provider: ModelProvider?
     public var text: String
     public var state: State
     public var createdAt: Date
     /// From the receipt: the last event committed with this send.
     public var committedSeq: Int64?
 
-    public init(id: String, sessionId: String?, assistantId: String?, text: String, state: State,
-                createdAt: Date, committedSeq: Int64? = nil) {
+    public init(id: String, sessionId: String?, assistantId: String?, provider: ModelProvider? = nil,
+                text: String, state: State, createdAt: Date, committedSeq: Int64? = nil) {
         self.id = id
         self.sessionId = sessionId
         self.assistantId = assistantId
+        self.provider = provider
         self.text = text
         self.state = state
         self.createdAt = createdAt
@@ -78,6 +81,16 @@ public struct ClientState: Sendable, Equatable {
     /// Last command failure, in plain words, for a transient banner.
     public var lastError: String?
 
+    /// The `models.list` answer; nil until the first one after connecting.
+    /// Not cached: it is the brain's state and cheap to ask for.
+    public var models: ModelCatalog?
+    /// The ChatGPT sign-in this phone is going through, if any.
+    public var codexLogin: CodexLogin?
+    /// Model-settings commands waiting for a receipt: id → kind.
+    public var modelCommands: [String: ModelCommandKind] = [:]
+    /// How the last command of each kind ended.
+    public var modelOutcomes: [ModelCommandKind: ModelCommandOutcome] = [:]
+
     public init() {}
 
     public var canWrite: Bool { connection == .online && (access?.canWrite ?? false) }
@@ -97,6 +110,10 @@ public struct ClientState: Sendable, Equatable {
         outbox.filter { $0.sessionId == sessionId }
     }
 
+    public func isRunning(_ kind: ModelCommandKind) -> Bool {
+        modelCommands.values.contains(kind)
+    }
+
     public func isGenerating(_ sessionId: String) -> Bool {
         messages[sessionId]?.contains { $0.status == .generating } ?? false
     }
@@ -109,6 +126,7 @@ public struct ClientState: Sendable, Equatable {
         olderMessages = [:]
         memories = [:]
         sentSessionIds = [:]
+        models = nil
     }
 
     // MARK: - Events
@@ -151,6 +169,12 @@ public struct ClientState: Sendable, Equatable {
                 if !assistantId.isEmpty { m.assistantId = assistantId }
                 memories[id] = m
             }
+        case .modelsKeyChanged(.deepseek, let key):
+            models?.deepseek?.key = key
+        case .modelsKeyChanged:
+            break
+        case .modelsDefaultChanged(let selection):
+            models?.setDefault(selection)
         case .other:
             break
         }
@@ -167,6 +191,11 @@ public struct ClientState: Sendable, Equatable {
     /// True when the event changes memories, which then need re-listing.
     public static func touchesMemories(_ event: Event) -> Bool {
         event.kind == "memory.proposed" || event.kind == "memory.changed"
+    }
+
+    /// True when the event changes model settings; the phone re-lists them.
+    public static func touchesModels(_ event: Event) -> Bool {
+        event.kind == "models.key.changed" || event.kind == "models.default.changed"
     }
 
     @discardableResult
@@ -222,6 +251,61 @@ public struct ClientState: Sendable, Equatable {
 
     public mutating func replaceMemories(_ list: [Memory]) {
         memories = Dictionary(list.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+    }
+
+    public mutating func replaceModels(_ catalog: ModelCatalog) {
+        models = catalog
+        // Signed in while the phone was away: the success push was missed.
+        if let login = codexLogin, login.isPending, catalog.codex?.login == .signedIn {
+            codexLogin = CodexLogin(loginId: login.loginId, status: .succeeded)
+        }
+    }
+
+    // MARK: - Model settings
+
+    public mutating func apply(_ login: CodexLogin) {
+        codexLogin = login
+        if login.status == .succeeded { models?.codex?.login = .signedIn }
+    }
+
+    /// Records a model-settings command on the wire.
+    public mutating func beginModelCommand(id: String, kind: ModelCommandKind) {
+        modelCommands[id] = kind
+        modelOutcomes[kind] = nil
+    }
+
+    /// Settles a model-settings receipt. False when the receipt is for something else.
+    public mutating func applyModelReceipt(_ r: Receipt) -> Bool {
+        guard let kind = modelCommands.removeValue(forKey: r.id) else { return false }
+        let ok = r.status != .rejected
+        modelOutcomes[kind] = ModelCommandOutcome(id: r.id, kind: kind, succeeded: ok, reason: ok ? nil : r.reason)
+        switch (kind, ok) {
+        case (.logout, true):
+            codexLogin = nil
+            if models?.codex != nil {
+                models?.codex?.login = .signedOut
+                models?.codex?.fiveHour = nil
+                models?.codex?.weekly = nil
+            }
+        case (.loginCancel, true):
+            codexLogin = nil
+        case (.loginCancel, false) where r.reason == "codex_login_not_found":
+            // Nothing left to cancel on the brain; stop showing the code.
+            codexLogin = nil
+        default:
+            break
+        }
+        return true
+    }
+
+    /// A model-settings command whose receipt never came (wait over or connection gone).
+    public mutating func expireModelCommand(id: String) {
+        guard let kind = modelCommands.removeValue(forKey: id) else { return }
+        modelOutcomes[kind] = ModelCommandOutcome(id: id, kind: kind, succeeded: false, reason: "no_receipt")
+    }
+
+    public mutating func expireModelCommands() {
+        for id in modelCommands.keys { expireModelCommand(id: id) }
     }
 
     // MARK: - Outbox

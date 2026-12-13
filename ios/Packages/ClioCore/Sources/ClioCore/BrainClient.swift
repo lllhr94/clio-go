@@ -17,13 +17,18 @@ public protocol BrainTransport: Sendable {
 public struct BrainClientTiming: Sendable {
     /// How long a sent message waits for its receipt before it is undelivered.
     public var receiptTimeout: Duration
+    /// How long a model-settings command waits for its receipt. Longer than
+    /// `receiptTimeout` because the brain checks a new key with DeepSeek first.
+    public var modelReceiptTimeout: Duration
     public var welcomeTimeout: Duration
     /// Waits between reconnect attempts; the last one repeats.
     public var backoff: [Duration]
 
-    public init(receiptTimeout: Duration = .seconds(15), welcomeTimeout: Duration = .seconds(10),
+    public init(receiptTimeout: Duration = .seconds(15), modelReceiptTimeout: Duration = .seconds(45),
+                welcomeTimeout: Duration = .seconds(10),
                 backoff: [Duration] = [.seconds(1), .seconds(2), .seconds(4), .seconds(8), .seconds(15)]) {
         self.receiptTimeout = receiptTimeout
+        self.modelReceiptTimeout = modelReceiptTimeout
         self.welcomeTimeout = welcomeTimeout
         self.backoff = backoff
     }
@@ -209,6 +214,7 @@ public final class BrainClient {
         pendingCommands = [:]
         mutate {
             $0.markSendingUndelivered()
+            $0.expireModelCommands()
             if !quiet { $0.connection = .offline(reason: reason) }
         }
         scheduleCacheSave()
@@ -252,6 +258,9 @@ public final class BrainClient {
                     if ready, ClientState.touchesMemories(e) {
                         try await conn.send(ClientCommand.memoryList.encoded())
                     }
+                    if ready, ClientState.touchesModels(e) {
+                        try await conn.send(ClientCommand.modelsList.encoded())
+                    }
                 }
             case .snapshot(let s):
                 guard !ignore else { continue }
@@ -266,6 +275,7 @@ public final class BrainClient {
                 guard !ignore else { continue }
                 try await conn.send(ClientCommand.sessionsList.encoded())
                 try await conn.send(ClientCommand.memoryList.encoded())
+                try await conn.send(ClientCommand.modelsList.encoded())
                 if let id = focusedSessionId, sentLastSeq == nil || state.messages[id] == nil {
                     try await conn.send(ClientCommand.messagesList(
                         sessionId: id, beforeSeq: nil, limit: messagesListMaxLimit).encoded())
@@ -284,6 +294,15 @@ public final class BrainClient {
                 guard !ignore else { continue }
                 mutate { $0.replaceMemories(list) }
                 scheduleCacheSave()
+            case .modelsList(let catalog):
+                guard !ignore else { continue }
+                mutate { $0.replaceModels(catalog) }
+            case .codexLogin(let login):
+                guard !ignore else { continue }
+                mutate { $0.apply(login) }
+                if ready, login.status == .succeeded {
+                    try await conn.send(ClientCommand.modelsList.encoded())
+                }
             case .error(let code):
                 if code == "cursor_ahead" { throw BrainClientError.cursorAhead }
                 mutate { $0.lastError = plainWords(forErrorCode: code) }
@@ -320,6 +339,11 @@ public final class BrainClient {
     // MARK: - Incoming
 
     private func handle(_ r: Receipt) {
+        if mutate({ $0.applyModelReceipt(r) }) {
+            // The brain's account state moved; ask for it rather than guess.
+            if r.status != .rejected { request(.modelsList) }
+            return
+        }
         if let label = pendingCommands.removeValue(forKey: r.id) {
             if r.status == .rejected {
                 mutate { $0.lastError = "\(label)没成功：\(r.plainReason)" }
@@ -351,6 +375,8 @@ public final class BrainClient {
 
     public func refreshMemories() { request(.memoryList) }
 
+    public func refreshModels() { request(.modelsList) }
+
     // MARK: - Commands
 
     private func checkWritable() throws -> any BrainConnection {
@@ -365,11 +391,15 @@ public final class BrainClient {
     /// Sends a message. Throws (and leaves no outbox entry) when it cannot go
     /// out now; the UI keeps the text in the composer.
     @discardableResult
-    public func send(text: String, sessionId: String?, assistantId: String? = nil) throws -> String {
+    /// `provider` picks who answers a new conversation (nil: the brain's
+    /// default); it is not sent when continuing one.
+    public func send(text: String, sessionId: String?, assistantId: String? = nil,
+                     provider: ModelProvider? = nil) throws -> String {
         let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmed.isEmpty else { throw SendRefusal.emptyText }
         let conn = try checkWritable()
         let entry = OutgoingMessage(id: makeID(), sessionId: sessionId, assistantId: assistantId,
+                                    provider: sessionId == nil ? provider : nil,
                                     text: trimmed, state: .sending, createdAt: Date())
         mutate { $0.outbox.append(entry) }
         transmit(entry, on: conn)
@@ -395,8 +425,11 @@ public final class BrainClient {
 
     private func transmit(_ entry: OutgoingMessage, on conn: any BrainConnection) {
         let timeout = timing.receiptTimeout
+        // A resend carries the same provider: the brain only deduplicates a
+        // repeat with identical content.
         let frame = try? ClientCommand.send(id: entry.id, sessionId: entry.sessionId,
-                                            assistantId: entry.assistantId, text: entry.text).encoded()
+                                            assistantId: entry.assistantId, provider: entry.provider,
+                                            text: entry.text).encoded()
         Task { [weak self] in
             do {
                 try await conn.send(frame ?? "")
@@ -438,6 +471,73 @@ public final class BrainClient {
                 self?.mutate { $0.lastError = "\(label)没送出去" }
             }
         }
+    }
+
+    // MARK: - Model settings
+
+    /// Hands a DeepSeek key to the brain, which verifies it before saving.
+    /// The key is not kept on the phone; the caller should clear its field.
+    @discardableResult
+    public func setDeepSeekKey(_ key: SecretText) throws -> String {
+        let trimmed = SecretText(key.reveal().trimmingCharacters(in: .whitespacesAndNewlines))
+        guard !trimmed.isEmpty else { throw SendRefusal.emptyText }
+        return try fireModel(.modelsSetKey(id: makeID(), provider: .deepseek, apiKey: trimmed), kind: .setKey)
+    }
+
+    @discardableResult
+    public func removeDeepSeekKey() throws -> String {
+        try fireModel(.modelsRemoveKey(id: makeID(), provider: .deepseek), kind: .removeKey)
+    }
+
+    /// Sets the global default (or one assistant's).
+    @discardableResult
+    public func setDefaultModel(provider: ModelProvider, model: String, assistantId: String? = nil) throws -> String {
+        try fireModel(.modelsSetDefault(id: makeID(), assistantId: assistantId, provider: provider, model: model),
+                      kind: .setDefault)
+    }
+
+    /// Starts the ChatGPT device-code sign-in; the code arrives as a push.
+    @discardableResult
+    public func startCodexLogin() throws -> String {
+        mutate { $0.codexLogin = nil }
+        return try fireModel(.codexLoginStart(id: makeID()), kind: .loginStart)
+    }
+
+    @discardableResult
+    public func cancelCodexLogin() throws -> String {
+        try fireModel(.codexLoginCancel(id: makeID()), kind: .loginCancel)
+    }
+
+    @discardableResult
+    public func logoutCodex() throws -> String {
+        try fireModel(.codexLogout(id: makeID()), kind: .logout)
+    }
+
+    /// Forgets a finished sign-in or outcome once the page has shown it.
+    public func clearModelOutcome(_ kind: ModelCommandKind) {
+        mutate {
+            $0.modelOutcomes[kind] = nil
+            if kind == .loginStart, let l = $0.codexLogin, !l.isPending { $0.codexLogin = nil }
+        }
+    }
+
+    private func fireModel(_ cmd: ClientCommand, kind: ModelCommandKind) throws -> String {
+        let conn = try checkWritable()
+        guard let id = cmd.id else { throw SendRefusal.unknownMessage }
+        let frame = try cmd.encoded()
+        mutate { $0.beginModelCommand(id: id, kind: kind) }
+        let timeout = timing.modelReceiptTimeout
+        Task { [weak self] in
+            do {
+                try await conn.send(frame)
+            } catch {
+                self?.mutate { $0.expireModelCommand(id: id) }
+                return
+            }
+            try? await Task.sleep(for: timeout)
+            self?.mutate { $0.expireModelCommand(id: id) }
+        }
+        return id
     }
 
     public func clearError() { mutate { $0.lastError = nil } }

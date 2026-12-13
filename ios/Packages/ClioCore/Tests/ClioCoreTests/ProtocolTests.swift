@@ -6,7 +6,7 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(try ClientCommand.hello(lastSeq: nil).encoded(), #"{"type":"hello"}"#)
         XCTAssertEqual(try ClientCommand.hello(lastSeq: 42).encoded(), #"{"lastSeq":42,"type":"hello"}"#)
         XCTAssertEqual(
-            try ClientCommand.send(id: "u1", sessionId: nil, assistantId: "a1", text: "你好").encoded(),
+            try ClientCommand.send(id: "u1", sessionId: nil, assistantId: "a1", provider: nil, text: "你好").encoded(),
             #"{"assistantId":"a1","id":"u1","text":"你好","type":"send"}"#)
         XCTAssertEqual(
             try ClientCommand.stop(id: "u2", sessionId: "s1").encoded(),
