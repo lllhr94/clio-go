@@ -1,5 +1,7 @@
 # 大脑用 TypeScript 重写，Pi 只用两个基础包
 
+> 状态：TypeScript、Pi 薄层和 `node:sqlite` 仍然有效。大脑放在家里的 Mac mini 上（ADR-0023），不再只放在 NAS。文中「放在家里 NAS 上」「大脑只在 NAS 上跑」改由 ADR-0023 决定。
+
 当初选 Go 有两个理由：MyGo 一套代码覆盖手机和电脑，大脑能编进手机跑本机节点。第二版这两条都没了：手机改用原生 Swift（ADR-0015），大脑只有一个，放在家里 NAS 上（ADR-0014）。而我们要复用的东西几乎都是 TypeScript 写的（Pi 原版、HanaAgent、T3 Code、MCP 和 ACP 的官方 SDK），Claude Agent SDK 也没有 Go 版。所以大脑从头用 TypeScript（Node.js 26 LTS）重写，不在 Go 版上修补。
 
 Grok 调研过：同一个模型换引擎，跑分差别在误差内。引擎不是差异所在，人味记忆和审批落库才是，而这两样没有哪家现成做好，必须握在自己手里。
