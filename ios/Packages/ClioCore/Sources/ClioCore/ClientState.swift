@@ -38,6 +38,8 @@ public enum ConnectionState: Sendable, Equatable {
     case online
     /// Not connected. `reason` is plain words for the UI.
     case offline(reason: String)
+    /// The brain refused the device token: pair again. No retries.
+    case unauthorized
 }
 
 /// Everything the UI shows, as a value. The brain is the source of truth; this

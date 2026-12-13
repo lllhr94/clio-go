@@ -272,4 +272,19 @@ final class BrainClientTests: XCTestCase {
         guard case .offline(let reason) = client.state.connection else { return XCTFail() }
         XCTAssertFalse(reason.isEmpty)
     }
+
+    @MainActor
+    func testRejectedTokenStopsRetryingAndAsksToPair() async throws {
+        let brain = FakeBrain()
+        await brain.setRejectToken(true)
+        let client = makeClient(brain)
+        client.start()
+        try await waitUntil("unauthorized") { client.state.connection == .unauthorized }
+        let attempts = await brain.accepted
+        try await Task.sleep(for: .milliseconds(200))
+        let later = await brain.accepted
+        XCTAssertEqual(attempts, 1)
+        XCTAssertEqual(later, 1, "no retries with a refused token")
+        XCTAssertFalse(client.isRunning)
+    }
 }

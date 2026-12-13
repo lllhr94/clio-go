@@ -149,6 +149,12 @@ public final class BrainClient {
                 reason = "和大脑的连接断了"
             } catch is CancellationError {
                 return
+            } catch BrainClientError.unauthorized {
+                if Task.isCancelled { return }
+                dropConnection(reason: BrainClientError.unauthorized.plainWords)
+                mutate { $0.connection = .unauthorized }
+                loop = nil
+                return
             } catch {
                 reason = Self.describe(error)
             }

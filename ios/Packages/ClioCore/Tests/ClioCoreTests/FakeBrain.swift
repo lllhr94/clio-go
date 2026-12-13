@@ -107,6 +107,7 @@ actor FakeBrain {
     /// `send` frames are lost on the way to the brain.
     var ignoreSends = false
     var refuseConnections = false
+    var rejectToken = false
     var autoReply: String?
 
     private var live: [Int: FakeConnection] = [:]
@@ -127,11 +128,13 @@ actor FakeBrain {
     func setMuteReplies(_ on: Bool) { muteReplies = on }
     func setIgnoreSends(_ on: Bool) { ignoreSends = on }
     func setRefuseConnections(_ on: Bool) { refuseConnections = on }
+    func setRejectToken(_ on: Bool) { rejectToken = on }
     func setAutoReply(_ text: String?) { autoReply = text }
 
     func accept() throws -> FakeConnection {
-        if refuseConnections { throw URLError(.cannotConnectToHost) }
         connectionCount += 1
+        if refuseConnections { throw URLError(.cannotConnectToHost) }
+        if rejectToken { throw BrainClientError.unauthorized }
         let c = FakeConnection(brain: self, number: connectionCount)
         live[c.number] = c
         c.toClient.push(frame([
