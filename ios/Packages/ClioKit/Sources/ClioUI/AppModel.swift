@@ -85,6 +85,29 @@ final class AppModel {
         }
     }
 
+    // MARK: - Models
+
+    /// "DeepSeek · deepseek-flash" for the settings row.
+    var modelSummary: String {
+        guard let catalog = state.models else { return "—" }
+        if modelNeedsAttention { return "要设置" }
+        guard let d = catalog.effectiveDefault() else { return "—" }
+        return "\(d.provider.displayName) · \(d.model)"
+    }
+
+    /// The default provider cannot answer yet: no key, or not signed in.
+    var modelNeedsAttention: Bool {
+        guard let catalog = state.models, let d = catalog.effectiveDefault() else { return false }
+        return !Self.isReady(d.provider, in: catalog)
+    }
+
+    static func isReady(_ provider: ModelProvider, in catalog: ModelCatalog) -> Bool {
+        switch provider {
+        case .deepseek: catalog.deepseek?.key.isSet ?? false
+        case .codex: catalog.codex?.login == .signedIn
+        }
+    }
+
     var connectionSummary: String {
         switch state.connection {
         case .online: state.canWrite ? "已连接" : "已连接（只读）"

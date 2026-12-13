@@ -52,7 +52,9 @@ Copy-Item ios\scripts\local.example.ps1 ios\scripts\local.ps1
 
 ### 演示页面（截图用）
 
-App 启动参数带 `-clioShot <页面>` 时，用内置的假大脑跑，不连网络：`chat`、`chat-stream`、`sidebar`、`undelivered`、`offline`、`readonly`、`memory`、`settings`、`pair`。`device`、`shot` 截图就是靠它。
+App 启动参数带 `-clioShot <页面>` 时，用内置的假大脑跑，不连网络：`chat`、`chat-stream`、`sidebar`、`undelivered`、`offline`、`readonly`、`memory`、`settings`、`models`（已登录 ChatGPT、看得到额度）、`models-login`（正在等输入验证码）、`new-chat`（新对话和选模型的小按钮）、`pair`。`device`、`shot` 截图就是靠它。
+
+假大脑也接模型设置的命令：密钥只看格式（`sk-` 开头、至少 20 位）就算验证通过，只留末尾四位，不存、不打印；`models` 页点登录后 8 秒假装网页上确认成功。
 
 ## 配对
 
@@ -92,6 +94,18 @@ libtailscale 有两种用法：`tailscale_dial` 拿到一个连接的文件描�
 - **增量**：`delta.offset` 按 UTF-16 计数，必须正好等于手机上的长度；对不上就用最后应用的 seq 重连，拿 `snapshot` 补全。`message.completed / failed`、`turn.stopped` 带终态全文，直接覆盖。
 - **错误**：握手 401 当作令牌失效，不再重试，提示重新配对；连接被 4001 关闭表示纪元变了，马上重连；`error {code: cursor_ahead}` 表示手机的进度比大脑新，清掉缓存从头同步。配对接口的错误码（`invalid_code`、`not_primary`、`rate_limited`、`temporary_failure`）都翻成了大白话。
 
+### 模型设置
+
+设置 › 模型，分 DeepSeek、ChatGPT 和默认模型三块。命令和回执以 `protocol/README.md` 的「模型设置」一节为准（写这版时在 `t3/model-settings` 分支上）。
+
+- 进页面、重连、收到 `models.key.changed` / `models.default.changed` 事件、登录成功或命令回执成功后，都重新要一次 `models.list`。列表不进缓存。
+- **DeepSeek 密钥**：安全输入框，可以用系统的「粘贴」按钮（不弹粘贴授权）。点「验证并保存」后密钥立刻从输入框清掉，只装进 `models.setKey` 这一帧发出去；离开页面或 App 切到后台也会清空。协议层用 `SecretText` 包着，打印、`dump` 都只显示 `<secret>`。不写日志、缓存、UserDefaults。
+- 回执的失败原因（`invalid_api_key`、`key_rejected`、`key_verification_rate_limited`、`key_verification_unavailable` 等）都翻成了大白话。模型设置命令 45 秒没回执算「不知道成没成」，断线时也一样，**不自动重发**。
+- **ChatGPT 登录**：发 `models.codex.login.start`，收到 `pending` 推送后显示大号验证码（点按复制，10 分钟后从剪贴板过期、不走通用剪贴板）和「打开登录页」。登录页在 App 里用 `SFSafariViewController` 打开（只开 `https://auth.openai.com`），这样 App 不进后台、连接不断，成功推送能直接收到；打开时顺手复制验证码。
+- 等待中断线也不清验证码：大脑重连后会再发一遍 `pending`；如果登录在手机不在时完成了，`models.list` 显示 `signed_in` 时就当作成功。
+- 已登录时显示 5 小时额度和每周额度（进度条 + 重置时间）；大脑要聊过一次才有，没有时写「聊一次后显示额度」。
+- **新对话选模型**：新对话时输入框上方有个小按钮，菜单里选 DeepSeek 或 ChatGPT，默认跟随默认设置，选回默认就恢复「跟随」。只在新对话里随 `send` 带 `provider`，已有会话不显示、也不带；重发未送达的消息时带同一个 `provider`，大脑才能按编号去重。
+
 ### seq 和 epoch
 
 - 记住最后应用的 seq、它属于哪个节点和纪元，以及见过的最大纪元。
@@ -110,7 +124,7 @@ libtailscale 有两种用法：`tailscale_dial` 拿到一个连接的文件描�
 
 ## 测试
 
-- `clio-ios.ps1 test`：ClioCore 的 43 个测试，在 Linux Swift 上跑。用的是 `FakeBrain` 假服务器，按协议文件实现了握手、补发、快照、回执去重和列表。覆盖这些情况：
+- `clio-ios.ps1 test`：ClioCore 的 61 个测试，在 Linux Swift 上跑。用的是 `FakeBrain` 假服务器，按协议文件实现了握手、补发、快照、回执去重和列表。覆盖这些情况：
   - 协议编解码；
   - seq/epoch 规则；
   - 增量对不上时重连取快照；
@@ -118,7 +132,8 @@ libtailscale 有两种用法：`tailscale_dial` 拿到一个连接的文件描�
   - 断线重连补发；
   - 换纪元（包括 4001）；
   - 游标超前；
-  - 令牌失效。
+  - 令牌失效；
+  - 模型设置：`models.list` 解析、各命令编码、密钥不外泄、各回执原因的大白话、ChatGPT 登录的等待 / 成功 / 失败 / 取消 / 重连后续上、新对话带 `provider`。
 - `clio-ios.ps1 test-build`：模拟器 `build-for-testing`，把 App 和测试一起编一遍。Linux 上跑不了模拟器，所以只编不跑。
 
 ## 还没做

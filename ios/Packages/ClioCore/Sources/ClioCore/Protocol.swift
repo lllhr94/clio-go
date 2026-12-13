@@ -16,18 +16,29 @@ public enum ClientCommand: Sendable, Equatable {
     case sessionsList
     case messagesList(sessionId: String, beforeSeq: Int64?, limit: Int)
     case memoryList
-    case send(id: String, sessionId: String?, assistantId: String?, text: String)
+    case modelsList
+    /// `provider` only counts for a new conversation.
+    case send(id: String, sessionId: String?, assistantId: String?, provider: ModelProvider?, text: String)
     case stop(id: String, sessionId: String)
     case memoryConfirm(id: String, memoryId: String)
     case memoryUpdate(id: String, memoryId: String, text: String)
     case memoryDelete(id: String, memoryId: String)
+    /// The brain verifies the key before saving it.
+    case modelsSetKey(id: String, provider: ModelProvider, apiKey: SecretText)
+    case modelsRemoveKey(id: String, provider: ModelProvider)
+    case modelsSetDefault(id: String, assistantId: String?, provider: ModelProvider, model: String)
+    case codexLoginStart(id: String)
+    case codexLoginCancel(id: String)
+    case codexLogout(id: String)
 
     /// The receipt id, for write commands.
     public var id: String? {
         switch self {
-        case .hello, .sessionsList, .messagesList, .memoryList: nil
-        case .send(let id, _, _, _), .stop(let id, _), .memoryConfirm(let id, _),
-             .memoryUpdate(let id, _, _), .memoryDelete(let id, _):
+        case .hello, .sessionsList, .messagesList, .memoryList, .modelsList: nil
+        case .send(let id, _, _, _, _), .stop(let id, _), .memoryConfirm(let id, _),
+             .memoryUpdate(let id, _, _), .memoryDelete(let id, _),
+             .modelsSetKey(let id, _, _), .modelsRemoveKey(let id, _), .modelsSetDefault(let id, _, _, _),
+             .codexLoginStart(let id), .codexLoginCancel(let id), .codexLogout(let id):
             id
         }
     }
@@ -43,6 +54,13 @@ public enum ClientCommand: Sendable, Equatable {
         case .memoryConfirm: "memory.confirm"
         case .memoryUpdate: "memory.update"
         case .memoryDelete: "memory.delete"
+        case .modelsList: "models.list"
+        case .modelsSetKey: "models.setKey"
+        case .modelsRemoveKey: "models.removeKey"
+        case .modelsSetDefault: "models.setDefault"
+        case .codexLoginStart: "models.codex.login.start"
+        case .codexLoginCancel: "models.codex.login.cancel"
+        case .codexLogout: "models.codex.logout"
         }
     }
 
@@ -54,15 +72,16 @@ public enum ClientCommand: Sendable, Equatable {
         switch self {
         case .hello(let lastSeq):
             if let lastSeq { o["lastSeq"] = .number(Double(lastSeq)) }
-        case .sessionsList, .memoryList:
+        case .sessionsList, .memoryList, .modelsList, .codexLoginStart, .codexLoginCancel, .codexLogout:
             break
         case .messagesList(let sessionId, let beforeSeq, let limit):
             o["sessionId"] = .string(sessionId)
             if let beforeSeq { o["beforeSeq"] = .number(Double(beforeSeq)) }
             o["limit"] = .number(Double(limit))
-        case .send(_, let sessionId, let assistantId, let text):
+        case .send(_, let sessionId, let assistantId, let provider, let text):
             if let sessionId { o["sessionId"] = .string(sessionId) }
             if let assistantId { o["assistantId"] = .string(assistantId) }
+            if let provider { o["provider"] = .string(provider.rawValue) }
             o["text"] = .string(text)
         case .stop(_, let sessionId):
             o["sessionId"] = .string(sessionId)
@@ -71,6 +90,15 @@ public enum ClientCommand: Sendable, Equatable {
         case .memoryUpdate(_, let memoryId, let text):
             o["memoryId"] = .string(memoryId)
             o["text"] = .string(text)
+        case .modelsSetKey(_, let provider, let apiKey):
+            o["provider"] = .string(provider.rawValue)
+            o["apiKey"] = .string(apiKey.reveal())
+        case .modelsRemoveKey(_, let provider):
+            o["provider"] = .string(provider.rawValue)
+        case .modelsSetDefault(_, let assistantId, let provider, let model):
+            if let assistantId { o["assistantId"] = .string(assistantId) }
+            o["provider"] = .string(provider.rawValue)
+            o["model"] = .string(model)
         }
         return o
     }
@@ -139,6 +167,19 @@ public struct Receipt: Sendable, Equatable {
         case "no_active_turn": "现在没有在回答的内容"
         case "memory_not_found": "这条记忆已经不在了"
         case "memory_conflict": "这条记忆刚被改过，刷新后再试"
+        case "provider_mismatch": "这段对话一开始用的是另一家模型，换不了；开个新对话再选"
+        case "provider_unavailable": "这家模型现在用不了"
+        case "model_not_found": "大脑那边没有这个模型"
+        case "device_revoked": "这台手机已经被取消授权，要重新配对"
+        case "key_not_supported": "ChatGPT 用账号登录，不用填密钥"
+        case "invalid_api_key": "这不像完整的 DeepSeek 密钥，请把整串粘贴进来"
+        case "key_rejected": "DeepSeek 不认这把密钥，看看是不是复制漏了或者已经作废"
+        case "key_verification_rate_limited": "DeepSeek 嫌验证太频繁了，过几分钟再试"
+        case "key_verification_unavailable": "暂时连不上 DeepSeek，没法验证；原来的设置没动，稍后再试"
+        case "codex_unavailable": "大脑这边的 ChatGPT 登录组件用不了"
+        case "codex_login_in_progress": "已经有一个 ChatGPT 登录在进行，先完成或取消它"
+        case "codex_login_not_found": "没有正在进行的登录可以取消"
+        case "codex_login_failed": "ChatGPT 登录没成功，再试一次"
         case let r?: "大脑拒绝了（\(r)）"
         case nil: "大脑拒绝了"
         }
@@ -212,6 +253,9 @@ public enum ServerMessage: Sendable, Equatable {
     case sessionsList([Session])
     case messagesList(MessagePage)
     case memoryList([Memory])
+    case modelsList(ModelCatalog)
+    /// Sign-in progress, pushed only to the device that started it. No seq.
+    case codexLogin(CodexLogin)
     /// A protocol-level complaint: `cursor_ahead`, `replay_in_progress`, …
     case error(code: String)
     /// A frame type this client does not know; ignored.
@@ -297,6 +341,10 @@ extension ServerMessage {
                 nextBeforeSeq: value["nextBeforeSeq"]?.int64Value))
         case "memory.list":
             return .memoryList(try array("memories").compactMap { try? $0.decode(Memory.self) })
+        case "models.list":
+            return .modelsList(ModelCatalog(wire: value))
+        case "models.codex.login":
+            return .codexLogin(try CodexLogin.decode(value))
         case "error":
             return .error(code: try string("code"))
         default:
@@ -316,6 +364,8 @@ public enum EventKind: Sendable, Equatable {
     case turnStopped(sessionId: String, messageId: String, text: String)
     case memoryProposed(memoryId: String, assistantId: String)
     case memoryChanged(memoryId: String, assistantId: String, status: String, action: String)
+    case modelsKeyChanged(provider: ModelProvider, key: ModelKeyStatus)
+    case modelsDefaultChanged(ModelDefault)
     /// Known kind with a body this client could not read, or an unknown kind.
     case other(String)
 
@@ -352,6 +402,16 @@ public enum EventKind: Sendable, Equatable {
             }
             self = .memoryChanged(memoryId: id, assistantId: b["assistantId"]?.stringValue ?? "",
                                   status: b["status"]?.stringValue ?? "", action: action)
+        case "models.key.changed":
+            guard let provider = b["provider"]?.stringValue.flatMap(ModelProvider.init(rawValue:)),
+                  let key = b["key"].flatMap(ModelKeyStatus.init(wire:))
+            else { self = .other(event.kind); return }
+            self = .modelsKeyChanged(provider: provider, key: key)
+        case "models.default.changed":
+            guard let selection = b["selection"].flatMap(ModelDefault.init(wire:)) else {
+                self = .other(event.kind); return
+            }
+            self = .modelsDefaultChanged(selection)
         default:
             self = .other(event.kind)
         }

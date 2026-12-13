@@ -116,6 +116,17 @@ actor FakeBrain {
     var rejectToken = false
     var autoReply: String?
 
+    // Model settings.
+    var deepseekKey: (last4: String, setAt: Int64)?
+    var deepseekFallback = false
+    var defaults: [[String: JSONValue]] = [["provider": "deepseek", "model": "deepseek-flash"]]
+    var codexLogin = "signed_out"
+    var rateLimits: JSONValue?
+    /// The pending sign-in: start command id and the connection number that started it.
+    private(set) var pendingLogin: (id: String, device: Int)?
+    /// Session id → provider it was created with.
+    private var sessionProviders: [String: String] = [:]
+
     private var live: [Int: FakeConnection] = [:]
     private var initialized: Set<Int> = []
     private var connectionCount = 0
@@ -191,6 +202,11 @@ actor FakeBrain {
             }
             push(["type": "ready", "seq": .number(Double(seq))], to: c)
             initialized.insert(c.number)
+            // The brain repeats a pending challenge to the device waiting on it.
+            if let p = pendingLogin {
+                pendingLogin = (p.id, c.number)
+                pushPending(p.id, to: c)
+            }
             return
         }
         guard initialized.contains(c.number) else {
@@ -207,8 +223,17 @@ actor FakeBrain {
             executions[id] = 1
             let text = o["text"]?.stringValue ?? ""
             var sessionId = o["sessionId"]?.stringValue
+            let provider = o["provider"]?.stringValue
+            if let sid = sessionId, let provider, provider != (sessionProviders[sid] ?? "deepseek") {
+                executions[id] = nil
+                let r: [String: JSONValue] = ["type": "receipt", "id": .string(id), "status": "rejected",
+                                              "reason": "provider_mismatch"]
+                receipts[id] = r
+                return reply(r, to: c)
+            }
             if sessionId == nil {
                 let sid = "s\(sessions.count + 1)"
+                sessionProviders[sid] = provider ?? defaultProvider
                 session(sid, assistantId: o["assistantId"]?.stringValue ?? "default")
                 sessionId = sid
             }
@@ -267,9 +292,127 @@ actor FakeBrain {
                 "status": .string(m.status), "action": .string(action),
             ])
             reply(["type": "receipt", "id": .string(id), "status": "accepted", "seq": .number(Double(at))], to: c)
+        case "models.list":
+            reply(modelsList(), to: c)
+        case "models.setKey":
+            let key = o["apiKey"]?.stringValue ?? ""
+            let reason: String? = switch true {
+            case o["provider"] != "deepseek": "key_not_supported"
+            case key.count < 8 || key.contains("*"): "invalid_api_key"
+            case key.hasPrefix("sk-bad"): "key_rejected"
+            case key.hasPrefix("sk-busy"): "key_verification_rate_limited"
+            case key.hasPrefix("sk-down"): "key_verification_unavailable"
+            default: nil
+            }
+            if let reason { return reject(id, reason, to: c) }
+            deepseekKey = (String(key.suffix(4)), now)
+            let at = emit("models.key.changed", ["provider": "deepseek", "key": keyStatus()])
+            reply(["type": "receipt", "id": .string(id), "status": "accepted", "seq": .number(Double(at))], to: c)
+        case "models.removeKey":
+            deepseekKey = nil
+            let at = emit("models.key.changed", ["provider": "deepseek", "key": keyStatus()])
+            reply(["type": "receipt", "id": .string(id), "status": "accepted", "seq": .number(Double(at))], to: c)
+        case "models.setDefault":
+            let provider = o["provider"]?.stringValue ?? ""
+            let model = o["model"]?.stringValue ?? ""
+            guard Self.models[provider]?.contains(model) == true else { return reject(id, "model_not_found", to: c) }
+            var selection: [String: JSONValue] = ["provider": .string(provider), "model": .string(model)]
+            if let a = o["assistantId"] { selection["assistantId"] = a }
+            defaults.removeAll { $0["assistantId"] == selection["assistantId"] }
+            defaults.append(selection)
+            let at = emit("models.default.changed", ["selection": .object(selection)])
+            reply(["type": "receipt", "id": .string(id), "status": "accepted", "seq": .number(Double(at))], to: c)
+        case "models.codex.login.start":
+            guard pendingLogin == nil else { return reject(id, "codex_login_in_progress", to: c) }
+            pendingLogin = (id, c.number)
+            // The challenge may arrive before the receipt.
+            pushPending(id, to: c)
+            reply(["type": "receipt", "id": .string(id), "status": "accepted"], to: c)
+        case "models.codex.login.cancel":
+            guard let p = pendingLogin else { return reject(id, "codex_login_not_found", to: c) }
+            pendingLogin = nil
+            reply(["type": "models.codex.login", "loginId": .string(p.id), "status": "cancelled"], to: c)
+            reply(["type": "receipt", "id": .string(id), "status": "accepted"], to: c)
+        case "models.codex.logout":
+            codexLogin = "signed_out"
+            rateLimits = nil
+            reply(["type": "receipt", "id": .string(id), "status": "accepted"], to: c)
         default:
             push(["type": "error", "code": "invalid_message"], to: c)
         }
+    }
+
+    // MARK: - Model settings
+
+    static let models: [String: [String]] = [
+        "deepseek": ["deepseek-flash", "deepseek-pro"],
+        "codex": ["gpt-5.5", "gpt-5.5-mini"],
+    ]
+
+    private var defaultProvider: String {
+        defaults.first { $0["assistantId"] == nil }?["provider"]?.stringValue ?? "deepseek"
+    }
+
+    func sessionProvider(_ sessionId: String) -> String? { sessionProviders[sessionId] }
+
+    func setFallbackKey() { deepseekFallback = true }
+
+    private func keyStatus() -> JSONValue {
+        if let k = deepseekKey {
+            return .object(["isSet": true, "last4": .string(k.last4), "setAt": .number(Double(k.setAt)),
+                            "lastVerification": "valid"])
+        }
+        if deepseekFallback {
+            return .object(["isSet": true, "last4": "abcd", "setAt": .null, "lastVerification": .null])
+        }
+        return .object(["isSet": false, "last4": .null, "setAt": .null, "lastVerification": .null])
+    }
+
+    private func modelsList() -> [String: JSONValue] {
+        var codex: [String: JSONValue] = [
+            "provider": "codex", "chatAvailable": true, "login": .string(codexLogin),
+            "models": .array(Self.models["codex"]!.map { .string($0) }),
+        ]
+        if let rateLimits { codex["rateLimits"] = rateLimits }
+        return [
+            "type": "models.list",
+            "defaults": .array(defaults.map { .object($0) }),
+            "providers": .array([
+                .object(["provider": "deepseek", "chatAvailable": true,
+                         "models": .array(Self.models["deepseek"]!.map { .string($0) }), "key": keyStatus()]),
+                .object(codex),
+            ]),
+        ]
+    }
+
+    private func pushPending(_ id: String, to c: FakeConnection) {
+        reply(["type": "models.codex.login", "loginId": .string(id), "status": "pending",
+               "verificationUrl": "https://auth.openai.com/codex/device", "userCode": "ABCD-1234"], to: c)
+    }
+
+    /// The user finished on the web page: the waiting device gets the result.
+    func finishLogin(success: Bool = true) {
+        guard let p = pendingLogin else { return }
+        pendingLogin = nil
+        var f: [String: JSONValue] = ["type": "models.codex.login", "loginId": .string(p.id)]
+        if success {
+            codexLogin = "signed_in"
+            f["status"] = "succeeded"
+        } else {
+            f["status"] = "failed"
+            f["reason"] = "codex_login_failed"
+        }
+        if let c = live[p.device], initialized.contains(p.device) { reply(f, to: c) }
+    }
+
+    func setRateLimits(_ v: JSONValue?) { rateLimits = v }
+
+    private func reject(_ id: String, _ reason: String, to c: FakeConnection) {
+        reply(["type": "receipt", "id": .string(id), "status": "rejected", "reason": .string(reason)], to: c)
+    }
+
+    func received(type: String) -> [[String: JSONValue]] {
+        received.filter { $0["type"]?.stringValue == type }
     }
 
     // MARK: - Driving the brain from tests

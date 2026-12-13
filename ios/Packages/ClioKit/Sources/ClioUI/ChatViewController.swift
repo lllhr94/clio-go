@@ -21,6 +21,10 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
     private let composer = ComposerView()
     private let banner = BannerView()
     private let titleButton = UIButton(type: .system)
+    /// New conversations only: who answers. Hidden once a conversation exists.
+    private let providerChip = UIButton(type: .system)
+    /// The provider picked for this new conversation; nil follows the default.
+    private var chosenProvider: ModelProvider?
     private var listenToken: UUID?
 
     private var messages: [String: Message] = [:]
@@ -140,6 +144,26 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
         banner.isHidden = true
         view.addSubview(banner)
 
+        var pc = UIButton.Configuration.glass()
+        pc.cornerStyle = .capsule
+        pc.baseForegroundColor = Palette.textUI
+        pc.image = UIImage(systemName: "chevron.up.chevron.down",
+                           withConfiguration: UIImage.SymbolConfiguration(pointSize: 10, weight: .semibold))
+        pc.imagePlacement = .trailing
+        pc.imagePadding = 5
+        pc.contentInsets = NSDirectionalEdgeInsets(top: 0, leading: 12, bottom: 0, trailing: 11)
+        pc.titleTextAttributesTransformer = UIConfigurationTextAttributesTransformer {
+            var a = $0
+            a.font = Fonts.ui(13.5, weight: .medium, style: .footnote)
+            return a
+        }
+        providerChip.configuration = pc
+        providerChip.showsMenuAsPrimaryAction = true
+        providerChip.isHidden = true
+        providerChip.accessibilityIdentifier = "drawer.blocker"
+        providerChip.translatesAutoresizingMaskIntoConstraints = false
+        view.addSubview(providerChip)
+
         composer.translatesAutoresizingMaskIntoConstraints = false
         composer.accessibilityIdentifier = "drawer.blocker"
         composer.onSend = { [weak self] text in self?.send(text) }
@@ -169,13 +193,18 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
             composer.leadingAnchor.constraint(equalTo: view.leadingAnchor, constant: 12),
             composer.trailingAnchor.constraint(equalTo: view.trailingAnchor, constant: -12),
             composer.bottomAnchor.constraint(equalTo: view.keyboardLayoutGuide.topAnchor, constant: -8),
+
+            providerChip.leadingAnchor.constraint(equalTo: composer.leadingAnchor, constant: 4),
+            providerChip.bottomAnchor.constraint(equalTo: composer.topAnchor, constant: -8),
+            providerChip.heightAnchor.constraint(equalToConstant: Metrics.controlChip + 4),
         ])
     }
 
     override func viewDidLayoutSubviews() {
         super.viewDidLayoutSubviews()
         let top = (banner.isHidden ? 0 : banner.frame.height + 10) + view.safeAreaInsets.top + Metrics.controlFloat + 12
-        let bottom = max(0, view.bounds.height - composer.frame.minY) + 12 - view.safeAreaInsets.bottom
+        let composerTop = providerChip.isHidden ? composer.frame.minY : providerChip.frame.minY
+        let bottom = max(0, view.bounds.height - composerTop) + 12 - view.safeAreaInsets.bottom
         let insets = UIEdgeInsets(top: top - view.safeAreaInsets.top, left: 0, bottom: bottom, right: 0)
         if collectionView.contentInset != insets {
             let pinned = isNearBottom
@@ -238,6 +267,7 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
             state.isGenerating(id)
         } ?? false
         composer.action = working ? .stop : .send(enabled: state.canWrite)
+        updateProviderChip(state)
 
         let notice = state.lastError ?? model.connectionNotice
         let wasHidden = banner.isHidden
@@ -245,6 +275,42 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
         banner.text = notice
         if wasHidden != banner.isHidden { view.setNeedsLayout() }
         if state.lastError != nil { scheduleErrorClear() }
+    }
+
+    // MARK: - Provider for a new conversation
+
+    private func updateProviderChip(_ state: ClientState) {
+        let catalog = state.models
+        let show = model.currentSessionId == nil && pendingNewSessionSendId == nil && catalog != nil
+        if providerChip.isHidden == show {
+            providerChip.isHidden = !show
+            view.setNeedsLayout()
+        }
+        guard show, let catalog else { return }
+        let fallback = catalog.effectiveDefault()?.provider ?? .deepseek
+        let effective = chosenProvider ?? fallback
+        providerChip.configuration?.title = effective.displayName
+        providerChip.accessibilityLabel = "这次用 \(effective.displayName) 回答，点按更换"
+        let actions = ModelProvider.allCases.map { p in
+            var subtitle: String? = p == fallback ? "默认" : nil
+            if !AppModel.isReady(p, in: catalog) { subtitle = p == .codex ? "还没登录" : "还没填密钥" }
+            return UIAction(title: p.displayName, subtitle: subtitle, state: p == effective ? .on : .off) { [weak self] _ in
+                self?.chooseProvider(p)
+            }
+        }
+        providerChip.menu = UIMenu(title: "这次对话用谁回答", options: .singleSelection, children: actions)
+    }
+
+    private func chooseProvider(_ p: ModelProvider) {
+        guard let catalog = model.state.models else { return }
+        let fallback = catalog.effectiveDefault()?.provider ?? .deepseek
+        // Picking the default again goes back to following it.
+        chosenProvider = p == fallback ? nil : p
+        Haptics.selection()
+        updateProviderChip(model.state)
+        if !AppModel.isReady(p, in: catalog) {
+            show(p == .codex ? "ChatGPT 还没登录，到 设置 › 模型 里登录" : "DeepSeek 还没填密钥，到 设置 › 模型 里填")
+        }
     }
 
     private func visibleText(for m: Message) -> String {
@@ -329,8 +395,13 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
     private func send(_ text: String) {
         guard let client = model.client else { return show("还没配对") }
         do {
-            let id = try client.send(text: text, sessionId: model.currentSessionId)
-            if model.currentSessionId == nil { pendingNewSessionSendId = id }
+            let isNew = model.currentSessionId == nil
+            let id = try client.send(text: text, sessionId: model.currentSessionId,
+                                     provider: isNew ? chosenProvider : nil)
+            if isNew {
+                pendingNewSessionSendId = id
+                updateProviderChip(model.state)
+            }
             composer.text = ""
         } catch let e as PlainWordsError {
             show(e.plainWords)
@@ -377,6 +448,7 @@ final class ChatViewController: UIViewController, UICollectionViewDelegate {
     /// Switches to another conversation (or a new one with `nil`).
     func showSession(_ id: String?) {
         pendingNewSessionSendId = nil
+        chosenProvider = nil
         lastItems = []
         reveal.reset()
         render(model.state)
