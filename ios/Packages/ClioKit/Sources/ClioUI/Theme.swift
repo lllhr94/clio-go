@@ -117,6 +117,7 @@ final class GlassButton: UIButton {
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 }
 
+@MainActor
 enum Haptics {
     static func light() { UIImpactFeedbackGenerator(style: .light).impactOccurred() }
     static func selection() { UISelectionFeedbackGenerator().selectionChanged() }
