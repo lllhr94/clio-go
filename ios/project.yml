@@ -1,0 +1,83 @@
+# Clio iPhone client (ADR-0015). XcodeGen spec; the code lives in Swift packages
+# under Packages/, this is only the thin app shell around them.
+name: Clio
+options:
+  bundleIdPrefix: io.github.lllhr94
+  developmentLanguage: zh-Hans
+  deploymentTarget:
+    iOS: "26.0"
+packages:
+  ClioCore:
+    path: Packages/ClioCore
+  ClioKit:
+    path: Packages/ClioKit
+targets:
+  Clio:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes: ["Info.plist"]
+    dependencies:
+      - package: ClioKit
+        product: ClioUI
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Clio
+        CFBundleShortVersionString: "0.1"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
+        CADisableMinimumFrameDurationOnPhone: true
+        NSCameraUsageDescription: 扫主节点上的配对二维码时用到相机，画面不保存、不上传。
+        # The brain is reached as http:// and ws:// on the tailnet: the traffic is
+        # already inside WireGuard, and tailnet host names are not known at build time.
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+    settings:
+      base:
+        # Placeholder: signing rewrites it to this machine's test bundle id
+        # (see scripts/local.example.ps1); it never goes into the repo.
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.lllhr94.clio.v2
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: "NO"
+        GENERATE_INFOPLIST_FILE: "NO"
+        # Device builds link the real libtailscale (scripts/wsl/build-libtailscale.sh);
+        # simulator builds use the stub in Packages/ClioKit/Sources/CTailscale.
+        "OTHER_LDFLAGS[sdk=iphoneos*]":
+          - $(inherited)
+          - $(SRCROOT)/Vendor/libtailscale/libtailscale_ios.a
+          - -lresolv
+          - -framework
+          - Security
+          - -framework
+          - CoreFoundation
+          - -framework
+          - SystemConfiguration
+  ClioTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: Packages/ClioCore/Tests/ClioCoreTests
+    dependencies:
+      - package: ClioCore
+        product: ClioCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.lllhr94.clio.v2.tests
+        GENERATE_INFOPLIST_FILE: "YES"
+        SWIFT_VERSION: "6.0"
+        TARGETED_DEVICE_FAMILY: "1"
+        CODE_SIGNING_ALLOWED: "NO"
+schemes:
+  Clio:
+    build:
+      targets:
+        Clio: all
+        ClioTests: [test]
+    test:
+      targets: [ClioTests]
