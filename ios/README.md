@@ -60,6 +60,7 @@ App 启动参数带 `-clioShot <页面>` 时，用内置的假大脑跑，不连
    ```json
    {"v":1,"controlURL":"https://<headscale>","authKey":"<预授权密钥>","brain":"<主机名>:7420","code":"<一次性配对码>"}
    ```
+   在 Windows 上跑 `ios\scripts\pair-qr.ps1` 就能生成：它在 Headscale 上建一把只能用一次、1 小时过期、带 `tag:phone` 的入网钥匙，在主节点上要一个配对码，拼好后在屏幕上打开二维码图片，10 分钟后自动删掉。钥匙和配对码不打印、不出现在命令行里。服务器地址和 SSH 钥匙路径作为参数传入，不写进仓库。
 2. 打开 App，扫二维码（或点「粘贴配对码」把上面这段 JSON 贴进去）。
 3. App 依次：清掉旧的 Tailscale 状态 → 用 authKey 加入 Headscale → `POST http://<brain>/pair {code, deviceName}` → 拿到 `{deviceId, deviceToken, nodeId, epoch}` → 连 `ws://<brain>/ws`。
 4. 以后每次打开 App 自动连上；切到后台就断开 Tailscale。
