@@ -55,9 +55,18 @@ public final class ClioRuntime {
         self.link = link
         self.timing = timing
         self.transportFactory = transportFactory
-        if let record = store.loadPairing(), (try? secureStore.deviceCredential()) != nil {
-            phase = .paired(record)
+        if let record = store.loadPairing() {
+            // Only a credential that is really gone means "pair again". A
+            // Keychain that cannot be read yet (iOS prewarming the app before
+            // the first unlock) keeps the pairing; the transport reads the
+            // token again on every connect and retries.
+            let missing: Bool
+            do { missing = try secureStore.deviceCredential() == nil } catch { missing = false }
+            phase = missing ? .needsPairing : .paired(record)
         } else {
+            // Keychain items outlive the app: after a reinstall the files are
+            // gone but the old token is not. Forget it.
+            try? secureStore.deleteDeviceCredential()
             phase = .needsPairing
         }
         if case .paired(let record) = phase { makeClient(record) }
@@ -65,14 +74,10 @@ public final class ClioRuntime {
 
     public static func standard() -> ClioRuntime {
         ClioRuntime(
-            // TODO(security): Keychain implementation by lead
-            secureStore: InMemorySecureStore(),
+            secureStore: KeychainSecureStore(),
             store: FileLocalStore.standard(),
             link: TailscaleLink(stateDir: TailscaleLink.standardStateDir()))
     }
-
-    /// True when the secure store keeps nothing across launches (this build).
-    public var forgetsPairingOnQuit: Bool { secureStore is InMemorySecureStore }
 
     private func makeClient(_ record: PairingRecord) {
         let transport = transportFactory?(record)
@@ -161,10 +166,13 @@ public final class ClioRuntime {
         setPhase(.needsPairing)
     }
 
-    /// On launch: a state directory without its key in the secure store is not reused.
+    /// On launch: a state directory without its key in the secure store is not
+    /// reused. A Keychain that cannot be read right now is not "no key": the
+    /// state is kept rather than wiped on a transient error.
     public func checkTailscaleState() async {
-        if (try? secureStore.tailscaleStateKey()) == nil {
-            await link.wipeState()
-        }
+        // `try?` would flatten the error and "not found" into the same nil.
+        let key: Data?
+        do { key = try secureStore.tailscaleStateKey() } catch { return }
+        if key == nil { await link.wipeState() }
     }
 }

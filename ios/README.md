@@ -65,7 +65,7 @@ App 启动参数带 `-clioShot <页面>` 时，用内置的假大脑跑，不连
 4. 以后每次打开 App 自动连上；切到后台就断开 Tailscale。
 5. 设置页里可以「重新配对」，也能看到连接状态、当前节点、角色和 epoch。
 
-**注意：** 现在的 `SecureStore` 只有内存实现（钥匙串版由总指挥写，代码里标了 `TODO(security)`），所以**彻底退出 App 后要重新配对**。
+设备令牌和 Tailscale 状态钥匙存在 iOS 钥匙串里（`KeychainSecureStore`）：开机后解锁过一次就能读，不同步到 iCloud，也不会从备份恢复到别的手机。换新手机或从备份恢复后要重新扫码。删掉 App 再装回来，旧令牌会在第一次启动时清掉。
 
 ## 关键设计
 
@@ -122,7 +122,6 @@ libtailscale 有两种用法：`tailscale_dial` 拿到一个连接的文件描�
 
 ## 还没做
 
-- 钥匙串版 `SecureStore`（总指挥写）。
 - 用 GRDB 做缓存：现在是 JSON 文件，每个会话只留最近 200 条。
 - 往上翻页：客户端已经有 `loadOlderMessages`，界面还没接。
 - 选助手。

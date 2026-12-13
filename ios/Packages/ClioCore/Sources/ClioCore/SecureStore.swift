@@ -34,9 +34,8 @@ public protocol SecureStore: Sendable {
     func deleteTailscaleStateKey() throws
 }
 
-/// Keeps secrets in memory only: everything is forgotten when the app quits,
-/// so the phone has to pair again after every launch.
-// TODO(security): Keychain implementation by lead
+/// Keeps secrets in memory only: everything is forgotten when the app quits.
+/// For tests and the screenshot demo; the app uses `KeychainSecureStore`.
 public final class InMemorySecureStore: SecureStore, @unchecked Sendable {
     private let lock = NSLock()
     private var credential: DeviceCredential?

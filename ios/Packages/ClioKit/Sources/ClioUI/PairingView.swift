@@ -48,15 +48,8 @@ struct PairingView: View {
             Button("粘贴配对码") { pasting = true }
                 .font(.system(size: 14, weight: .medium))
                 .foregroundStyle(Color.clioSecondary)
-                .padding(.bottom, 12)
+                .padding(.bottom, 24)
                 .disabled(busy)
-
-            if model.runtime.forgetsPairingOnQuit {
-                Text("这一版还没把配对存进钥匙串，App 完全退出后要重新扫码。")
-                    .font(.system(size: 12)).foregroundStyle(Color.clioMuted)
-                    .padding(.horizontal, 20).padding(.bottom, 16)
-                    .multilineTextAlignment(.center)
-            }
         }
         .background(Color.clioCanvas)
         .sheet(isPresented: $pasting) {

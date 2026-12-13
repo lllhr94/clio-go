@@ -50,12 +50,7 @@ struct SettingsView: View {
                 Section {
                     Button("重新配对") { confirmUnpair = true }
                         .foregroundStyle(Color.clioUI)
-                } header: { header("配对") } footer: {
-                    if model.runtime.forgetsPairingOnQuit {
-                        Text("这一版还没把配对存进钥匙串，App 完全退出后要重新扫码。")
-                            .font(.system(size: 13)).foregroundStyle(Color.clioMuted)
-                    }
-                }
+                } header: { header("配对") }
 
                 Section {
                     row("版本", Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "—")
