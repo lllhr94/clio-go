@@ -92,7 +92,6 @@ public actor TailscaleLink {
         let config = URLSessionConfiguration.ephemeral
         config.waitsForConnectivity = false
         config.timeoutIntervalForRequest = 30
-        config.httpShouldUsePipelining = false
         config.urlCache = nil
         do {
             try await config.proxyVia(node)

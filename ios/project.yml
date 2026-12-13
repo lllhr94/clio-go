@@ -31,7 +31,6 @@ targets:
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
-        UIRequiresFullScreen: true
         CADisableMinimumFrameDurationOnPhone: true
         NSCameraUsageDescription: 扫主节点上的配对二维码时用到相机，画面不保存、不上传。
         # The brain is reached as http:// and ws:// on the tailnet: the traffic is

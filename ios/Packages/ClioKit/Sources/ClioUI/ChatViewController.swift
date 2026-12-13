@@ -484,6 +484,9 @@ final class BannerView: UIView {
         layer.cornerCurve = .continuous
         layer.borderWidth = 0.5
         layer.borderColor = Palette.hairline.cgColor
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: BannerView, _: UITraitCollection) in
+            view.layer.borderColor = Palette.hairline.resolvedColor(with: view.traitCollection).cgColor
+        }
         label.font = Fonts.ui(14)
         label.textColor = Palette.textUI
         label.numberOfLines = 0
@@ -507,10 +510,6 @@ final class BannerView: UIView {
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-        super.traitCollectionDidChange(previous)
-        layer.borderColor = Palette.hairline.resolvedColor(with: traitCollection).cgColor
-    }
 }
 
 /// Paper fade behind the floating top controls so scrolled text never shows through.
@@ -520,14 +519,11 @@ final class TopEdgeFade: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         update()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: TopEdgeFade, _: UITraitCollection) in view.update() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-        super.traitCollectionDidChange(previous)
-        update()
-    }
 
     private func update() {
         guard let g = layer as? CAGradientLayer else { return }

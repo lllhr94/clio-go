@@ -274,14 +274,11 @@ final class PaperFadeView: UIView {
     override init(frame: CGRect) {
         super.init(frame: frame)
         update()
+        registerForTraitChanges([UITraitUserInterfaceStyle.self]) { (view: PaperFadeView, _: UITraitCollection) in view.update() }
     }
 
     required init?(coder: NSCoder) { fatalError("init(coder:) is not used") }
 
-    override func traitCollectionDidChange(_ previous: UITraitCollection?) {
-        super.traitCollectionDidChange(previous)
-        update()
-    }
 
     private func update() {
         guard let g = layer as? CAGradientLayer else { return }
