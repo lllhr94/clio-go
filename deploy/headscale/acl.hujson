@@ -1,0 +1,13 @@
+// Clio tailnet policy. Phones and desktop clients may only reach the
+// brain's Clio port; nothing may reach a phone. Brain-to-brain rules
+// (backup, switchover) are added when that code exists.
+{
+  "tagOwners": {
+    "tag:brain":  ["clio@"],
+    "tag:phone":  ["clio@"],
+    "tag:client": ["clio@"],
+  },
+  "acls": [
+    { "action": "accept", "src": ["tag:phone", "tag:client"], "dst": ["tag:brain:7420"] },
+  ],
+}
