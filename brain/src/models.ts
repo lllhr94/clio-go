@@ -19,6 +19,7 @@ interface Options {
   legacyKey?: string;
   codexOAuth?: CodexOAuth;
   codexTransport?: typeof fetch;
+  codexProxy?: string;
   deepSeek?: DeepSeekModel;
   deepSeekTransport?: typeof fetch;
 }
@@ -45,6 +46,7 @@ export class ModelSettings {
       credentials: new SecretFile(options.codexLoginFile, new ModelKeyCipher(options.keyFile, "clio-brain:login:chatgpt:v1")),
       oauth: options.codexOAuth,
       transport: options.codexTransport,
+      proxy: options.codexProxy,
     });
   }
 

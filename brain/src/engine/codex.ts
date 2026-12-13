@@ -1,4 +1,4 @@
-import { Agent } from "undici";
+import { Agent, ProxyAgent } from "undici";
 import { createModels, createProvider } from "@earendil-works/pi-ai/models";
 import { openAICodexResponsesApi } from "@earendil-works/pi-ai/api/openai-codex-responses.lazy";
 import { openaiCodexProvider } from "@earendil-works/pi-ai/providers/openai-codex";
@@ -36,6 +36,8 @@ interface Options {
   credentials: SecretFile;
   oauth?: CodexOAuth;
   transport?: typeof fetch;
+  /** HTTP proxy for chatgpt.com, where it is not reachable directly. */
+  proxy?: string;
 }
 
 interface ActiveLogin {
@@ -88,7 +90,7 @@ export class CodexProvider implements ModelProvider {
   readonly #credentials: SecretFile;
   readonly #provider: ReturnType<typeof codexProvider>;
   readonly #models: ReturnType<typeof createModels>;
-  readonly #agent = new Agent();
+  readonly #agent: Agent | ProxyAgent;
   readonly #fetch: typeof fetch;
   #login: ActiveLogin | undefined;
   #writes: Promise<unknown> = Promise.resolve();
@@ -96,6 +98,7 @@ export class CodexProvider implements ModelProvider {
 
   constructor(options: Options) {
     this.#credentials = options.credentials;
+    this.#agent = options.proxy ? new ProxyAgent(options.proxy) : new Agent();
     this.#provider = codexProvider(options.oauth);
     // pi-ai reads the login from this store and refreshes it under `modify`.
     this.#models = createModels({ credentials: this.#store() });

@@ -49,6 +49,8 @@ sudo -u clio-brain clio-brain device revoke '<device-id>'
 
 GPT 通过主人的 ChatGPT 账号使用，由 Pi 的 `openai-codex` 提供方（MIT）完成设备码登录、令牌刷新和对话，不需要在节点上安装 Codex。在 App 中开始登录后，打开提供的 ChatGPT 页面并输入设备码。登录凭据加密后存在数据目录的 `chatgpt-login.enc`，不进数据库，所以数据库复制到 NAS 时不会带走它。
 
+连不上 chatgpt.com 的节点（比如 NAS 虚拟机）在环境文件里设 `CLIO_CHATGPT_PROXY=http://127.0.0.1:7894`，指向只放行 ChatGPT 的代理入口（见 `deploy/vm`）。只有 ChatGPT 的登录和对话走它，DeepSeek 仍然直连。Mac 上用系统级代理，不用设。
+
 对话请求由大脑自己拼装，不带任何工具。请求体里出现工具会被拒绝发送，回复要求调用工具也按失败处理。额度窗口来自 ChatGPT 回复的 `x-codex-*` 响应头，聊过一次后才会显示。
 
 ## 性格、数据与更新
