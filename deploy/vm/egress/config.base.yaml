@@ -1,0 +1,27 @@
+# Clio egress. Listens on loopback only; no controller.
+mixed-port: 7890
+bind-address: 127.0.0.1
+allow-lan: false
+ipv6: false
+mode: rule
+log-level: warning
+geo-auto-update: false
+profile:
+  store-selected: false
+proxy-providers:
+  landing:
+    type: http
+    url: '<订阅链接，装机时填，不进仓库>'
+    interval: 43200
+    path: ./providers/landing.yaml
+    health-check:
+      enable: true
+      url: https://www.gstatic.com/generate_204
+      interval: 600
+proxy-groups:
+  - name: OUT
+    type: select
+    use: [landing]
+    filter: '<落地节点名>$'
+rules:
+  - MATCH,OUT

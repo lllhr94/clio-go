@@ -1,0 +1,8 @@
+[Unit]
+Description=Refresh the Clio egress allowlist
+After=clio-firewall.service
+Requires=clio-firewall.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/clio/clio-egress-allowlist

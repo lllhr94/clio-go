@@ -1,0 +1,12 @@
+#!/bin/bash
+# Load the cage table with real uids, then fill the egress allowlist.
+set -euo pipefail
+u(){ id -u "$1"; }
+sed -e "s/@UID_CLAUDE@/$(u clio-claude)/g" -e "s/@UID_CODEX@/$(u clio-codex)/g" \
+    -e "s/@UID_GEMINI@/$(u clio-gemini)/g" -e "s/@UID_EGRESS@/$(u egress)/g" \
+    /usr/local/lib/clio/clio-firewall.nft | /usr/sbin/nft -f -
+for i in 1 2 3 4 5 6; do
+  /usr/local/lib/clio/clio-egress-allowlist && exit 0
+  sleep 10
+done
+echo "allowlist not filled; egress stays blocked" >&2

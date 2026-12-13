@@ -1,0 +1,56 @@
+#!/usr/bin/python3
+"""Fill the egress allowlist sets: the selected landing node, the subscription
+host and the system DNS servers. Fails closed: if something cannot be resolved
+the set stays as it was (or empty), so egress cannot connect at all."""
+import ipaddress, re, socket, subprocess, sys, urllib.parse
+import yaml
+
+CONF = "/etc/egress/config.yaml"
+PROVIDER = "/var/lib/egress/providers/landing.yaml"
+
+def v4(host):
+    try:
+        ipaddress.IPv4Address(host)
+        return {host}
+    except ValueError:
+        pass
+    infos = socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)
+    return {i[4][0] for i in infos}
+
+conf = yaml.safe_load(open(CONF, encoding="utf-8"))
+prov = conf["proxy-providers"]["landing"]
+group = next(g for g in conf["proxy-groups"] if g["name"] == "OUT")
+pattern = re.compile(group["filter"])
+
+elems = set()
+u = urllib.parse.urlsplit(prov["url"])
+for ip in v4(u.hostname):
+    elems.add((ip, "tcp", u.port or (443 if u.scheme == "https" else 80)))
+
+try:
+    nodes = yaml.safe_load(open(PROVIDER, encoding="utf-8"))["proxies"]
+except FileNotFoundError:
+    nodes = []  # first boot: only the subscription host until it is fetched
+picked = [n for n in nodes if pattern.search(n["name"])]
+if len(picked) > 1:
+    sys.exit("filter matches more than one node; refusing")
+for n in picked:
+    for ip in v4(n["server"]):
+        elems.add((ip, "tcp", int(n["port"])))
+
+dns = set()
+for line in open("/etc/resolv.conf"):
+    parts = line.split()
+    if len(parts) >= 2 and parts[0] == "nameserver":
+        try:
+            dns.add(str(ipaddress.IPv4Address(parts[1])))
+        except ValueError:
+            pass
+
+script = ["flush set inet clio egress_dst4", "flush set inet clio dns4"]
+if elems:
+    script.append("add element inet clio egress_dst4 { %s }" % ", ".join(f"{i} . {p} . {port}" for i, p, port in sorted(elems)))
+if dns:
+    script.append("add element inet clio dns4 { %s }" % ", ".join(sorted(dns)))
+subprocess.run(["/usr/sbin/nft", "-f", "-"], input="\n".join(script) + "\n", text=True, check=True)
+print(f"egress allowlist: {len(elems)} destinations ({len(picked)} landing node), {len(dns)} DNS servers")
