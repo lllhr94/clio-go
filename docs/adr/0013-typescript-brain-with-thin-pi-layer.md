@@ -6,7 +6,7 @@ Grok 调研过：同一个模型换引擎，跑分差别在误差内。引擎不
 
 ## 引擎薄层
 
-- 只引入 Pi 的两个包：`pi-ai`（接模型、流式、图片）和 `pi-agent-core`（工具循环、并行工具）。
+- 只引入 Pi 的两个包：`@earendil-works/pi-ai`（接模型、流式、图片）和 `@earendil-works/pi-agent-core`（工具循环、并行工具），MIT。旧的 `@mariozechner/*` 包名已弃用。审批在 `beforeToolCall` 里挂住等待，进程重启后由我们自己把消息装回去再继续。
 - 所有对 Pi 的调用都经过 `brain/` 里 `engine/` 的一个入口，别处不许直接引 Pi。做法学 HanaAgent 的 `lib/pi-sdk` 转接层，我们只包这两层。
 - Pi 锁定版本。升级前先跑一组契约测试：流式、工具、图片、停止、DeepSeek 缓存命中。
 - Pi 的 `pi-coding-agent` 会话文件、试验中的 `pi-durable`、Pi 自带的压缩都不用。Pi 的压缩会把整段历史改写掉，缓存就全废了（压缩的做法见 ADR-0017）。
@@ -18,7 +18,8 @@ Grok 调研过：同一个模型换引擎，跑分差别在误差内。引擎不
 
 - Node.js 26 LTS（2026 年 10 月起是当前 LTS，维护到 2029 年 4 月；Pi 要求 22.19 以上）、TypeScript、pnpm。按版本放进单独的文件夹，换版本就是切链接。
 - Hono 加 ws：HTTP 和 WebSocket。
-- better-sqlite3：同步调用，事务快。
+- Node 自带的 `node:sqlite`：不用编译原生模块，WAL、事务、FTS5（含 trigram）都可用，T3 Code 也用它。Node 26 里它还标着 Release candidate，接口万一变动，只影响存储这一层。
+- 出网：Node 自带的 fetch 默认不认 `HTTPS_PROXY`，大脑用 `NODE_USE_ENV_PROXY=1` 让它走 egress，国内的服务列进 `NO_PROXY`。
 - Zod：定义通信格式、校验数据。通信格式只在大脑这边写一次，生成 JSON Schema，再生成 Swift 类型（见 ADR-0015）。
 - Vitest：写测试。
 
