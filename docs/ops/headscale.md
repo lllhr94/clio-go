@@ -15,7 +15,7 @@ Clio 内嵌 Tailscale，协调服务用自建的 Headscale，中转（DERP）用
 | 地址段 | IPv4 `<IPv4 地址段>`（`100.64.0.0/10` 里的一段 `/16`），IPv6 用默认的 `fd7a:115c:a1e0::/48` |
 | DNS | MagicDNS 后缀 `<DNS 后缀>`，不接管节点本机的 DNS |
 | 外部中转 | 不用 Tailscale 官方的 DERP 列表（`derp.urls: []`），只用自建的这一个 |
-| 访问策略 | **暂未设置**（`policy.path` 为空），网内所有节点互通，见下文「访问策略」 |
+| 访问策略 | 已设（2026-12-13）：`/etc/headscale/acl.hujson`，仓库里同一份在 `deploy/headscale/acl.hujson`，见下文「访问策略」 |
 
 这台 VPS 上已有别的服务占用 UDP 3478 和 TCP 50443，所以 STUN 和 gRPC 都换了端口。
 
@@ -84,12 +84,17 @@ Clio 内嵌 Tailscale，协调服务用自建的 Headscale，中转（DERP）用
 
 ## 访问策略
 
-现在 `policy.path` 为空，Headscale 不加载任何策略，**网内所有节点可以互相访问所有端口**。第 0 步只有临时的测试节点，可以接受；**正式的远端节点上线之前（#12 之后、第 2 步开始前）必须加最小访问策略**：只允许客户端访问远端节点上 Clio 用的端口，远端节点之间、远端节点到客户端默认不通。策略写进 HuJSON 文件，`policy.path` 指向它，改完用 `headscale policy check` 检查。具体规则跟节点配对和授权（ADR-0006）一起定，属于安全相关代码，由总指挥或 Codex 写。
+2026-12-13 起加载 `/etc/headscale/acl.hujson`（`policy.mode: file`，`policy.path` 指向它），仓库里的同一份在 `deploy/headscale/acl.hujson`。改规则时两边一起改，先 `headscale policy check --file <文件>` 再 `systemctl restart headscale`。
+
+- 三种标签，都归用户 `clio`：`tag:brain`（大脑节点：NAS 虚拟机、以后的 Mac mini）、`tag:phone`（手机）、`tag:client`（电脑客户端）。
+- 唯一一条放行：手机和电脑客户端只能连大脑节点的 Clio 端口 `7420`。没写的一律不通：大脑连不了手机，手机之间不通，大脑之间也暂时不通。主备切换和备份（ADR-0022）要用到大脑之间的端口时，再按端口加规则。
+- 网络能通只是第一道门。谁有权限由 Clio 自己的配对和设备令牌判断（ADR-0006、ADR-0022）。
+- NAS 虚拟机（节点名 `clio`）已打上 `tag:brain`：`headscale nodes tag --identifier <ID> --tags tag:brain`。
 
 ## 加入网络
 
 - 用户：`headscale users create clio`。
-- 预授权密钥：`headscale preauthkeys create --user <用户 ID> --reusable --ephemeral --expiration 2h`。密钥直接写进权限为 600 的文件（例如在 VPS 上 `umask 077` 后把命令输出重定向到文件），不经过终端回显，不贴进聊天、issue 或日志；用完执行 `headscale preauthkeys expire --id <密钥 ID> --force`，再删掉文件。
+- 预授权密钥：测试程序用 `headscale preauthkeys create --user <用户 ID> --reusable --ephemeral --expiration 2h`。手机配对用一次性的带标签密钥：`headscale preauthkeys create --user <用户 ID> --tags tag:phone --expiration 1h`（不加 `--reusable`），大脑节点用 `--tags tag:brain`。密钥直接写进权限为 600 的文件（例如在 VPS 上 `umask 077` 后把命令输出重定向到文件），不经过终端回显，不贴进聊天、issue 或日志；用完执行 `headscale preauthkeys expire --id <密钥 ID> --force`，再删掉文件。
 - 测试程序见 `probes/tsnet-headscale/`。
 
 ## 日志上传
