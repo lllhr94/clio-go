@@ -1,9 +1,11 @@
 [Unit]
 Description=Clio egress proxy (Mihomo)
 After=network-online.target time-sync.target
-Wants=network-online.target
+Wants=network-online.target time-sync.target
 
 [Service]
+ExecStartPre=+/usr/local/lib/clio/egress-check
+UMask=0077
 User=egress
 Group=egress
 ExecStart=/opt/egress/current/mihomo -d /var/lib/egress -f /etc/egress/config.yaml

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Clio VM bootstrap, phase A: base system only. Run as root (sudo) on a fresh Debian 13.
-# Safe to run more than once. Does NOT disable password SSH login; that is a separate step
-# after key login has been verified.
+# Safe to run more than once. Installs the admin key first, then turns SSH key-only; keep
+# the current session open and check key login from a second terminal before closing it.
 set -euo pipefail
 
 ADMIN_USER="${ADMIN_USER:-clioadmin}"
@@ -31,7 +31,7 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update
 apt-get -y full-upgrade
 apt-get -y install ca-certificates curl gnupg nftables unattended-upgrades \
-  sudo locales jq rsync
+  sudo locales jq rsync python3-yaml
 
 echo "== 3/6 automatic security updates"
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'EOF'
@@ -58,6 +58,7 @@ chmod 600 "$AUTH"
 echo "== 6/6 SSH: key-only (after the key is in place), no root, only the admin user"
 printf "PasswordAuthentication no\nKbdInteractiveAuthentication no\nPermitRootLogin no\nAllowUsers %s\n" "$ADMIN_USER" > /etc/ssh/sshd_config.d/10-clio.conf
 sshd -t && systemctl reload ssh
+sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin|allowusers) '
 
 echo "== done"
 timedatectl | sed -n '1,6p'

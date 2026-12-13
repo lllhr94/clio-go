@@ -1,4 +1,5 @@
-# One inbound per official CLI. Each only reaches its own vendor; everything else is refused.
+# One inbound per official CLI. Each only reaches its own vendor's hosts; everything
+# else, including bare IPs, is refused. egress-check refuses to start otherwise.
 listeners:
   - name: cli-claude
     type: mixed
@@ -22,14 +23,14 @@ sub-rules:
     - DOMAIN-SUFFIX,claude.com,OUT
     - MATCH,REJECT
   cli-codex:
-    - DOMAIN-SUFFIX,openai.com,OUT
     - DOMAIN-SUFFIX,chatgpt.com,OUT
-    - DOMAIN-SUFFIX,oaistatic.com,OUT
-    - DOMAIN-SUFFIX,oaiusercontent.com,OUT
+    - DOMAIN,auth.openai.com,OUT
+    - DOMAIN,chat.openai.com,OUT
+    - DOMAIN,api.openai.com,OUT
     - MATCH,REJECT
   cli-gemini:
-    - DOMAIN-SUFFIX,googleapis.com,OUT
-    - DOMAIN-SUFFIX,google.com,OUT
-    - DOMAIN-SUFFIX,gstatic.com,OUT
-    - DOMAIN-SUFFIX,googleusercontent.com,OUT
+    - DOMAIN,cloudcode-pa.googleapis.com,OUT
+    - DOMAIN,oauth2.googleapis.com,OUT
+    - DOMAIN,www.googleapis.com,OUT
+    - DOMAIN,accounts.google.com,OUT
     - MATCH,REJECT

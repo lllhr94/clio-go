@@ -1,6 +1,10 @@
+#!/usr/bin/env bash
+# Clio VM phase B1: admin sudo, wait for NTP, Tailscale without log upload. Run as root.
+# Joining Headscale is done afterwards with a pre-auth key piped in from the VPS.
 set -euo pipefail
-echo "== passwordless sudo for clioadmin"
-printf 'clioadmin ALL=(ALL:ALL) NOPASSWD: ALL\n' > /etc/sudoers.d/10-clioadmin
+ADMIN_USER="${ADMIN_USER:-clioadmin}"
+echo "== passwordless sudo for $ADMIN_USER (full admin; documented in README)"
+printf '%s ALL=(ALL:ALL) NOPASSWD: ALL\n' "$ADMIN_USER" > /etc/sudoers.d/10-clioadmin
 chmod 440 /etc/sudoers.d/10-clioadmin
 visudo -cf /etc/sudoers.d/10-clioadmin
 

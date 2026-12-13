@@ -22,6 +22,7 @@ proxy-groups:
   - name: OUT
     type: select
     use: [landing]
-    filter: '<落地节点名>$'
+    empty-fallback: REJECT
+    filter: '^<落地节点的完整名字>$'
 rules:
   - MATCH,OUT

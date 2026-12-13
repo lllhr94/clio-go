@@ -1,8 +1,9 @@
 [Unit]
 Description=Clio cage firewall (CLI accounts and egress lock)
-After=network-online.target
-Wants=network-online.target
-Before=egress.service
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target egress.service
+Wants=network-pre.target
 
 [Service]
 Type=oneshot
