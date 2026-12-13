@@ -243,7 +243,7 @@ flowchart LR
 - **`t3code-main-reference.md:14` vs `brain-stack-decision.md:14`**：前者（2026-12-13 03:36Z）把 `chatgpt.com/backend-api` 列为「红线不学」；后者（2026-12-13 后续改定）改为使用 `pi-ai` 的 `openai-codex` 直连 `chatgpt.com/backend-api/codex/responses`。**后者更新**，前者未改。
 - **`brain-stack-decision.md` 内部四轮叠加**：L17（大脑留 NAS）、L19（Mac mini 主节点 + Linux 虚拟机笼子）、L20（16GB 下笼子留 NAS / Lima 2GiB，且标「待主人逐条确认」）、L29（深夜改定 Mac 直接装 CLI + TUN 不做笼子）并存在同一文件里，读者容易把旧段落当现行决定。**以 L14 和 L29–L30 为最新**。
 - **`needs-first-ui-priority.md:11`**：仍写「数据在自己的 VPS」（实际已在 ADR-0014/0022/0023 改为家里 Mac mini 主节点 + NAS 存数据备份，VPS 只放解不开的加密冷备份）。
-- **`design-decisions-stick.md:11`**：写界面依据是外部 claude.ai 文档 `C1Hb3nmfSQ9pvvPskQNnDh`（《Clio 新版完整方案》），但仓库里没有该文档（仓库内能看到的是 `DESIGN.md` 与 `docs/research/taotu/`），子代理在仓库内无法核对原文。
+- **`design-decisions-stick.md:11`**：写界面依据是一份仓库外的私有文档（《Clio 新版完整方案》），但仓库里没有该文档（仓库内能看到的是 `DESIGN.md` 与 `docs/research/taotu/`），子代理在仓库内无法核对原文。
 
 ---
 
