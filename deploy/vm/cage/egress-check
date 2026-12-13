@@ -1,0 +1,37 @@
+#!/usr/bin/python3 -I
+"""Refuse to start egress unless every CLI inbound has its own sub-rule that ends
+in MATCH,REJECT, the OUT group cannot fall back to DIRECT, and the files are private.
+Mihomo silently uses the main rules when a listener's sub-rule name is missing."""
+import os, stat, sys
+import yaml
+
+def die(msg):
+    print("egress-check: " + msg, file=sys.stderr)
+    sys.exit(1)
+
+st = os.stat("/etc/egress/config.yaml")
+if st.st_uid != 0 or stat.S_IMODE(st.st_mode) & 0o027:
+    die("/etc/egress/config.yaml must be root-owned and not readable by others")
+conf = yaml.safe_load(open("/etc/egress/config.yaml", encoding="utf-8"))
+subs = conf.get("sub-rules") or {}
+names = set()
+for l in conf.get("listeners") or []:
+    r = l.get("rule")
+    if not r or r not in subs:
+        die(f"listener {l.get('name')} has no matching sub-rule {r!r}")
+    if l.get("listen") != "127.0.0.1":
+        die(f"listener {l.get('name')} must listen on 127.0.0.1 only")
+    if subs[r][-1].replace(" ", "") != "MATCH,REJECT":
+        die(f"sub-rule {r} must end with MATCH,REJECT")
+    names.add(l.get("name"))
+if names != {"cli-claude", "cli-codex", "cli-gemini", "brain-chatgpt"}:
+    die(f"unexpected listeners {sorted(names)}")
+out = next((g for g in conf.get("proxy-groups") or [] if g.get("name") == "OUT"), None)
+if not out or out.get("empty-fallback") != "REJECT":
+    die("group OUT must set empty-fallback: REJECT")
+if conf.get("bind-address") != "127.0.0.1" or conf.get("allow-lan"):
+    die("egress must bind 127.0.0.1 only")
+for k in ("external-controller", "external-controller-tls", "external-controller-unix"):
+    if conf.get(k):
+        die(f"{k} must not be set")
+print("egress-check: ok")

@@ -1,0 +1,6 @@
+[Unit]
+Description=Make the tailscaled socket root-only
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'test -S /run/tailscale/tailscaled.sock && chmod 0600 /run/tailscale/tailscaled.sock || true'

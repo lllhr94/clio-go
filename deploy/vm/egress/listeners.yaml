@@ -1,0 +1,46 @@
+# One inbound per official CLI. Each only reaches its own vendor's hosts; everything
+# else, including bare IPs, is refused. egress-check refuses to start otherwise.
+listeners:
+  - name: cli-claude
+    type: mixed
+    listen: 127.0.0.1
+    port: 7891
+    rule: cli-claude
+  - name: cli-codex
+    type: mixed
+    listen: 127.0.0.1
+    port: 7892
+    rule: cli-codex
+  - name: cli-gemini
+    type: mixed
+    listen: 127.0.0.1
+    port: 7893
+    rule: cli-gemini
+  # The brain's ChatGPT login and replies (CLIO_CHATGPT_PROXY). DeepSeek goes direct.
+  - name: brain-chatgpt
+    type: mixed
+    listen: 127.0.0.1
+    port: 7894
+    rule: brain-chatgpt
+sub-rules:
+  cli-claude:
+    - DOMAIN-SUFFIX,anthropic.com,OUT
+    - DOMAIN-SUFFIX,claude.ai,OUT
+    - DOMAIN-SUFFIX,claude.com,OUT
+    - MATCH,REJECT
+  cli-codex:
+    - DOMAIN-SUFFIX,chatgpt.com,OUT
+    - DOMAIN,auth.openai.com,OUT
+    - DOMAIN,chat.openai.com,OUT
+    - DOMAIN,api.openai.com,OUT
+    - MATCH,REJECT
+  brain-chatgpt:
+    - DOMAIN,chatgpt.com,OUT
+    - DOMAIN,auth.openai.com,OUT
+    - MATCH,REJECT
+  cli-gemini:
+    - DOMAIN,cloudcode-pa.googleapis.com,OUT
+    - DOMAIN,oauth2.googleapis.com,OUT
+    - DOMAIN,www.googleapis.com,OUT
+    - DOMAIN,accounts.google.com,OUT
+    - MATCH,REJECT

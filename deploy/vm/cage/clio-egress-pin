@@ -1,0 +1,26 @@
+#!/usr/bin/python3 -I
+"""Admin helper: print pinned.conf lines for the subscription host and the one
+landing node selected by the OUT group's filter. Review the output, then write it
+to /etc/egress/pinned.conf yourself (root, 640). Never runs automatically."""
+import ipaddress, re, socket, urllib.parse
+import yaml
+
+conf = yaml.safe_load(open("/etc/egress/config.yaml", encoding="utf-8"))
+nodes = yaml.safe_load(open("/var/lib/egress/providers/landing.yaml", encoding="utf-8"))["proxies"]
+pattern = re.compile(next(g for g in conf["proxy-groups"] if g["name"] == "OUT")["filter"])
+picked = [n for n in nodes if pattern.fullmatch(n["name"])]
+if len(picked) != 1:
+    raise SystemExit(f"filter must match exactly one node, matched {len(picked)}")
+
+def v4(host):
+    try:
+        return [str(ipaddress.IPv4Address(host))]
+    except ValueError:
+        return sorted({i[4][0] for i in socket.getaddrinfo(host, None, socket.AF_INET, socket.SOCK_STREAM)})
+
+u = urllib.parse.urlsplit(conf["proxy-providers"]["landing"]["url"])
+for ip in v4(u.hostname):
+    print(f"{ip} tcp {u.port or (443 if u.scheme == 'https' else 80)}   # subscription host")
+n = picked[0]
+for ip in v4(n["server"]):
+    print(f"{ip} tcp {int(n['port'])}   # landing node: {n['name']}")

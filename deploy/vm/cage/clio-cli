@@ -1,0 +1,36 @@
+#!/bin/bash
+# Run an official CLI inside its cage account. Root only.
+# The brain will call this through one fixed sudo rule; models cannot sudo.
+set -euo pipefail
+PATH=/usr/sbin:/usr/bin:/sbin:/bin
+case "${1:-}" in
+  claude) acct=clio-claude port=7891 bin=/opt/clis/claude-code/current/bin/claude ;;
+  codex)  acct=clio-codex  port=7892 bin=/opt/clis/codex/current/bin/codex ;;
+  gemini) acct=clio-gemini port=7893 bin=/opt/clis/gemini-cli/current/bin/gemini ;;
+  *) echo "usage: clio-cli claude|codex|gemini [args...]" >&2; exit 2 ;;
+esac
+shift
+[ "$(/usr/bin/id -u)" -eq 0 ] || { echo "clio-cli: run as root" >&2; exit 1; }
+# Program directories must not be writable by the cage accounts.
+for d in /opt/clis /opt/node; do
+  [ "$(/usr/bin/stat -c '%U' "$d")" = root ] && [ $(( 0$(/usr/bin/stat -c '%a' "$d") & 022 )) -eq 0 ] \
+    || { echo "clio-cli: $d must be root-owned and not group/other writable" >&2; exit 1; }
+done
+# Close every inherited descriptor except stdin/stdout/stderr: a socket opened
+# by the caller would carry the caller's uid past the cage firewall.
+for fd in /proc/$$/fd/*; do
+  fd=${fd##*/}
+  [ "$fd" -gt 2 ] && eval "exec $fd>&-" 2>/dev/null || true
+done
+umask 077
+home=/var/lib/clio-cli/${acct#clio-}
+proxy=http://127.0.0.1:$port
+cd "$home"
+exec /usr/bin/setpriv --reuid="$acct" --regid="$acct" --init-groups \
+  --inh-caps=-all --ambient-caps=-all --bounding-set=-all --no-new-privs \
+  /usr/bin/env -i HOME="$home" USER="$acct" LOGNAME="$acct" SHELL=/bin/bash \
+  PATH=/opt/node/current/bin:/usr/bin:/bin \
+  LANG=en_US.UTF-8 TZ=Asia/Shanghai TERM="${TERM:-xterm-256color}" \
+  HTTPS_PROXY="$proxy" HTTP_PROXY="$proxy" https_proxy="$proxy" http_proxy="$proxy" NO_PROXY= no_proxy= \
+  DISABLE_AUTOUPDATER=1 CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 \
+  "$bin" "$@"

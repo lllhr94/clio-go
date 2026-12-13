@@ -1,0 +1,9 @@
+[Unit]
+Description=Keep the tailscaled local API root-only (it recreates the socket as 0666)
+
+[Path]
+PathChanged=/run/tailscale/tailscaled.sock
+Unit=clio-tssock.service
+
+[Install]
+WantedBy=multi-user.target

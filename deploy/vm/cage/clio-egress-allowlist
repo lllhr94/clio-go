@@ -1,0 +1,19 @@
+#!/bin/bash
+# Load the root-pinned egress destinations and the system IPv4 DNS servers.
+# Only trusts /etc/egress/pinned.conf (root-owned), never files egress can write.
+# Format, one per line:  <ipv4> tcp|udp <port>   # comment
+set -euo pipefail
+PINNED=/etc/egress/pinned.conf
+[ "$(stat -c '%U %a' "$PINNED")" = "root 640" ] || { echo "$PINNED must be root-owned, mode 640" >&2; exit 1; }
+elems=$(awk '!/^[[:space:]]*(#|$)/ {
+  if ($1 !~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ || ($2 != "tcp" && $2 != "udp") || $3 !~ /^[0-9]+$/) { print "bad line: " $0 > "/dev/stderr"; exit 1 }
+  printf "%s%s . %s . %s", (n++ ? ", " : ""), $1, $2, $3 }' "$PINNED")
+[ -n "$elems" ] || { echo "no pinned destinations; egress stays blocked" >&2; exit 1; }
+dns=$(awk '$1 == "nameserver" && $2 ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$/ && $2 != "100.100.100.100" { printf "%s%s", (n++ ? ", " : ""), $2 }' /etc/resolv.conf)
+{
+  echo "flush set inet clio egress_dst4"
+  echo "flush set inet clio dns4"
+  echo "add element inet clio egress_dst4 { $elems }"
+  [ -z "$dns" ] || echo "add element inet clio dns4 { $dns }"
+} | /usr/sbin/nft -f -
+echo "egress allowlist: $(grep -cvE '^[[:space:]]*(#|$)' "$PINNED") pinned destinations, DNS: ${dns:-none}"

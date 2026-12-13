@@ -1,0 +1,16 @@
+[Unit]
+Description=Clio cage firewall (CLI accounts and egress lock)
+DefaultDependencies=no
+After=local-fs.target
+Before=network-pre.target egress.service
+Wants=network-pre.target
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/clio/clio-firewall-load
+ExecReload=/usr/local/lib/clio/clio-egress-allowlist
+
+[Install]
+WantedBy=multi-user.target
+RequiredBy=egress.service
