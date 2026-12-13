@@ -24,7 +24,7 @@ for l in conf.get("listeners") or []:
     if subs[r][-1].replace(" ", "") != "MATCH,REJECT":
         die(f"sub-rule {r} must end with MATCH,REJECT")
     names.add(l.get("name"))
-if names != {"cli-claude", "cli-codex", "cli-gemini"}:
+if names != {"cli-claude", "cli-codex", "cli-gemini", "brain-chatgpt"}:
     die(f"unexpected listeners {sorted(names)}")
 out = next((g for g in conf.get("proxy-groups") or [] if g.get("name") == "OUT"), None)
 if not out or out.get("empty-fallback") != "REJECT":

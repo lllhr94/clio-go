@@ -20,6 +20,8 @@ table inet clio {
 
 		# The unrestricted admin inbound (7890) is for root and the admin only.
 		oifname "lo" tcp dport 7890 meta skuid != { 0, @UID_ADMIN@ } counter reject
+		# The brain's ChatGPT inbound (7894) is for the brain service only.
+		oifname "lo" tcp dport 7894 meta skuid != @UID_BRAIN@ counter reject
 
 		# egress (Mihomo): replies to its own listeners, the pinned destinations
 		# and DNS. If Mihomo ever falls back to a direct connection, it dies here.

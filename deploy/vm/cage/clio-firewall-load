@@ -3,7 +3,7 @@
 set -euo pipefail
 u(){ /usr/bin/id -u "$1"; }
 /usr/bin/sed -e "s/@UID_CLAUDE@/$(u clio-claude)/g" -e "s/@UID_CODEX@/$(u clio-codex)/g" \
-    -e "s/@UID_GEMINI@/$(u clio-gemini)/g" -e "s/@UID_EGRESS@/$(u egress)/g" \
+    -e "s/@UID_GEMINI@/$(u clio-gemini)/g" -e "s/@UID_EGRESS@/$(u egress)/g" -e "s/@UID_BRAIN@/$(u clio-brain)/g" \
     -e "s/@UID_ADMIN@/$(u "${CLIO_ADMIN_USER:-clioadmin}")/g" \
     /usr/local/lib/clio/clio-firewall.nft | /usr/sbin/nft -f -
 /usr/local/lib/clio/clio-egress-allowlist

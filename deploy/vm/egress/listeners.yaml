@@ -16,6 +16,12 @@ listeners:
     listen: 127.0.0.1
     port: 7893
     rule: cli-gemini
+  # The brain's ChatGPT login and replies (CLIO_CHATGPT_PROXY). DeepSeek goes direct.
+  - name: brain-chatgpt
+    type: mixed
+    listen: 127.0.0.1
+    port: 7894
+    rule: brain-chatgpt
 sub-rules:
   cli-claude:
     - DOMAIN-SUFFIX,anthropic.com,OUT
@@ -27,6 +33,10 @@ sub-rules:
     - DOMAIN,auth.openai.com,OUT
     - DOMAIN,chat.openai.com,OUT
     - DOMAIN,api.openai.com,OUT
+    - MATCH,REJECT
+  brain-chatgpt:
+    - DOMAIN,chatgpt.com,OUT
+    - DOMAIN,auth.openai.com,OUT
     - MATCH,REJECT
   cli-gemini:
     - DOMAIN,cloudcode-pa.googleapis.com,OUT
