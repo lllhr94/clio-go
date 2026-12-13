@@ -9,7 +9,7 @@ import type { ClientMessage, ServerMessage } from "@clio/protocol";
 import { DeviceAuth, PairRateLimit } from "./auth.ts";
 import { Brain } from "./brain.ts";
 import type { AssistantProfile } from "./assistants.ts";
-import type { ModelProvider } from "./engine/provider.ts";
+import type { ModelSettings } from "./models.ts";
 import type { BrainStore } from "./storage/store.ts";
 
 const MAX_PENDING_BYTES = 2 * 1024 * 1024;
@@ -24,7 +24,7 @@ interface Peer {
 
 interface ServerOptions {
   store: BrainStore;
-  provider: ModelProvider;
+  models: ModelSettings;
   assistants: ReadonlyMap<string, AssistantProfile>;
   timeZone: string;
   now?: () => number;
@@ -54,9 +54,9 @@ export function createBrainServer(options: ServerOptions) {
   const auth = new DeviceAuth(store, options.now);
   const brain = new Brain({
     ...options,
-    publish(message) {
+    publish(message, deviceId) {
       for (const peer of peers) {
-        if (peer.phase === "ready") send(peer, message);
+        if (peer.phase === "ready" && (deviceId === undefined || peer.deviceId === deviceId)) send(peer, message);
       }
     },
   });
@@ -186,6 +186,8 @@ export function createBrainServer(options: ServerOptions) {
         for (const snapshot of brain.snapshots()) send(peer, snapshot);
         send(peer, { type: "ready", seq: cursor });
         peer.phase = "ready";
+        const challenge = options.models.codex.pendingLogin(peer.deviceId);
+        if (challenge) send(peer, challenge);
         return;
       }
       for (const event of events) {
@@ -221,8 +223,15 @@ export function createBrainServer(options: ServerOptions) {
       }
       case "memory.list":
         return send(peer, { type: "memory.list", memories: store.memories() });
+      case "models.list":
+        void options.models.list().then((models) => send(peer, models)).catch(() => {
+          send(peer, { type: "error", code: "temporary_failure" });
+        });
+        return;
       default:
-        return brain.command(input, (receipt) => send(peer, receipt));
+        void brain.command(input, peer.deviceId, (receipt) => send(peer, receipt)).catch(() => {
+          send(peer, { type: "error", code: "temporary_failure" });
+        });
     }
   }
 
@@ -234,6 +243,7 @@ export function createBrainServer(options: ServerOptions) {
         for (const peer of peers) {
           if (peer.deviceId === deviceId) peer.socket.terminate();
         }
+        options.models.codex.revoke(deviceId);
       }
       return result;
     },
@@ -244,7 +254,7 @@ export function createBrainServer(options: ServerOptions) {
     },
     async close() {
       clearInterval(heartbeat);
-      brain.shutdown();
+      const shutdown = brain.shutdown();
       for (const peer of peers) {
         clearTimeout(peer.helloTimer);
         peer.socket.terminate();
@@ -256,6 +266,7 @@ export function createBrainServer(options: ServerOptions) {
           http.closeAllConnections();
         });
       }
+      await shutdown;
     },
   };
 }

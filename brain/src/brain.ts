@@ -2,20 +2,27 @@ import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import type { BrainEvent, Command, Memory, Message, NodeState, Receipt, ServerMessage } from "@clio/protocol";
 import { DEFAULT_ASSISTANT } from "./assistants.ts";
 import type { AssistantProfile } from "./assistants.ts";
-import type { ModelProvider, ModelRequest, ModelResult } from "./engine/provider.ts";
+import type { ModelRequest, ModelResult } from "./engine/provider.ts";
 import { explicitMemory, extractFacts, extractionPrompt } from "./memory.ts";
+import type { ModelCommand, ModelSelection, ModelSettings } from "./models.ts";
 import { systemPrompt, userTimePrefix } from "./prompt.ts";
 import type { BrainStore } from "./storage/store.ts";
 
 export const RESTART_REASON = "重启中断";
 const MAX_REPLY_LENGTH = 32_768;
-const failureReasons = {
-  missing_key: "需要在主节点配置 DeepSeek 密钥",
-  unavailable: "DeepSeek 暂时无法完成回复",
-  incomplete: "DeepSeek 的回复未完成",
-};
+const providerNames = { deepseek: "DeepSeek", codex: "ChatGPT" } as const;
 
-type PushMessage = Extract<ServerMessage, { type: "event" | "delta" | "snapshot" }>;
+function failureReason(provider: keyof typeof providerNames, reason: "unavailable" | "incomplete" | "missing_key" | "signed_out"): string {
+  const name = providerNames[provider];
+  switch (reason) {
+    case "missing_key": return `请在 App 的模型设置中填写 ${name} 密钥`;
+    case "signed_out": return `请在 App 的模型设置中登录 ${name}`;
+    case "unavailable": return `${name} 暂时无法完成回复`;
+    case "incomplete": return `${name} 的回复未完成`;
+  }
+}
+
+type PushMessage = Extract<ServerMessage, { type: "event" | "delta" | "snapshot" | "models.codex.login" }>;
 type StopCommand = Extract<Command, { type: "stop" }>;
 type MemoryCommand = Extract<Command, { type: `memory.${string}` }>;
 
@@ -24,6 +31,7 @@ interface Turn {
   user: Message;
   assistantId: string;
   profile: AssistantProfile;
+  selection: ModelSelection;
   controller: AbortController;
   text: string;
 }
@@ -37,12 +45,16 @@ interface Outcome {
 
 interface BrainOptions {
   store: BrainStore;
-  provider: ModelProvider;
+  models: ModelSettings;
   assistants: ReadonlyMap<string, AssistantProfile>;
-  publish: (message: PushMessage) => void;
+  publish: (message: PushMessage, deviceId?: string) => void;
   fatal: () => void;
   timeZone: string;
   now?: () => number;
+}
+
+function isModelCommand(command: Command): command is ModelCommand {
+  return command.type.startsWith("models.");
 }
 
 export class Brain {
@@ -51,6 +63,8 @@ export class Brain {
   readonly #now: () => number;
   readonly #turns = new Map<string, Turn>();
   readonly #background = new AbortController();
+  readonly #pendingModelCommands = new Map<string, { digest: Buffer; receipt: Promise<Receipt> }>();
+  #modelWrites: Promise<void> = Promise.resolve();
 
   constructor(options: BrainOptions) {
     this.#options = options;
@@ -73,51 +87,115 @@ export class Brain {
   }
 
   promote(): NodeState {
-    return this.#store.transaction(() => {
+    const node = this.#store.transaction(() => {
       const wasStandby = this.#store.node().role === "standby";
       const node = this.#store.promote();
       if (wasStandby) this.#initializePrimary();
       return node;
     });
+    this.#options.models.codex.close();
+    return node;
   }
 
-  shutdown(): void {
+  async shutdown(): Promise<void> {
     this.#background.abort();
+    this.#options.models.codex.close();
     for (const turn of this.#turns.values()) turn.controller.abort();
     this.#turns.clear();
+    await this.#modelWrites;
   }
 
   snapshots(): Extract<PushMessage, { type: "snapshot" }>[] {
     return [...this.#turns.values()].map(({ message, text }) => ({ type: "snapshot", messageId: message.id, text }));
   }
 
-  command(command: Command, sendReceipt: (receipt: Receipt) => void): void {
+  async command(command: Command, deviceId: string, sendReceipt: (receipt: Receipt) => void): Promise<void> {
     const digest = createHash("sha256").update(JSON.stringify(command)).digest();
-    const outcome = this.#store.transaction(() => {
+    const pending = this.#pendingModelCommands.get(command.id);
+    if (pending) {
+      return sendReceipt(timingSafeEqual(pending.digest, digest)
+        ? this.#duplicate(await pending.receipt)
+        : this.#rejected(command, "id_conflict"));
+    }
+    const node = this.#store.node();
+    if (isModelCommand(command) && node.role === "primary" && !this.#store.receipt(command.id)) {
+      const receipt = this.#modelWrites.then(async () => {
+        const outcome = await this.#changeModels(command, digest, deviceId, node.epoch);
+        this.#deliver(outcome, sendReceipt);
+        return outcome.receipt;
+      });
+      this.#pendingModelCommands.set(command.id, { digest, receipt });
+      this.#modelWrites = receipt.then(() => {}, () => {});
+      try {
+        await receipt;
+      } finally {
+        this.#pendingModelCommands.delete(command.id);
+      }
+      return;
+    }
+
+    const outcome = this.#commit(command, digest, () => {
+      const at = this.#now();
+      if (command.type === "send") return this.#send(command, at);
+      if (command.type === "stop") return this.#stop(command, at);
+      if (isModelCommand(command)) throw new Error("Model commands require the settings queue.");
+      return this.#changeMemory(command, at);
+    });
+    this.#deliver(outcome, sendReceipt);
+  }
+
+  #duplicate(receipt: Receipt): Receipt {
+    return receipt.status === "accepted" ? { ...receipt, status: "duplicate" } : receipt;
+  }
+
+  #commit(command: Command, digest: Buffer, apply: () => Outcome): Outcome {
+    return this.#store.transaction(() => {
       const stored = this.#store.receipt(command.id);
       if (stored) {
-        if (!timingSafeEqual(stored.commandHash, digest)) {
-          return { receipt: this.#rejected(command, "id_conflict") };
-        }
-        const receipt = stored.receipt;
-        if (receipt.status === "accepted") receipt.status = "duplicate";
+        const receipt = timingSafeEqual(stored.commandHash, digest)
+          ? this.#duplicate(stored.receipt) : this.#rejected(command, "id_conflict");
         return { receipt };
       }
-
-      let result: Outcome;
-      if (this.#store.node().role !== "primary") {
-        result = { receipt: this.#rejected(command, "not_primary") };
-      } else if (command.type === "send") {
-        result = this.#send(command, this.#now());
-      } else if (command.type === "stop") {
-        result = this.#stop(command, this.#now());
-      } else {
-        result = this.#changeMemory(command, this.#now());
-      }
+      const result = this.#store.node().role === "primary"
+        ? apply() : { receipt: this.#rejected(command, "not_primary") };
       this.#store.saveReceipt(digest, result.receipt);
       return result;
     });
+  }
 
+  #modelWriteRejection(deviceId: string, epoch: number): Receipt["reason"] {
+    const node = this.#store.node();
+    if (node.role !== "primary" || node.epoch !== epoch) return "not_primary";
+    return this.#store.deviceTokenHash(deviceId) ? undefined : "device_revoked";
+  }
+
+  async #changeModels(command: ModelCommand, digest: Buffer, deviceId: string, epoch: number): Promise<Outcome> {
+    const signal = this.#background.signal;
+    signal.throwIfAborted();
+    let reason = this.#modelWriteRejection(deviceId, epoch);
+    if (command.type === "models.setDefault" && command.assistantId && !this.#options.assistants.has(command.assistantId)) {
+      reason ??= "assistant_not_found";
+    }
+    if (!reason) {
+      reason = await this.#options.models.prepare(command, deviceId, signal, (event, target) => {
+        if (signal.aborted) return;
+        try {
+          if (!this.#modelWriteRejection(target, epoch)) this.#options.publish(event, target);
+        } catch {
+          this.#options.fatal();
+        }
+      });
+    }
+    signal.throwIfAborted();
+    return this.#commit(command, digest, () => {
+      const rejected = this.#modelWriteRejection(deviceId, epoch) ?? reason;
+      if (rejected) return { receipt: this.#rejected(command, rejected) };
+      const events = this.#options.models.apply(command, this.#now());
+      return { receipt: this.#accepted(command, events), events };
+    });
+  }
+
+  #deliver(outcome: Outcome, sendReceipt: (receipt: Receipt) => void): void {
     if (outcome.stop) {
       const turn = this.#turns.get(outcome.stop);
       this.#turns.delete(outcome.stop);
@@ -153,9 +231,14 @@ export class Brain {
     if (current && this.#store.activeMessage(current.id)) {
       return { receipt: this.#rejected(command, "session_busy") };
     }
+    const pinned = current && (current.provider ?? "deepseek");
+    if (pinned && command.provider && pinned !== command.provider) {
+      return { receipt: this.#rejected(command, "provider_mismatch") };
+    }
+    const selection = this.#options.models.select(assistantId, pinned ?? command.provider);
 
     const events: BrainEvent[] = [];
-    const session = current ?? { id: randomUUID(), assistantId, createdAt: at, updatedAt: at };
+    const session = current ?? { id: randomUUID(), assistantId, provider: selection.provider, createdAt: at, updatedAt: at };
     if (!current) {
       this.#store.createSession(session);
       events.push(this.#store.appendEvent(at, { kind: "session.created", session }));
@@ -187,7 +270,7 @@ export class Brain {
     return {
       receipt: this.#accepted(command, events, { sessionId: session.id, messageId: message.id }),
       events,
-      start: { message, user, assistantId, profile, controller: new AbortController(), text: "" },
+      start: { message, user, assistantId, profile, selection, controller: new AbortController(), text: "" },
     };
   }
 
@@ -250,9 +333,11 @@ export class Brain {
     return { receipt: this.#accepted(command, events), events };
   }
 
-  async #call(request: ModelRequest, onText: (text: string) => void): Promise<ModelResult> {
+  async #call(selection: ModelSelection, request: ModelRequest, onText: (text: string) => void): Promise<ModelResult> {
+    const { deepSeek, codex } = this.#options.models;
+    const provider = selection.provider === "deepseek" ? deepSeek : codex;
     try {
-      return await this.#options.provider.stream(request, onText);
+      return await provider.stream({ ...request, model: selection.model }, onText);
     } catch {
       return { status: "failed", reason: "unavailable" };
     }
@@ -261,7 +346,7 @@ export class Brain {
   async #run(turn: Turn): Promise<void> {
     const prefix = systemPrompt(turn.profile, this.#store.confirmedMemories(turn.assistantId));
     const signal = AbortSignal.any([turn.controller.signal, AbortSignal.timeout(180_000)]);
-    const result = await this.#call({
+    const result = await this.#call(turn.selection, {
       purpose: "chat",
       systemPrompt: prefix,
       messages: this.#store.modelHistory(turn.message.sessionId),
@@ -285,7 +370,7 @@ export class Brain {
     }
 
     const complete = !signal.aborted && result.status === "completed" && !!turn.text.trim();
-    const reason = result.status === "failed" ? failureReasons[result.reason] : failureReasons.incomplete;
+    const reason = failureReason(turn.selection.provider, result.status === "failed" ? result.reason : "incomplete");
     const { id: messageId, sessionId } = turn.message;
     const at = this.#now();
     const event = this.#store.transaction(() => {
@@ -303,7 +388,7 @@ export class Brain {
   async #propose(turn: Turn): Promise<void> {
     let output = "";
     const signal = AbortSignal.any([this.#background.signal, AbortSignal.timeout(30_000)]);
-    const result = await this.#call({
+    const result = await this.#call(turn.selection, {
       purpose: "memory",
       systemPrompt: extractionPrompt,
       messages: [{ role: "user", content: turn.user.text, timestamp: turn.user.createdAt }],

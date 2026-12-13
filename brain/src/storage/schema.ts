@@ -86,4 +86,24 @@ export const migrations = [
       ) STRICT;
     `,
   },
+  {
+    version: 2,
+    sql: `
+      ALTER TABLE sessions ADD COLUMN provider TEXT NOT NULL DEFAULT 'deepseek'
+        CHECK (provider IN ('deepseek', 'codex'));
+
+      CREATE TABLE model_keys (
+        provider TEXT PRIMARY KEY CHECK (provider = 'deepseek'),
+        ciphertext BLOB NOT NULL,
+        last_four TEXT NOT NULL CHECK (length(last_four) = 4),
+        set_at INTEGER NOT NULL
+      ) STRICT;
+
+      CREATE TABLE model_defaults (
+        assistant_scope TEXT PRIMARY KEY,
+        provider TEXT NOT NULL CHECK (provider IN ('deepseek', 'codex')),
+        model TEXT NOT NULL
+      ) STRICT;
+    `,
+  },
 ] as const;
