@@ -37,7 +37,7 @@ NAS 上的笼子留下，只在 NAS 接管、当上主节点之后用（ADR-0020
 
 活数据的库在 Mac 上，由 Litestream 抄到 NAS（ADR-0022）。256GB 的系统盘不留唯一的一份。NAS 平时不打开那份库。它接管之后才打开，并启用笼子。
 
-iPhone 的编译仍在这台 Mac mini 上（ADR-0015）。编译再吵，也不把大脑搬回 NAS 来躲开它。
+iPhone 平时在 Windows 的 WSL 链路里编（ADR-0015）。这台 Mac 上的 Xcode 只在要用模拟器、量帧时才开；开的时候会挤，也不把大脑搬回 NAS 来躲开它。
 
 ## 待定
 
